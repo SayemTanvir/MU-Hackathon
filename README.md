@@ -18,6 +18,10 @@ plans the least invasive fix, and lets a chain of code guards decide whether tha
 | R6 | Verification from measured traffic (cause removed vs symptom resolved), closure only after a recorded verification, budget consumed | `service.run_verification`, `adapters/remediation/simulated.py` |
 | R15/R16 | Bounded agent with five code guardrails (output, tool, policy, budget, input); the fault file is rejected step by step | `twoleaf/core/agent.py` |
 | R17 | Two API instances behind HAProxy with `/readyz` checks, one worker, shared SQLite (WAL), transactional outbox | `scripts/run.sh`, `infra/` |
+| Part II | 72 h of 1-minute counters (scenarios I–Q + 10 variants): counter resets and scrape gaps, 4-tier burn, latency SLI from histograms, per-merchant SLI, low-traffic guard, flags × reporter discriminator, four change sources (Git, GitOps, k8s audit, flags), metastable "cause removed, symptom persists" → held `shed_load` | `twoleaf/core/series.py` |
+| 14B | Live dashboard data in one read (`GET /dashboard`): per service rate, user-visible errors, burn windows, budget left, exclusions by rule; worker health, queue depth/age, action counts, the platform's own req/s and p50/p95/p99. Three alerts with condition, window and recovery; every fire, pending and clear is recorded (`GET /alerts`) | `twoleaf/app/api.py`, `worker.py` |
+| 14C | Fail-closed: no remediation unless the store and audit trail can take a write (503 `FAIL_CLOSED`), analysis stays readable in a labelled read-only mode. Two independent telemetry paths (database copy, file copy) with automatic, recorded failover; both down → 503 `TELEMETRY_UNAVAILABLE`. `POST /chaos` takes a path down live | `adapters/fixtures/failover.py`, `service.py` |
+| 14D | Rules of evidence generated from a real run, every result labelled implemented / simulated / measured / proposed | `scripts/evidence.py` → [docs/EVIDENCE.md](docs/EVIDENCE.md) |
 
 ## Run it
 
@@ -39,7 +43,9 @@ uv run python scripts/analyze.py A F --reading part1
 uv run python scripts/analyze.py --file path/to/your-fixture.json
 ```
 
-Tests and lint: `uv run pytest -q` (25 tests) · `uv run ruff check .` · `cd web && npm run build`.
+Evidence pack (every scenario, idempotency, fail-closed, failover, worker stop, alerts, latency): `uv run python scripts/evidence.py` → `docs/EVIDENCE.md`.
+
+Tests and lint: `uv run pytest -q` (68 tests) · `uv run ruff check .` · `cd web && npm run build`.
 
 ### Data: seed, reset, persistence
 
@@ -81,7 +87,9 @@ Pick the operator and role in the top bar of the UI (or send `actor` and `role` 
 4. **D, retries amplify.** Revert the retry change: the cause is removed but the symptom persists (the upstream still fails), so TWOLEAF escalates after one attempt: no retry loop.
 5. **Scenario R, LLM faults.** Tick "use the LLM fault adapter" and replay: each fault is stopped by its named guardrail (output, tool, policy, budget) in the agent trajectory.
 6. **Kill switch.** Every incident drops to L0: nothing runs.
-7. **R17.** Stop one API instance: HAProxy's stats page (:8404) marks it down within ~4 s and the UI keeps working through the other ("served by" changes).
+7. **Part II, O and M.** `POST /replay/O?reading=advanced`: 72 h of counters, ten alerts from three services grouped into one incident, the pool cut named by mechanism. M: the revert removed the cause but the symptom persists (metastable), so TWOLEAF holds a `shed_load` step for a human instead of reverting again.
+8. **14C.** `POST /chaos {"telemetry_down": ["database"]}`: the next action is served from the file path and the switch is in the history; take both down → 503 `TELEMETRY_UNAVAILABLE`, `/status` says read-only, the incident is still readable.
+9. **R17.** Stop one API instance: HAProxy's stats page (:8404) marks it down within ~4 s and the UI keeps working through the other ("served by" changes).
 
 ## AI approach
 
@@ -132,9 +140,9 @@ Diagrams and the five ADRs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Known limitations
 
 - Remediation is simulated (`adapters/remediation/simulated.py`); no real mesh, Git server or cluster is changed. The revert PR is modelled, not opened on GitHub.
-- Telemetry comes from the statement's fixture files (or an uploaded file); there is no live Prometheus/Loki adapter for incident analysis yet.
+- Telemetry comes from the statement's fixture files or an uploaded file, read through two independent copies (database and disk); there is no live Prometheus/Loki path for incident analysis yet.
 - The verification hold is 3 seconds in the demo (`TWOLEAF_VERIFY_DELAY`) instead of the policy's 5 minutes, because the post-fix traffic is a replay.
 - TWOLEAF-LM was trained on synthetic data generated from templates; the held-out set uses different phrasings, but real proxy logs may differ more.
 - The Claude proxy we use adds a hidden prompt of about 2k tokens per call; analysis takes 5–15 s and runs in the worker, not in the request.
-- Part II advanced scenarios I–Q (72-hour counters), the Notification port and a Git pull-request adapter are not built yet.
+- The Notification port, a Git pull-request adapter and a rolling release of TWOLEAF itself through the R5 path are not built.
 - SQLite with one writer at a time is enough for two API instances and one worker; a larger deployment would move the store to Postgres.

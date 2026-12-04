@@ -11,9 +11,9 @@ args=(--host "$HOST" --port "$PORT" --served-model-name base
       --max-model-len "${MAX_LEN:-16384}" --gpu-memory-utilization 0.90)
 # LORAS="twoleaf=<dir> twoleaf-v1=<dir>" serves several adapters at once (A/B evaluation)
 if [ -n "${LORAS:-}" ]; then
-  read -ra mods <<< "$LORAS"; args+=(--enable-lora --max-lora-rank 16 --max-loras "${#mods[@]}" --lora-modules "${mods[@]}")
+  read -ra mods <<< "$LORAS"; args+=(--enable-lora --max-lora-rank "${MAX_LORA_RANK:-32}" --max-loras "${#mods[@]}" --lora-modules "${mods[@]}")
 elif [ -f "$W/adapters/twoleaf/adapter_config.json" ]; then
-  args+=(--enable-lora --max-lora-rank 16 --lora-modules "twoleaf=$W/adapters/twoleaf")
+  args+=(--enable-lora --max-lora-rank "${MAX_LORA_RANK:-32}" --lora-modules "twoleaf=$W/adapters/twoleaf")
 fi
 [ -n "${API_KEY:-}" ] && args+=(--api-key "$API_KEY")
 nohup "$W/serve/bin/vllm" serve "$MODEL_DIR" "${args[@]}" > "$W/logs/vllm.log" 2>&1 &
