@@ -5,6 +5,7 @@ idempotency keys with a unique index, settings, stored observations and heartbea
 """
 
 import json
+import os
 import sqlite3
 import threading
 from contextlib import contextmanager
@@ -79,6 +80,21 @@ class SqliteStore:
 
     def ping(self) -> bool:
         return self.db.execute("SELECT 1").fetchone()[0] == 1
+
+    def writable(self, timeout: float = 0.5) -> bool:
+        """Takes the write lock on a fresh connection and rolls back: True only if a write could land now."""
+        if not os.access(self.path, os.W_OK):
+            return False
+        try:
+            c = sqlite3.connect(self.path, timeout=timeout, isolation_level=None)
+            try:
+                c.execute("BEGIN IMMEDIATE")
+                c.execute("ROLLBACK")
+            finally:
+                c.close()
+            return True
+        except sqlite3.Error:
+            return False
 
     # events
     def append(self, incident_id, entity_id, kind, actor, data) -> dict:

@@ -51,3 +51,8 @@ class Refused(DomainError):
 
 class Unavailable(DomainError):
     status, code = 503, "DEPENDENCY_UNAVAILABLE"
+
+
+class FailClosed(DomainError):
+    """The state store or audit trail cannot be written: remediation is refused, analysis stays readable."""
+    status, code = 503, "FAIL_CLOSED"

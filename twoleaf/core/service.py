@@ -14,6 +14,7 @@ from twoleaf.core import lifecycle as L
 from twoleaf.core.analysis import analyze, plan
 from twoleaf.core.errors import (
     ApprovalRequired,
+    FailClosed,
     Forbidden,
     HumanRecentChange,
     Invalid,
@@ -355,12 +356,18 @@ class IncidentService:
             self.store.put(inc)
         return inc
 
+    def _fail_closed(self, inc: dict) -> None:
+        if not self.store.writable():
+            raise FailClosed("the state store / audit trail cannot be written, so no remediation runs; analysis "
+                             "stays readable (read-only mode)", {"current_state": inc["state"], "mode": "read-only"})
+
     def execute(self, incident_id: str, body: dict) -> tuple[int, dict]:
         _need(body, "actor", "action_id", "idempotency_key")
         inc = self._get(incident_id)
         step = next((s for s in inc["plan"] if s["id"] == body["action_id"]), None)
         if step is None:
             raise NotFound(f"action {body['action_id']} is not in the current plan", {"action_id": body["action_id"]})
+        self._fail_closed(inc)
         prior = self.store.idem_get(body["idempotency_key"])
         if prior:
             return self._replayed(inc, step, body, prior)
@@ -475,6 +482,7 @@ class IncidentService:
         if done and done.get("status") == "applied":  # a re-claimed job after a worker crash: never apply twice
             return done
         inc = self._get(payload["incident"])
+        self._fail_closed(inc)  # checked again at apply time: the store may have gone away while queued
         step = next(s for s in inc["plan"] if s["id"] == payload["action_id"])
         live = self.store.setting(f"live:{inc['scenario_key']}", {}) or {}
         result = self.remediation.apply(inc, step, live)

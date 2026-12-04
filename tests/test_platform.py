@@ -1,0 +1,95 @@
+"""Statement 14B/14C on the running API: fail-closed remediation with a read-only mode, the three alerts
+firing and clearing with recorded evidence, and the live dashboard's fields."""
+
+import os
+import sqlite3
+
+import pytest
+
+os.environ["TWOLEAF_DISABLE_BACKENDS"] = "twoleaf_lm,base_lm,ollama,claude"
+os.environ["TWOLEAF_VERIFY_DELAY"] = "0"
+
+ONCALL = {"actor": "nadia@kolapata.example", "role": "sre-oncall"}
+
+
+@pytest.fixture
+def api(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from twoleaf.app import config
+    config.build.cache_clear()
+    db = tmp_path / "t.db"
+    monkeypatch.setenv("TWOLEAF_DB", str(db))
+    from twoleaf.app.api import app
+    yield TestClient(app), db
+    config.build.cache_clear()
+
+
+def _incident(c, scenario="A", reading="corrected"):
+    from twoleaf.app import worker
+    assert c.post(f"/replay/{scenario}", params={"reading": reading}).status_code == 202
+    worker.run(once=True)
+    inc = c.get("/incidents").json()["incidents"][0]
+    step = next(s for s in c.get(f"/incidents/{inc['id']}").json()["plan"] if s["kind"] != "escalate")
+    return inc["id"], step["id"]
+
+
+def test_locked_store_refuses_remediation_but_analysis_stays_readable(api):
+    c, db = api
+    iid, sid = _incident(c)
+    assert c.post(f"/incidents/{iid}/approvals", json={**ONCALL, "action_id": sid, "decision": "approve"}).is_success
+    holder = sqlite3.connect(db, isolation_level=None)
+    holder.execute("BEGIN IMMEDIATE")  # another writer holds the store: no write can land
+    try:
+        r = c.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": sid, "idempotency_key": "k-fc"})
+        assert r.status_code == 503 and r.json()["error"] == "FAIL_CLOSED"
+        assert c.get(f"/incidents/{iid}").status_code == 200  # analysis is still served
+        assert c.get("/status").json()["mode"] == "read-only"
+        assert c.get("/readyz").json()["mode"] == "read-only"
+    finally:
+        holder.execute("ROLLBACK")
+        holder.close()
+    assert c.get("/status").json()["mode"] == "normal"
+    r = c.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": sid, "idempotency_key": "k-fc"})
+    assert r.status_code == 202  # the same key works once the store is back: nothing was half-applied
+
+
+def test_burn_alert_fires_and_clears_with_recorded_evidence(api):
+    from twoleaf.app import worker
+    c, _ = api
+    iid, sid = _incident(c)
+    a = c.get("/alerts").json()
+    burn = [x for x in a["alerts"] if x["alert"] == "SLOBurnRate"]
+    assert burn and burn[0]["incident"] == iid and burn[0]["rule"]["recovery"]
+    assert set(a["rules"]) == {"SLOBurnRate", "WorkerStalled", "SelfHealRevert"}
+    c.post(f"/incidents/{iid}/approvals", json={**ONCALL, "action_id": sid, "decision": "approve"})
+    c.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": sid, "idempotency_key": "k-al"})
+    worker.run(once=True)
+    worker.run(once=True)
+    assert c.get(f"/incidents/{iid}").json()["verification"]["symptom_resolved"]
+    a = c.get("/alerts").json()
+    assert not [x for x in a["alerts"] if x["alert"] == "SLOBurnRate"]
+    kinds = [(e["kind"], e["entity_id"]) for e in a["history"]]
+    assert {("alert_fired", f"alert/SLOBurnRate:{iid}"), ("alert_pending", f"alert/SLOBurnRate:{iid}")} & set(kinds)
+    assert ("alert_cleared", f"alert/SLOBurnRate:{iid}") in kinds
+
+
+def test_self_heal_revert_alert_comes_from_the_change_history(api):
+    c, _ = api
+    _incident(c, "gitops-flux-slow", "advanced-variants")
+    fired = [x for x in c.get("/alerts").json()["alerts"] if x["alert"] == "SelfHealRevert"]
+    assert fired and "reconciles every" in fired[0]["summary"]
+
+
+def test_dashboard_has_every_14b_field(api):
+    c, _ = api
+    _incident(c)
+    d = c.get("/dashboard").json()
+    s = d["services"][0]
+    for k in ("service", "requests_per_min", "user_visible_error_rate", "burn_rate", "burn_windows",
+              "budget_remaining_fraction", "excluded_by_rule"):
+        assert s[k] is not None, k
+    p = d["platform"]
+    assert {"executed", "refused", "replayed", "failed"} <= set(p["actions"])
+    assert p["traffic"]["requests_per_s"] > 0 and p["traffic"]["latency_ms"]["p95"] is not None
+    assert "twoleaf_http_requests_total" in c.get("/metrics").text

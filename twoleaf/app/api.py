@@ -4,10 +4,12 @@ Run:  uv run uvicorn twoleaf.app.api:app --port 8001     (scripts/run.sh starts 
 Writes go through IncidentService; remediation is queued in the outbox and applied by the worker.
 """
 
+import collections
 import json
 import os
 import socket
 import threading
+import time
 from pathlib import Path
 
 from fastapi import APIRouter, Body, FastAPI, Query, Request
@@ -33,11 +35,32 @@ def store():
     return build()[1]
 
 
+# The platform's own traffic (14B), per instance: Prometheus scrapes both instances and sums them.
+REQUESTS: collections.Counter = collections.Counter()  # (route template, status class) -> count
+LATENCY: collections.deque = collections.deque(maxlen=5000)  # (finished at, seconds), newest last
+
+
 @app.middleware("http")
 async def instance_header(request: Request, call_next):
+    t0 = time.perf_counter()
     resp = await call_next(request)
+    route = getattr(request.scope.get("route"), "path", "static")  # template, so ids never explode the labels
+    REQUESTS[(route, f"{resp.status_code // 100}xx")] += 1
+    LATENCY.append((time.time(), time.perf_counter() - t0))
     resp.headers["X-Twoleaf-Instance"] = INSTANCE
     return resp
+
+
+def own_traffic(window_s: float = 60.0) -> dict:
+    """Request rate and latency of this API instance over the last minute (measured in the middleware)."""
+    cut = time.time() - window_s
+    recent = sorted(d for t, d in LATENCY if t >= cut)
+    q = lambda p: round(recent[min(len(recent) - 1, int(p * len(recent)))] * 1000, 1) if recent else None
+    return {"instance": INSTANCE, "window_s": window_s, "requests_per_s": round(len(recent) / window_s, 2),
+            "latency_ms": {"p50": q(0.50), "p95": q(0.95), "p99": q(0.99)}, "samples": len(recent),
+            "server_errors_total": sum(n for (_, c), n in REQUESTS.items() if c == "5xx"),
+            "requests_total": sum(REQUESTS.values()),
+            "method": "server-side time from request received to response returned, in-process middleware"}
 
 
 @app.exception_handler(DomainError)
@@ -275,11 +298,14 @@ def readyz():
         store().ping()
     except Exception as e:  # noqa: BLE001
         problems.append(f"store: {type(e).__name__}")
+    mode = "normal" if not problems and store().writable() else "read-only"
+    if mode == "read-only" and not problems:
+        warnings.append("store not writable: remediation is refused (fail-closed), analysis stays readable")
     hb = store().heartbeats() if not problems else {}
     age = hb.get("worker")
     if age is None or age > worker.STALE_SECONDS:
         warnings.append(f"worker heartbeat {'missing' if age is None else f'{age}s old'}")
-    body = {"ready": not problems, "instance": INSTANCE, "problems": problems, "warnings": warnings,
+    body = {"ready": not problems, "mode": mode, "instance": INSTANCE, "problems": problems, "warnings": warnings,
             "worker_heartbeat_age_s": age}
     return JSONResponse(body, status_code=200 if not problems else 503)
 
@@ -287,19 +313,55 @@ def readyz():
 @r.get("/status")
 def status():
     q = store().queue_stats()
-    return {"instance": INSTANCE, "queue": q, "heartbeats": store().heartbeats(),
+    return {"instance": INSTANCE, "mode": "normal" if store().writable() else "read-only", "queue": q,
+            "heartbeats": store().heartbeats(),
             "kill_switch": bool(store().setting("kill_switch", False)), "autonomy": svc().autonomy(),
             "incidents": len(store().incidents()), "ai": store().setting("ai_status") or build()[2].status()}
 
 
 @r.get("/alerts")
 def alerts():
-    return {"alerts": worker.alerts(store())}
+    return {"alerts": worker.track_alerts(store()), "rules": worker.ALERT_RULES,
+            "history": [e for e in store().iter_events() if e["kind"] in ("alert_fired", "alert_pending", "alert_cleared")][-50:]}
+
+
+@r.get("/dashboard")
+def dashboard():
+    """Everything the 14B live dashboard shows, in one read: per service, then the platform itself."""
+    services = []
+    for inc in store().incidents():
+        an = inc["analysis"]
+        o = an["observe"]
+        uv = o["user_visible"]
+        tiers = o["tiers"][o["active_assumption"]]
+        services.append({
+            "incident": inc["id"], "state": inc["state"], "severity": inc["severity"],
+            "service": o.get("edge_service") or (an["blast_radius"].get("services") or ["unknown"])[0],
+            "requests_per_min": round(uv["total"] / max(uv.get("window_minutes") or o.get("window_minutes") or 1, 1), 1),
+            "user_visible_error_rate": uv["rate"], "burn_rate": round(uv["burn_rate"], 2),
+            "burn_windows": [{k: t.get(k) for k in ("tier", "short_min", "long_min", "burn_short", "burn_long",
+                                                    "threshold", "fires")} for t in tiers],
+            "budget_remaining_fraction": round(1 - o["budget"]["consumed_fraction"], 4) if o.get("budget") else None,
+            "excluded_by_rule": {x["rule"]: x["requests"] for x in o.get("removed", [])}})
+    q = store().queue_stats()
+    return {"services": services,
+            "platform": {"mode": "normal" if store().writable() else "read-only",
+                         "worker_heartbeat_age_s": store().heartbeats().get("worker"), "queue": q,
+                         "actions": {"executed": store().count_events("action_executed"),
+                                     "refused": store().count_events("action_refused"),
+                                     "replayed": store().count_events("action_replayed"),
+                                     "failed": store().count_events("job_failed")},
+                         "traffic": own_traffic(), "alerts": worker.track_alerts(store())}}
 
 
 @r.get("/metrics", response_class=PlainTextResponse)
 def metrics():
-    return worker.prometheus(store(), INSTANCE)
+    t = own_traffic()
+    lines = [f'twoleaf_http_requests_total{{route="{rt}",code="{c}",instance="{INSTANCE}"}} {n}'
+             for (rt, c), n in sorted(REQUESTS.items())]
+    lines += [f'twoleaf_http_latency_ms{{quantile="{k[1:]}",instance="{INSTANCE}"}} {v}'
+              for k, v in t["latency_ms"].items() if v is not None]
+    return worker.prometheus(store(), INSTANCE) + "\n".join(lines) + ("\n" if lines else "")
 
 
 app.include_router(r)
