@@ -156,6 +156,37 @@ def telemetry_failover() -> dict:
     return {**out, "mode_after": c.get("/status").json()["mode"], "at": now()}
 
 
+def amplification() -> dict:
+    """Bounded amplification (14C): every outbound connection the platform opens during one full cycle
+    (replay -> analysis -> approve -> execute -> verify), counted at the socket layer."""
+    import socket as _s
+    fresh_db()
+    seen, real = [], _s.socket.connect
+
+    def counting(self, addr):
+        seen.append(str(addr))
+        return real(self, addr)
+    _s.socket.connect = counting
+    try:
+        t0 = time.time()
+        c.post("/replay/A", params={"reading": "corrected"})
+        worker.run(once=True)
+        d = latest("A", "corrected")
+        step = next(p for p in d["plan"] if p["kind"] != "escalate")
+        c.post(f"/incidents/{d['id']}/approvals", json={**ONCALL, "action_id": step["id"], "decision": "approve"})
+        c.post(f"/incidents/{d['id']}/actions", json={**ONCALL, "action_id": step["id"], "idempotency_key": "ev-amp"})
+        worker.run(once=True)
+        worker.run(once=True)
+        secs = round(time.time() - t0, 2)
+    finally:
+        _s.socket.connect = real
+    return {"label": "measured", "cycle_seconds": secs, "outbound_connections": len(seen), "destinations": seen[:10],
+            "note": "Telemetry is read from the stored copy (database, then file); the platform never polls the "
+                    "monitored services, so its load on them is zero by construction. With AI enabled the only "
+                    "outbound calls go to the model endpoints, bounded by the agent budgets in config/agent.yaml.",
+            "at": now()}
+
+
 def worker_stop() -> dict:
     """No worker: the API answers and the job waits; when the worker returns the job runs (14A)."""
     fresh_db()
@@ -242,7 +273,7 @@ def main() -> None:
     run["scenarios"] = scenarios()
     run["alerts"] = alert_history()
     run.update(idempotency=idempotency(), fail_closed=fail_closed(), telemetry_failover=telemetry_failover(),
-               worker_stop=worker_stop())
+               amplification=amplification(), worker_stop=worker_stop())
     run["latency"] = latency(scen_db)
     run["ai"] = ai()
     run["finished"] = now()
@@ -300,6 +331,11 @@ def report(r: dict, raw: Path) -> str:
            f"**{r['telemetry_failover']['mode_both_down']}**, incident still readable "
            f"({r['telemetry_failover']['read_both_down']}); paths restored → mode {r['telemetry_failover']['mode_after']} "
            f"({r['telemetry_failover']['at']})."), "",
+          "## 4c. Bounded amplification (measured)", "",
+          (f"One full cycle (replay → analysis → approve → execute → verify, {r['amplification']['cycle_seconds']} s) "
+           f"opened **{r['amplification']['outbound_connections']}** outbound connections"
+           f"{' to ' + str(r['amplification']['destinations']) if r['amplification']['destinations'] else ''}. "
+           f"{r['amplification']['note']}"), "",
           "## 5. Worker stopped (measured)", "",
           (f"Heartbeat removed, scenario queued: replay → {w['replay_http']}, queue {w['queue_while_stopped']}, "
           f"`/incidents` and `/readyz` → {w['reads_while_stopped']}, alerts {w['alerts_while_stopped']}. Worker back "
