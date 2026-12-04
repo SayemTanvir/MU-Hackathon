@@ -128,6 +128,15 @@ export default function App() {
     if (selected) location.hash = selected
   }, [selected])
 
+  useEffect(() => {
+    const onHash = () => {
+      const id = location.hash.slice(1)
+      if (id) setSelected(id)
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
   // Available reading sets dynamically from API + advanced-variants (for Part II variant fixtures)
   const readings = useMemo(() => {
     const set = new Set(scenarios.map((s) => s.reading))
@@ -220,12 +229,12 @@ export default function App() {
   const errorCount = log.filter((r) => !r.ok).length
 
   return (
-    <div className="flex h-full flex-col bg-[#08110c] text-[#eef5f0]">
+    <div className="flex min-h-screen flex-col bg-[#08110c] text-[#eef5f0]">
       {/* Kill Switch Global Banner */}
       {status?.kill_switch && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 border-b border-[#6e2d2d] bg-[#2a1212] px-4 py-2 text-xs text-[#ffdada]"
+          className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-3 border-b border-[#6e2d2d] bg-[#2a1212] px-4 py-2 text-xs text-[#ffdada]"
         >
           <div className="flex items-center gap-2 font-medium">
             <AlertIcon className="h-4 w-4 text-[#f48787]" />
@@ -244,7 +253,7 @@ export default function App() {
       )}
 
       {/* Top Command Bar */}
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#1c3124] bg-[#0b1610] px-4 py-2.5">
+      <header className="sticky top-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#1c3124] bg-[#0b1610]/95 px-4 py-2.5 backdrop-blur-sm">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -298,7 +307,7 @@ export default function App() {
               id="op-role"
               value={op.role}
               onChange={(e) => setOp({ ...op, role: e.target.value })}
-              className="min-h-[32px] rounded bg-[#14251b] px-2 text-xs text-[#eef5f0] ring-1 ring-[#284232]"
+              className="h-8 appearance-none rounded bg-[#14251b] pl-2.5 pr-7 text-xs leading-normal text-[#eef5f0] ring-1 ring-[#284232]"
             >
               {ROLES.map((r) => (
                 <option key={r.id} value={r.id}>
@@ -321,7 +330,7 @@ export default function App() {
               value={status?.autonomy ?? 'L2'}
               disabled={!canAutonomy || !!status?.kill_switch}
               onChange={(e) => setAutonomy(e.target.value)}
-              className="min-h-[32px] rounded bg-[#14251b] px-2 font-mono text-xs text-[#eef5f0] ring-1 ring-[#284232] disabled:opacity-50"
+              className="h-8 appearance-none rounded bg-[#14251b] pl-2.5 pr-7 font-mono text-xs leading-normal text-[#eef5f0] ring-1 ring-[#284232] disabled:opacity-50"
             >
               {LEVELS.map((l) => (
                 <option key={l.id} value={l.id}>
@@ -378,7 +387,7 @@ export default function App() {
 
         {/* Left Triage Rail */}
         <aside
-          className={`fixed inset-y-0 left-0 z-30 flex w-80 shrink-0 flex-col border-r border-[#1c3124] bg-[#0b1610] transition-transform duration-200 lg:static lg:translate-x-0 ${
+          className={`fixed inset-y-0 left-0 z-30 flex w-80 shrink-0 flex-col border-r border-[#1c3124] bg-[#0b1610] transition-transform duration-200 lg:sticky lg:top-[57px] lg:h-[calc(100vh-57px)] lg:translate-x-0 ${
             mobileRailOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -406,7 +415,7 @@ export default function App() {
                     id="reading-select"
                     value={reading}
                     onChange={(e) => setReading(e.target.value)}
-                    className="min-h-[34px] rounded-md bg-[#13241a] px-2.5 text-xs text-[#eef5f0] ring-1 ring-[#274031]"
+                    className="h-8 appearance-none rounded-md bg-[#13241a] pl-2.5 pr-7 text-xs leading-normal text-[#eef5f0] ring-1 ring-[#274031]"
                   >
                     {readings.map((r) => (
                       <option key={r} value={r}>
@@ -607,7 +616,7 @@ export default function App() {
         </aside>
 
         {/* Main Incident Command Canvas */}
-        <main className="min-w-0 flex-1 overflow-y-auto">
+        <main className="min-w-0 flex-1 pb-12">
           {selected ? <Incident key={selected} id={selected} op={op} /> : <Welcome onQuickReplay={replay} scenarios={scenarios} />}
         </main>
 

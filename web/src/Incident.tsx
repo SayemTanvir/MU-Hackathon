@@ -127,7 +127,7 @@ export default function Incident({ id, op }: { id: string; op: Operator }) {
               value={inc.autonomy_effective}
               disabled={!canSetAutonomy || busy}
               onChange={(e) => act('/autonomy', 'POST', { incident: inc.id, level: e.target.value })}
-              className="min-h-[32px] rounded bg-[#15271d] px-2 font-mono text-xs text-[#eef5f0] ring-1 ring-[#2b4736] disabled:opacity-50"
+              className="h-8 appearance-none rounded bg-[#15271d] pl-2.5 pr-7 font-mono text-xs leading-normal text-[#eef5f0] ring-1 ring-[#2b4736] disabled:opacity-50"
             >
               <option value="L0">L0 · observe</option>
               <option value="L1">L1 · suggest</option>
