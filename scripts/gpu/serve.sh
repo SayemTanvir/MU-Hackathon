@@ -9,8 +9,12 @@ pkill -f "vllm serve" 2>/dev/null && sleep 3 || true
 HOST=${HOST:-127.0.0.1} PORT=${PORT:-8000}
 args=(--host "$HOST" --port "$PORT" --served-model-name base
       --max-model-len "${MAX_LEN:-16384}" --gpu-memory-utilization 0.90)
-[ -f "$W/adapters/twoleaf/adapter_config.json" ] && \
+# LORAS="twoleaf=<dir> twoleaf-v1=<dir>" serves several adapters at once (A/B evaluation)
+if [ -n "${LORAS:-}" ]; then
+  read -ra mods <<< "$LORAS"; args+=(--enable-lora --max-lora-rank 16 --max-loras "${#mods[@]}" --lora-modules "${mods[@]}")
+elif [ -f "$W/adapters/twoleaf/adapter_config.json" ]; then
   args+=(--enable-lora --max-lora-rank 16 --lora-modules "twoleaf=$W/adapters/twoleaf")
+fi
 [ -n "${API_KEY:-}" ] && args+=(--api-key "$API_KEY")
 nohup "$W/serve/bin/vllm" serve "$MODEL_DIR" "${args[@]}" > "$W/logs/vllm.log" 2>&1 &
 echo "vLLM starting (log: $W/logs/vllm.log)"
