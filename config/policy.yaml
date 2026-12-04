@@ -26,4 +26,5 @@ autonomy:                             # each action's ceiling; effective level =
   roll_back: L2
   open_revert_pr: L2
   quarantine: L2
+  shed_load: L2                       # Part II metastable failure (R12): always waits for a named human
   escalate: L3

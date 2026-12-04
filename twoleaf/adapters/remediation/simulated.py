@@ -12,6 +12,7 @@ Every result is labelled "simulated".
 
 from collections.abc import Callable
 from dataclasses import replace
+from types import SimpleNamespace
 
 from twoleaf.core.sli import compute_sli
 
@@ -97,7 +98,13 @@ class SimulatedRemediation:
             values = {cause.get("object"): have}
         budget = obs["budget_fraction"]
         pre = obs["user_visible"]
-        post = compute_sli(after_fix(data, att) if removed else data["requests"], obs["exclusions_enabled"])
+        if data.get("series"):  # counters: the error class the cause explains goes away, every other class stays
+            cls = f"{att.get('mechanism')}@{an['correlate'].get('upstream')}"
+            explained = an["correlate"].get("now", {}).get(cls, 0) if removed else 0
+            errs = max(0.0, pre["errors"] - explained)
+            post = SimpleNamespace(errors=errs, total=pre["total"], rate=errs / pre["total"] if pre["total"] else 0.0)
+        else:
+            post = compute_sli(after_fix(data, att) if removed else data["requests"], obs["exclusions_enabled"])
         resolved = removed and post.rate <= budget
         if resolved:
             summary = f"indicator {pre['rate']:.2%} -> {post.rate:.3%} (budget {budget:.2%}): recovered"

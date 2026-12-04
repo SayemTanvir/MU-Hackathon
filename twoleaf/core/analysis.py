@@ -448,6 +448,9 @@ def failed_remediation(data: dict, obs: dict, policy: dict) -> dict | None:
 
 def analyze(data: dict, cfg: dict, policy: dict, classify_log: Callable[[str], dict],
             judge_commit: Callable[[dict], dict] | None = None, autonomy: str | None = None) -> dict:
+    if data.get("series"):  # Part II: 72 h of counters (core/series.py), same result shape
+        from twoleaf.core.series import analyze_series  # late import: series imports helpers from this module
+        return analyze_series(data, cfg, policy, classify_log, judge_commit, autonomy)
     obs = observe(data, cfg)
     cor = correlate(data, classify_log)
     att = attribute(data, obs, cor, cfg, policy, judge_commit)

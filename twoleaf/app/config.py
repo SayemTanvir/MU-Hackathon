@@ -15,7 +15,7 @@ from twoleaf.core.service import IncidentService
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_SETS = {"corrected": ROOT / "fixtures/corrected", "part1": ROOT / "fixtures",
-                "variants": ROOT / "fixtures/twoleaf-variants"}
+                "variants": ROOT / "fixtures/twoleaf-variants", "advanced": ROOT / "fixtures/advanced"}
 
 
 def load_env(path: Path = ROOT / ".env") -> None:
