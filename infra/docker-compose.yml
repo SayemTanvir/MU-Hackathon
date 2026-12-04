@@ -1,7 +1,7 @@
 # Telemetry + load balancer. Start: docker compose -f infra/docker-compose.yml up -d
 # OTLP in: localhost:4317 (gRPC) / 4318 (HTTP). UIs: Grafana :3000, Prometheus :9090, HAProxy stats :8404.
 # API instances run on the host at :8001 and :8002; HAProxy serves them at :8080.
-name: sardar
+name: twoleaf
 services:
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.166.0
@@ -29,7 +29,7 @@ services:
       - GF_AUTH_ANONYMOUS_ENABLED=true
       - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
       - GF_AUTH_DISABLE_LOGIN_FORM=true
-    volumes: ["./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/sardar.yaml:ro"]
+    volumes: ["./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/twoleaf.yaml:ro"]
     ports: ["3000:3000"]
   haproxy:
     image: haproxy:3.5

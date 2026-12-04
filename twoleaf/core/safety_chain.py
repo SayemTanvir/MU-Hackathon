@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 
-from sardar.core.model import Action, GuardDecision
+from twoleaf.core.model import Action, GuardDecision
 
 
 @dataclass(frozen=True)

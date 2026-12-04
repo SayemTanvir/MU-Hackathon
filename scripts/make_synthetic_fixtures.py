@@ -15,7 +15,7 @@ from pathlib import Path
 
 START = datetime.fromisoformat("2026-12-03T02:00:00+06:00")
 COLS = ["timestamp", "route", "service", "outcome", "attempt_number", "is_canary", "mesh_rejected", "latency_ms"]
-OUT = Path(__file__).resolve().parents[1] / "fixtures" / "sardar-variants"
+OUT = Path(__file__).resolve().parents[1] / "fixtures" / "twoleaf-variants"
 ENVOY = ('[{ts}] "POST /v1/payments/charge HTTP/1.1" 503 UO upstream_reset_before_response_started{{overflow}} '
          '- "-" 0 81 {ms} - "-" "payments-api" "{rid}" "ledger-service.ledger.svc.cluster.local:8080"')
 
@@ -44,7 +44,7 @@ def revision(rid, field, prev, cur, author, at, message, sha):
 def scenario(sid, title, req, revisions, logs):
     errors = sum(1 for r in req if r[3] != "success")
     return {
-        "scenario": sid, "title": title, "source": "simulated (sardar synthetic, not organizer data)",
+        "scenario": sid, "title": title, "source": "simulated (twoleaf synthetic, not organizer data)",
         "window": {"start": START.isoformat(), "end": (START + timedelta(minutes=5)).isoformat()},
         "notes": ["id is derived: REQ- + 1-based row position", "timestamp is seconds after window.start"],
         "request_observations": {"columns": COLS, "rows": req},

@@ -1,9 +1,9 @@
 """Runs ON the GPU box with /workspace/train/bin/python.
 
-    python train_lora.py data/train.jsonl adapters/sardar [--max-steps N]
+    python train_lora.py data/train.jsonl adapters/twoleaf [--max-steps N]
 
 Each JSONL line: {"messages": [{"role": "system"|"user"|"assistant", "content": "..."}]}.
-QLoRA rank 16, loss on the assistant answer only. Output is a PEFT adapter that serve.sh loads as "sardar".
+QLoRA rank 16, loss on the assistant answer only. Output is a PEFT adapter that serve.sh loads as "twoleaf".
 """
 
 import argparse  # noqa: I001  (unsloth must load before trl)

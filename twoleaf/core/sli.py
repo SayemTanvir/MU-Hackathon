@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import timedelta
 
-from sardar.core.model import RequestObs
+from twoleaf.core.model import RequestObs
 
 EXCLUSIONS: dict[str, tuple[str, Callable[[RequestObs], bool]]] = {
     "canary": ("canary route (rollout traffic, judged separately)", lambda r: r.is_canary),

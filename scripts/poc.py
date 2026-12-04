@@ -1,6 +1,6 @@
 """Checkpoint 1 PoC: the three judgements on scenario files, end to end in the terminal.
 
-    uv run python scripts/poc.py [--fixtures fixtures/sardar-variants] [--no-llm]
+    uv run python scripts/poc.py [--fixtures fixtures/twoleaf-variants] [--no-llm]
 
 Reads organizer fixtures when given their folder; defaults to our SIMULATED variants.
 """
@@ -12,11 +12,11 @@ from pathlib import Path
 
 import yaml
 
-from sardar.adapters.fixtures.loader import load
-from sardar.adapters.reasoning import log_classifier
-from sardar.core.model import Action
-from sardar.core.safety_chain import Context, run_chain
-from sardar.core.sli import EXCLUSIONS, burn_ladder, compute_sli
+from twoleaf.adapters.fixtures.loader import load
+from twoleaf.adapters.reasoning import log_classifier
+from twoleaf.core.model import Action
+from twoleaf.core.safety_chain import Context, run_chain
+from twoleaf.core.sli import EXCLUSIONS, burn_ladder, compute_sli
 
 ROOT = Path(__file__).resolve().parents[1]
 SLO = yaml.safe_load((ROOT / "config/slo.yaml").read_text())
@@ -121,7 +121,7 @@ def llm_demo(data, use_llm):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--fixtures", default=str(ROOT / "fixtures"), help="organizer fixtures (or fixtures/corrected, fixtures/sardar-variants)")
+    p.add_argument("--fixtures", default=str(ROOT / "fixtures"), help="organizer fixtures (or fixtures/corrected, fixtures/twoleaf-variants)")
     p.add_argument("--no-llm", action="store_true")
     a = p.parse_args()
     files = {f.name.split("-")[1].split(".")[0]: f for f in sorted(Path(a.fixtures).glob("scenario-*.compact.json"))}

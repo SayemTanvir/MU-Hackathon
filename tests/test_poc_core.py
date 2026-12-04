@@ -2,10 +2,10 @@
 
 from datetime import datetime, timedelta
 
-from sardar.adapters.reasoning.log_classifier import check, classify_rules
-from sardar.core.model import Action, ConfigRevision, RequestObs
-from sardar.core.safety_chain import Context, run_chain
-from sardar.core.sli import burn_ladder, compute_sli
+from twoleaf.adapters.reasoning.log_classifier import check, classify_rules
+from twoleaf.core.model import Action, ConfigRevision, RequestObs
+from twoleaf.core.safety_chain import Context, run_chain
+from twoleaf.core.sli import burn_ladder, compute_sli
 
 T0 = datetime.fromisoformat("2026-12-03T02:00:00+06:00")
 LADDER = [{"tier": 1, "burn": 14.4, "long_min": 60, "short_min": 5, "action": "page"}]

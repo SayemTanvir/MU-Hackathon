@@ -4,7 +4,7 @@ import json
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from sardar.core.model import ConfigRevision, RequestObs
+from twoleaf.core.model import ConfigRevision, RequestObs
 
 
 def _ts(v, start: datetime) -> datetime:

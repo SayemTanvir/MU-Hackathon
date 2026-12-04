@@ -1,10 +1,10 @@
-"""Hexagonal rule (AGENTS.md §3): sardar/core imports only the stdlib and itself."""
+"""Hexagonal rule (AGENTS.md §3): twoleaf/core imports only the stdlib and itself."""
 
 import ast
 import sys
 from pathlib import Path
 
-CORE = Path(__file__).resolve().parents[1] / "sardar" / "core"
+CORE = Path(__file__).resolve().parents[1] / "twoleaf" / "core"
 
 
 def forbidden_imports(source: str) -> list[str]:
@@ -22,7 +22,7 @@ def forbidden_imports(source: str) -> list[str]:
             top = name.split(".")[0]
             if top in sys.stdlib_module_names:
                 continue
-            if name == "sardar.core" or name.startswith("sardar.core."):
+            if name == "twoleaf.core" or name.startswith("twoleaf.core."):
                 continue
             bad.append(name)
     return bad
@@ -39,5 +39,5 @@ def test_core_imports_only_stdlib_and_itself():
 
 def test_checker_catches_violations():
     assert forbidden_imports("import fastapi") == ["fastapi"]
-    assert forbidden_imports("from sardar.adapters.store import x") == ["sardar.adapters.store"]
-    assert forbidden_imports("import json\nfrom . import model\nfrom sardar.core import ports") == []
+    assert forbidden_imports("from twoleaf.adapters.store import x") == ["twoleaf.adapters.store"]
+    assert forbidden_imports("import json\nfrom . import model\nfrom twoleaf.core import ports") == []
