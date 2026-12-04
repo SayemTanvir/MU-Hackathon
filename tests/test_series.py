@@ -52,6 +52,9 @@ def test_j_attributes_by_mechanism_not_recency():
     cut = [e for e in doc["change_events"] if e.get("field", "") and "maxConnections" in e["field"]][-1]
     assert a["cause"] is None or a["cause"]["commit"] == cut["sha"]
     assert any(cut["sha"] in r["change"] for r in a.get("latent_risks", [])) or a["cause"]
+    for r in a.get("latent_risks", []):  # the next peak is forecast from the window's own daily pattern
+        prof = run("J", doc)["observe"]["traffic_profile"]
+        assert r["next_peak_at"] > doc["window"]["end"] and prof["per_min_at_peak"] > prof["per_min_now"]
 
 
 def test_k_finds_the_change_outside_git_and_lists_every_source():

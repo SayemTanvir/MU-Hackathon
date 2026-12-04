@@ -156,6 +156,7 @@ def observe_series(data: dict, cfg: dict) -> tuple[dict, dict]:
         "low_traffic": _low_traffic(series, d, n, cfg),
         "canary": {"total": 0, "errors": 0, "rate": 0.0}, "shed": {"requests": 0, "rate": 0.0},
         "window_minutes": n,
+        "traffic_profile": _traffic_profile(tot, t, n),
     }
     work = {"d": d, "good": g, "bad": b, "tot": tot, "n": n, "t": t, "onset": onset, "by_class": by_class}
     return obs, work
@@ -360,7 +361,7 @@ def attribute_series(data: dict, obs: dict, cor: dict, cfg: dict, policy: dict,
             ruled.append({"change": None, "source": "k8s_audit", "object": e.get("resource"),
                           "why_not": f"a '{e.get('verb')}' is a read, not a change"})
     revs = data["revisions"]
-    latent = {x["change"] for x in _latent(data, decision)} if key is None else set()
+    latent = {x["change"] for x in _latent(data, decision, obs)} if key is None else set()
     reverted, undone = {}, {}
     for r in revs:  # a later change on the same field that restores the previous value is a revert
         for o in revs:
@@ -440,7 +441,7 @@ def attribute_series(data: dict, obs: dict, cor: dict, cfg: dict, policy: dict,
     blind = [g for g in gaps if "unavailable" in g] and not scored
     if key is None:
         return {**base, "status": "NO_INCIDENT", "cause": None, "confidence": "high", "gaps": gaps,
-                "summary": "no user-visible failure at decision time", "latent_risks": _latent(data, decision)}
+                "summary": "no user-visible failure at decision time", "latent_risks": _latent(data, decision, obs)}
     if not scored:
         dep = _dependency(cor, upstream) if app else None
         if dep:
@@ -518,16 +519,42 @@ def _dependency(cor: dict, upstream: str) -> dict | None:
             "evidence_logs": [h["id"] for h in hits]}
 
 
-def _latent(data: dict, decision: datetime) -> list[dict]:
-    """With no symptom now, still say which recent change lowers a capacity limit and has not met peak load."""
+def _traffic_profile(tot: list, t: Callable[[int], datetime], n: int) -> dict | None:
+    """The daily pattern in the window: the busiest hour of the day (averaged over the days held), the rate now,
+    and when that hour comes round next. Needs two full days; otherwise there is no pattern to speak of."""
+    if n < 2 * 1440:
+        return None
+    hourly = [sum(x or 0 for x in tot[i:i + 60]) for i in range(0, n - n % 60, 60)]
+    slots: dict[int, list] = {}
+    for h, v in enumerate(hourly):
+        slots.setdefault(h % 24, []).append(v)
+    slot = max(slots, key=lambda k: sum(slots[k]) / len(slots[k]))
+    nxt = t(max(h for h in range(len(hourly)) if h % 24 == slot) * 60) + timedelta(hours=24)
+    while nxt <= t(n):
+        nxt += timedelta(hours=24)
+    return {"per_min_now": round(sum(x or 0 for x in tot[n - 60:n]) / 60),
+            "per_min_at_peak": round(sum(slots[slot]) / len(slots[slot]) / 60), "days_seen": len(slots[slot]),
+            "peak_hour_starts": t(slot * 60).strftime("%H:%M"), "next_peak_at": nxt.isoformat()}
+
+
+def _latent(data: dict, decision: datetime, obs: dict | None = None) -> list[dict]:
+    """With no symptom now, still say which recent change lowers a capacity limit and has not met peak load,
+    and when the next peak comes (from the window's own daily pattern)."""
+    prof = (obs or {}).get("traffic_profile")
     out = []
     for r in data["revisions"]:
         p, c = _num(r.previous_value), _num(r.current_value)
         if p and c is not None and c < p and any(w in r.field.lower() for w in ("max", "pending", "connections")) and \
                 decision - _effective(r) <= timedelta(hours=24):
+            peak_since = prof and _effective(r) < datetime.fromisoformat(prof["next_peak_at"]) - timedelta(hours=24)
+            when = (f"; traffic is {prof['per_min_now']}/min now, the busiest hour of each of the last "
+                    f"{prof['days_seen']} days averaged {prof['per_min_at_peak']}/min, next due "
+                    f"{datetime.fromisoformat(prof['next_peak_at']):%d %b %H:%M}") if prof and not peak_since else ""
             out.append({"change": r.id, "object": r.object, "field": r.field, "from": r.previous_value,
                         "to": r.current_value, "age_h": round((decision - _effective(r)).total_seconds() / 3600, 1),
-                        "note": f"cuts a capacity limit by {1 - c / p:.0%}; watch it at the next traffic peak"})
+                        "next_peak_at": prof["next_peak_at"] if prof and not peak_since else None,
+                        "note": f"cuts a capacity limit by {1 - c / p:.0%}; it has not met peak load yet: watch it "
+                                f"at the next peak{when}"})
     return out
 
 
