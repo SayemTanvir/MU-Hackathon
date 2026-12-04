@@ -162,7 +162,7 @@ export default function App() {
     })
     return copy.filter((i) => {
       if (filter === 'sev1') return i.severity === 'SEV-1'
-      if (filter === 'action') return ['AWAITING_APPROVAL', 'PLANNING', 'NEEDS_REVIEW', 'UNATTRIBUTED', 'ESCALATED', 'VERIFYING'].includes(i.state)
+      if (filter === 'action') return ['AWAITING_APPROVAL', 'PLANNING', 'NEEDS_REVIEW', 'ESCALATED', 'VERIFYING'].includes(i.state)
       if (filter === 'resolved') return i.state === 'RESOLVED'
       return true
     })

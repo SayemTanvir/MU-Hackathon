@@ -103,7 +103,7 @@ export function RecoveryPlanSection({
 
   const canApproveState = ['AWAITING_APPROVAL', 'PLANNING'].includes(inc.state)
   const canExecuteState = ['AWAITING_APPROVAL', 'PLANNING'].includes(inc.state)
-  const canReplanState = ['ESCALATED', 'AWAITING_APPROVAL', 'PLANNING', 'UNATTRIBUTED', 'ATTRIBUTED'].includes(inc.state)
+  const canReplanState = ['ESCALATED', 'AWAITING_APPROVAL', 'PLANNING', 'ATTRIBUTED'].includes(inc.state)
 
   const showingProposedOnly = inc.plan.length === 0 && (inc.analysis.plan?.length ?? 0) > 0
   const steps = showingProposedOnly ? inc.analysis.plan : inc.plan
@@ -140,13 +140,20 @@ export function RecoveryPlanSection({
             const isApplied = action?.status === 'applied' || action?.status === 'queued'
             const isRefusedByController = stop?.guard === 'SelfHealOwnershipGuard'
             const rejected = s.rejected
+            // in review nothing runs: say what unblocks it, not the state name
+            const reviewNote =
+              inc.state === 'NEEDS_REVIEW'
+                ? rejected
+                  ? `Rejected by ${rejected.by}: plan again from the bar above`
+                  : 'Waiting for review: answer the question in the bar above first'
+                : ''
 
             const approveDisabledReason = showingProposedOnly
               ? 'Confirm the root cause first before approving a proposed step'
               : !canApprove
                 ? `Requires ${rolesFor('approve')} role`
                 : !canApproveState
-                  ? `Approval is only available in AWAITING_APPROVAL or PLANNING (currently ${inc.state})`
+                  ? reviewNote || `Approval is only available in AWAITING_APPROVAL or PLANNING (currently ${inc.state})`
                   : isRefusedByController
                     ? 'Refused by SelfHealOwnershipGuard — live patch cannot be approved; use Git revert PR'
                     : approved
@@ -156,7 +163,7 @@ export function RecoveryPlanSection({
             const rejectDisabledReason = !canApprove
               ? `Requires ${rolesFor('approve')} role`
               : !canApproveState
-                ? `Cannot reject in ${inc.state}`
+                ? reviewNote || `Cannot reject in ${inc.state}`
                 : rejected
                   ? `Already rejected by ${rejected.by}`
                   : ''
@@ -166,9 +173,9 @@ export function RecoveryPlanSection({
               : !canExecute
                 ? `Requires ${rolesFor('execute')} role`
                 : !canExecuteState
-                  ? `Execution is only available in AWAITING_APPROVAL or PLANNING (currently ${inc.state})`
+                  ? reviewNote || `Execution is only available in AWAITING_APPROVAL or PLANNING (currently ${inc.state})`
                   : rejected
-                    ? `Rejected by ${rejected.by}: approve it again or re-plan`
+                    ? `Rejected by ${rejected.by}: plan again from the bar above`
                   : !s.may_execute
                     ? stop
                       ? `${guardLabel(stop.guard)}: ${plainReason(stop.reason)}`
@@ -275,7 +282,7 @@ export function RecoveryPlanSection({
                         onAct(`/incidents/${inc.id}/approvals`, 'POST', { action_id: s.id, decision: 'approve' })
                       }
                     >
-                      {approved ? 'Approved' : rejected ? 'Approve again' : 'Approve'}
+                      {approved ? 'Approved' : 'Approve'}
                     </Button>
                     <Button
                       size="sm"

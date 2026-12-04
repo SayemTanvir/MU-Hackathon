@@ -304,19 +304,53 @@ def test_an_incident_can_go_back_to_the_platform_level(client):
     assert c.post("/autonomy", json={**ONCALL, "incident": iid, "level": "L9"}).status_code == 422
 
 
-def test_a_rejected_step_cannot_run_until_approved_again_or_replanned(client):
+def test_a_rejected_plan_goes_to_review_and_runs_nothing_until_a_reviewer_plans_again(client):
+    """Statement 9: AWAITING_APPROVAL moves to NEEDS_REVIEW on rejection; review moves to ATTRIBUTING on input."""
     c = client
     iid = approved_incident(c)
     r = c.post(f"/incidents/{iid}/approvals", json={**ONCALL, "action_id": "ACT-1", "decision": "reject",
                                                      "comment": "wrong target"})
     inc, s = _step(c, iid)
-    assert r.status_code == 200 and inc["state"] == "PLANNING" and "ACT-1" not in inc["approvals"]
+    assert r.status_code == 200 and inc["state"] == "NEEDS_REVIEW" and inc["approvals"] == {}
     assert s["rejected"]["by"] == ONCALL["actor"] and s["rejected"]["comment"] == "wrong target"
-    assert not s["may_execute"]
     r = c.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": "ACT-1", "idempotency_key": "k-rej"})
-    assert r.status_code == 409 and "rejected" in r.json()["message"]
-    assert c.post(f"/incidents/{iid}/plans", json=ONCALL).status_code == 200  # a fresh plan starts clean
-    assert "rejected" not in _step(c, iid)[1]
+    assert r.status_code == 409
+    r = c.post(f"/incidents/{iid}/attribution", json={**ONCALL, "decision": "confirm"})  # plan again, same cause
+    assert r.status_code == 200 and r.json()["state"] == "AWAITING_APPROVAL"
+    assert "rejected" not in _step(c, iid)[1]  # a fresh plan starts clean
+    moves = [(e["data"]["from"], e["data"]["to"]) for e in c.get(f"/history/{iid}").json()["events"]
+             if e["kind"] == "state_changed"]
+    assert ("AWAITING_APPROVAL", "NEEDS_REVIEW") in moves and ("NEEDS_REVIEW", "ATTRIBUTING") in moves
+
+
+def advanced_incident(c, scenario):
+    assert c.post(f"/replay/{scenario}", params={"reading": "advanced"}).status_code == 202
+    worker.run(once=True)
+    return next(i for i in c.get("/incidents").json()["incidents"] if i["scenario_key"] == f"{scenario}.advanced")
+
+
+def test_every_review_case_asks_and_has_a_way_forward(client):
+    """J (no incident yet, a latent risk), N (slow upstream, no config change) and P (insufficient evidence) wait
+    in NEEDS_REVIEW. Each has an answer that moves it on; none is a dead end, and nothing runs on a guess."""
+    c = client
+    for key in ("J", "N", "P"):
+        assert advanced_incident(c, key)["state"] == "NEEDS_REVIEW", key
+    j, n, p = (advanced_incident(c, k)["id"] for k in ("J", "N", "P"))
+    risk = c.get(f"/incidents/{j}").json()["analysis"]["attribution"]["latent_risks"][0]["change"]
+    r = c.post(f"/incidents/{j}/attribution", json={**ONCALL, "decision": "confirm", "change_event": risk})
+    assert r.status_code == 200 and r.json()["state"] == "ESCALATED"  # a human owns the risk before the peak
+    r = c.post(f"/incidents/{n}/attribution", json={**ONCALL, "decision": "confirm"})  # hand the slow upstream over
+    assert r.status_code == 200 and r.json()["state"] == "ESCALATED"
+    r = c.post(f"/incidents/{p}/attribution", json={**ONCALL, "decision": "confirm"})
+    assert r.status_code == 422 and r.json()["detail"]["field"] == "change_event"  # no cause to confirm: name one
+    assert c.get(f"/incidents/{p}").json()["state"] == "NEEDS_REVIEW"
+    # the reviewer names a recorded commit: the plan is built from that change, not from the empty cause
+    changes = c.get(f"/incidents/{p}").json()["analysis"]["evidence_index"]["changes"]
+    named = next(k for k, v in changes.items() if v["commit"] != "(no commit)")
+    inc = c.post(f"/incidents/{p}/attribution", json={**ONCALL, "decision": "confirm", "change_event": named}).json()
+    assert inc["analysis"]["attribution"]["cause"]["change"] == named
+    assert inc["analysis"]["attribution"]["attributed_by"] == ONCALL["actor"]
+    assert any(s["change"] == named and s["kind"] != "escalate" for s in inc["plan"])
 
 
 def test_an_operator_can_sign_off_or_decline_the_cause_after_a_plan_exists(client):

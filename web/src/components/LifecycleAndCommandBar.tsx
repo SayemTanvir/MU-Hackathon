@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { actionLabel, canRole, guardLabel, num, pct, plainReason, rolesFor } from '../api'
 import { BudIndicator, CheckIcon } from '../Icons'
 import type { IncidentDetail, Operator, PlanStep } from '../types'
@@ -17,7 +18,6 @@ const MAIN_FLOW = [
 
 const SIDE_BRANCHES = [
   { id: 'NEEDS_REVIEW', label: 'Needs review' },
-  { id: 'UNATTRIBUTED', label: 'Unattributed' },
   { id: 'ESCALATED', label: 'Escalated' },
 ]
 
@@ -133,6 +133,24 @@ export function NextActionBar({
   const canVerify = canRole(op.role, 'verify')
   const canClose = canRole(op.role, 'close')
   const canConfirm = canRole(op.role, 'confirm_attribution')
+  const changes = an.evidence_index?.changes ?? {}
+  const candidateIds = (an.attribution.candidates ?? []).map((c) => c.change).filter((id) => changes[id])
+  const finding = an.attribution.finding ?? an.attribution.status
+  // a picker only where the reviewer names the cause; no-incident and symptom-only have one fixed answer
+  const choices =
+    inc.state !== 'NEEDS_REVIEW' || inc.plan.some((p) => p.rejected) || finding === 'NO_INCIDENT' || finding === 'SYMPTOM_ONLY'
+      ? []
+      : cause?.object
+        ? candidateIds.length > 1 ? candidateIds : []
+        : Object.keys(changes)
+  const [pick, setPick] = useState('')
+  const pickedId = choices.includes(pick) ? pick : (choices[0] ?? '')
+  const changeLabel = (id: string) => {
+    const c = changes[id]
+    return [c.object ?? id, c.field ? `${c.field.split('.').pop()} ${c.previous_value ?? '?'} → ${c.current_value ?? '?'}` : null, c.commit && c.commit !== '(no commit)' ? c.commit : c.source]
+      .filter(Boolean)
+      .join(' · ')
+  }
   const canSetAutonomy = canRole(op.role, 'set_autonomy')
 
   // Determine bud state, proposal summary, stopping reason, and ONE primary action
@@ -207,33 +225,11 @@ export function NextActionBar({
       kind: 'ghost',
       disabled: !canApprove || busy,
       title: canApprove
-        ? `Reject ${actionLabel(s.kind)}: nothing runs until it is approved again or re-planned`
+        ? `Reject the ${actionLabel(s.kind)}: it goes to review and nothing runs until a reviewer plans again`
         : `Requires ${rolesFor('approve')} role`,
       onClick: () => onAct(`/incidents/${inc.id}/approvals`, 'POST', { action_id: s.id, decision: 'reject' }),
     })
-    if (!primaryStep && rejectedStep?.rejected) {
-      const r = rejectedStep.rejected
-      toneCls = 'border-[#fde68a] bg-[#fffbeb]'
-      proposalText = `Plan rejected by ${r.by}.`
-      stopText = `Nothing will run.${r.comment ? ` Reason: “${r.comment}”.` : ''} Build a new plan from the ladder, or hand the incident to a human engineer.`
-      primaryBtn = {
-        label: 'Re-plan',
-        kind: 'amber',
-        disabled: !canApprove || busy,
-        title: canApprove ? 'Build a fresh plan from the remediation ladder' : `Requires ${rolesFor('approve')} role`,
-        onClick: () => onAct(`/incidents/${inc.id}/plans`, 'POST', {}),
-      }
-      secondaryBtns = [
-        {
-          label: 'Escalate',
-          kind: 'ghost',
-          disabled: !canApprove || busy,
-          title: canApprove ? 'Hand the incident to a human engineer with the evidence bundle' : `Requires ${rolesFor('approve')} role`,
-          onClick: () =>
-            onAct(`/incidents/${inc.id}/approvals`, 'POST', { action_id: rejectedStep.id, decision: 'escalate' }),
-        },
-      ]
-    } else if (primaryStep) {
+    if (primaryStep) {
       const verb = actionLabel(primaryStep.kind)
       const targetLabel = primaryStep.target ? ` on ${primaryStep.target}` : ''
       proposalText = `TWOLEAF proposes a ${verb}${targetLabel}.`
@@ -333,50 +329,52 @@ export function NextActionBar({
       onClick: () => onAct(`/incidents/${inc.id}/plans`, 'POST', {}),
     }
   } else {
-    // NEEDS_REVIEW / UNATTRIBUTED / ATTRIBUTED
+    // NEEDS_REVIEW (statement 9): ask one specific question; the answer moves it to ATTRIBUTING. Nothing runs on a guess.
     bud = 'closed'
     toneCls = 'border-[#fde68a] bg-[#fffbeb]'
-    const finding = an.attribution.finding ?? an.attribution.status
-    if (finding === 'NO_INCIDENT') {
+    const risk = an.attribution.latent_risks?.[0]
+    const confirm = (label: string, title: string, body: object = {}): Btn => ({
+      label,
+      kind: 'amber',
+      disabled: !canConfirm || busy || (choices.length > 0 && !pickedId),
+      title: canConfirm ? title : `Requires ${rolesFor('confirm_attribution')} role`,
+      onClick: () => onAct(`/incidents/${inc.id}/attribution`, 'POST', { decision: 'confirm', ...body }),
+    })
+    if (rejectedStep?.rejected) {
+      const r = rejectedStep.rejected
+      proposalText = `${r.by} rejected the ${actionLabel(rejectedStep.kind)}${rejectedStep.target ? ` on ${rejectedStep.target}` : ''}.`
+      stopText = `Nothing runs.${r.comment ? ` Reason: “${r.comment}”.` : ''} Is the cause still right? Plan again from it.`
+      primaryBtn = confirm('Plan again', 'Keep the cause and build a fresh plan; every step asks for approval again')
+    } else if (finding === 'NO_INCIDENT') {
       bud = 'open'
       toneCls = 'border-[#bbf7d0] bg-[#ffffff]'
-      proposalText = 'No immediate rollback needed — edge traffic is healthy.'
-      stopText = an.attribution.latent_risks?.length
-        ? 'Review the latent capacity risk flagged below before the next traffic peak.'
-        : 'Monitor the affected merchant or route.'
-    } else if (finding === 'INSUFFICIENT_EVIDENCE' || (finding === 'UNATTRIBUTED' && !cause?.object)) {
-      proposalText = 'TWOLEAF abstained rather than guessing a root cause.'
-      stopText = 'Gather the missing telemetry listed below before taking any remediation action.'
-    } else if (finding === 'SYMPTOM_ONLY') {
-      proposalText = 'Symptom confirmed without a matching configuration change.'
-      stopText = 'Inspect the slow upstream service directly; no config revert is proposed.'
-    } else {
-      proposalText = cause?.object
-        ? `Candidate cause identified: ${cause.object}.`
-        : 'Human review required before planning remediation.'
-      stopText =
-        inc.state === 'NEEDS_REVIEW'
-          ? 'A human checks the cause. Confirm it to build a plan; until then nothing runs.'
-          : 'Confirm or decline the proposed cause to continue.'
-      if (cause?.commit) {
-        primaryBtn = {
-          label: 'Confirm cause',
-          kind: 'amber',
-          disabled: !canConfirm || busy,
-          title: canConfirm ? 'Confirm this root cause and route to planning' : `Requires ${rolesFor('confirm_attribution')} role`,
-          onClick: () =>
-            onAct(`/incidents/${inc.id}/attribution`, 'POST', {
-              decision: 'confirm',
-              change_event: cause.commit,
-              object_kind: cause.object?.split('/')[0],
-              object_name: cause.object?.split('/')[1],
-              field: cause.field,
-              previous_value: cause.previous_value,
-              current_value: cause.current_value,
-              ruled_out: an.attribution.ruled_out?.map((r) => `${r.change ?? r.object}: ${r.why_not}`),
-            }),
-        }
+      proposalText = 'Users are not failing right now.'
+      if (risk) {
+        stopText = `But ${risk.object} ${risk.field.split('.').pop()} was cut ${risk.from} → ${risk.to} ${num(risk.age_h, 0)} h ago and has not met peak traffic yet. Should an engineer own this risk before the next peak?`
+        primaryBtn = confirm('Hand the risk to an engineer', 'Records this change as the risk and hands it to a human; nothing runs automatically', { change_event: risk.change })
+      } else {
+        stopText = 'Nothing to do now; the record stays here for review.'
       }
+    } else if (finding === 'SYMPTOM_ONLY') {
+      proposalText = `${cause?.object ?? 'An upstream service'} is slow, and no configuration change explains it.`
+      stopText = 'TWOLEAF will not revert an unrelated change. Hand it to the team that owns it?'
+      primaryBtn = confirm('Hand it to the owning team', 'Confirms the slow upstream as the cause and escalates to its owners; nothing runs automatically')
+    } else if (!cause?.object) {
+      proposalText = 'TWOLEAF will not guess the cause: the evidence is too thin.'
+      stopText = choices.length
+        ? 'Which recorded change do you think caused it? What is missing is listed below.'
+        : 'Add the missing telemetry listed below, then replay.'
+      if (choices.length) primaryBtn = confirm('Use this change', 'Records your choice as the cause and plans from the ladder', { change_event: pickedId })
+    } else {
+      proposalText = `Is ${cause.object} the cause?`
+      stopText = `${cause.field ? `${cause.field.split('.').pop()} ${cause.previous_value} → ${cause.current_value}` : 'The proposed change'}${
+        cause.commit && cause.commit !== '(no commit)' ? ` (commit ${cause.commit}${cause.author ? ` by ${cause.author}` : ''})` : ''
+      }. Confidence is ${an.attribution.confidence}, so TWOLEAF asks before planning; nothing runs until you answer.`
+      primaryBtn = confirm(
+        choices.length ? 'Use this change' : 'Yes, plan from it',
+        'Confirms the cause and builds a plan; every step still asks for approval',
+        choices.length ? { change_event: pickedId } : {},
+      )
     }
   }
 
@@ -399,6 +397,20 @@ export function NextActionBar({
 
       {(primaryBtn || secondaryBtns.length > 0) && (
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          {choices.length > 0 && (
+            <select
+              aria-label="Which change caused it"
+              value={pickedId}
+              onChange={(e) => setPick(e.target.value)}
+              className="h-9 max-w-[20rem] appearance-none truncate rounded-lg bg-white pl-3 pr-8 text-xs text-[#101814] ring-1 ring-[#d3ddd7]"
+            >
+              {choices.map((id) => (
+                <option key={id} value={id}>
+                  {changeLabel(id)}
+                </option>
+              ))}
+            </select>
+          )}
           {[...secondaryBtns, ...(primaryBtn ? [primaryBtn] : [])].map((b) => (
             <Button
               key={b.label}

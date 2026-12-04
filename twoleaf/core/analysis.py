@@ -256,7 +256,7 @@ def attribute(data: dict, obs: dict, cor: dict, cfg: dict, policy: dict,
                                              age.total_seconds() / 60, 1)}))
     scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
     if not scored:
-        return {"status": "UNATTRIBUTED", "mechanism": key, "kind": "config", "cause": None,
+        return {"status": "NEEDS_REVIEW", "finding": "INSUFFICIENT_EVIDENCE", "mechanism": key, "kind": "config", "cause": None,
                 "confidence": "insufficient", "evidence": cor["evidence"], "ruled_out": ruled, "candidates": [],
                 "gaps": gaps + ["no change whose field can produce this failure"], "role": "cause",
                 "summary": "insufficient evidence: no recorded change explains the failure; unknown, not a cause"}

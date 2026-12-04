@@ -232,6 +232,7 @@ export type AttributionData = {
   ruled_out?: RuledOutItem[]
   candidates?: CandidateItem[]
   gaps?: string[]
+  attributed_by?: string // set when a reviewer named or signed off the cause
   sources_searched?: Record<string, number>
   latent_risks?: LatentRisk[]
   injections?: InjectionItem[]

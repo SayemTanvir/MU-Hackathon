@@ -40,7 +40,7 @@ export function AttributionSection({
   }
 
   const canConfirm = canRole(op.role, 'confirm_attribution')
-  const confirmAllowedState = ['ATTRIBUTED', 'NEEDS_REVIEW', 'UNATTRIBUTED', 'AWAITING_APPROVAL', 'PLANNING'].includes(inc.state)
+  const confirmAllowedState = ['ATTRIBUTED', 'NEEDS_REVIEW', 'AWAITING_APPROVAL', 'PLANNING'].includes(inc.state)
   // once a plan exists the cause was accepted; confirming is then an optional sign-off, not the next step
   const pastAttribution = inc.state === 'AWAITING_APPROVAL' || inc.state === 'PLANNING'
   const confirmedBy = [...(inc.history ?? [])]
@@ -157,6 +157,16 @@ export function AttributionSection({
                     </li>
                   ))}
                 </ul>
+              )}
+              {cause?.object && att.attributed_by && (
+                <p className="mt-3 rounded-lg bg-[#f1f5f3] px-3 py-2 text-xs text-[#1f2a24]">
+                  <strong className="font-mono">{att.attributed_by}</strong> named the cause:{' '}
+                  <span className="font-mono">
+                    {cause.object} {cause.field?.split('.').pop()} {cause.previous_value} → {cause.current_value}
+                    {cause.commit ? ` (${cause.commit})` : ''}
+                  </span>
+                  . The plan below is built from it, and still needs approval.
+                </p>
               )}
             </div>
           ) : isNoIncident ? (

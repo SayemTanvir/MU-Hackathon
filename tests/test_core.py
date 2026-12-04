@@ -96,6 +96,12 @@ def test_deny_sync_window_holds_a_revert_pr_and_the_hourly_cap_holds_more_action
     assert not ok and d[-1].guard == "BlastRadiusGuard"
 
 
+def test_review_follows_the_statement_lifecycle():
+    assert lifecycle.TRANSITIONS["NEEDS_REVIEW"] == {"ATTRIBUTING"}  # only a reviewer's input moves it on
+    assert "NEEDS_REVIEW" in lifecycle.TRANSITIONS["AWAITING_APPROVAL"]  # a rejection goes to review
+    assert "UNATTRIBUTED" not in lifecycle.STATES  # a severity label in the statement, not a status
+
+
 def test_lifecycle_refuses_skipping_verification():
     assert lifecycle.check("EXECUTING", "VERIFYING") is None
     with pytest.raises(lifecycle.InvalidTransition):

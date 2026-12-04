@@ -310,30 +310,44 @@ class IncidentService:
         _need(body, "actor", "decision")
         if body["decision"] not in ("confirm", "decline"):
             raise Invalid("decision must be confirm or decline", {"field": "decision"})
-        if body["decision"] == "confirm":
-            _need(body, "change_event")
         inc = self._get(incident_id)
         changes = inc["analysis"]["evidence_index"]["changes"]
+        proposed = inc["analysis"]["attribution"].get("cause") or {}
         if body["decision"] == "confirm":
-            hit = [k for k, v in changes.items() if body["change_event"] in (k, v["commit"])]
-            if not hit:
-                raise NotFound(f"change {body['change_event']} is not a recorded change; nothing was substituted",
-                               {"change_event": body["change_event"]})
+            if body.get("change_event"):
+                hit = [k for k, v in changes.items() if body["change_event"] in (k, v["commit"])]
+                if not hit:
+                    raise NotFound(f"change {body['change_event']} is not a recorded change; nothing was substituted",
+                                   {"change_event": body["change_event"]})
+                change = hit[0]
+            elif proposed.get("object"):  # the cause TWOLEAF proposed, as shown (a slow upstream has no commit)
+                change = proposed.get("change") or proposed["object"]
+            else:
+                raise Invalid("there is no proposed cause to confirm: name a recorded change", {"field": "change_event"})
         actor = self._role(body, "confirm_attribution")
         with self.store.tx():
             if body["decision"] == "decline":
-                if inc["state"] == L.AWAITING_APPROVAL:  # the plan rests on the declined cause: set it aside
-                    self._move(inc, L.PLANNING, actor, "cause declined: plan set aside")
-                inc["approvals"] = {}
+                inc["approvals"] = {}  # the plan rests on the declined cause
                 self._move(inc, L.NEEDS_REVIEW, actor, body.get("reason") or "declined by operator")
                 self.store.append(inc["id"], inc["id"], "attribution_declined", actor, {"reason": body.get("reason")})
             else:
+                if inc["state"] == L.NEEDS_REVIEW:  # statement 9: review moves to ATTRIBUTING on a reviewer's input
+                    self._move(inc, L.ATTRIBUTING, actor, f"reviewer supplied the cause: {change}")
                 # after a plan exists, confirming is a sign-off: recorded, then planned again below
                 if inc["state"] not in (L.ATTRIBUTED, L.PLANNING, L.AWAITING_APPROVAL):
                     self._move(inc, L.ATTRIBUTED, actor, "operator confirmed the cause")
-                self.store.append(inc["id"], inc["id"], "cause_attributed", actor, {
-                    "change": hit[0], **{k: body.get(k) for k in ("object_kind", "object_name", "field",
-                                                                  "previous_value", "current_value", "ruled_out")}})
+                att, rec = inc["analysis"]["attribution"], changes.get(change) or {}
+                # the ladder plans from the attribution: a recorded change the reviewer names becomes the cause.
+                # TWOLEAF's own confidence is kept, not raised. No incident yet (a latent risk) has nothing to revert.
+                if rec and change != proposed.get("change") and att.get("finding", att.get("status")) != "NO_INCIDENT":
+                    att = {**att, "status": "ATTRIBUTED", "kind": "config", "cause": {
+                        "change": change, **{k: rec.get(k) for k in ("source", "object", "field", "previous_value",
+                                                                     "current_value", "commit", "author", "message",
+                                                                     "committed_at")}, "same_commit_fields": []}}
+                inc["analysis"]["attribution"] = {**att, "attributed_by": actor}
+                self.store.append(inc["id"], inc["id"], "cause_attributed", actor, {"change": change, **{
+                    k: body.get(k, rec.get(k)) for k in ("object", "field", "previous_value", "current_value")},
+                    "ruled_out": body.get("ruled_out")})
                 self._plan_and_route(inc, actor)
             self.store.put(inc)
         return inc
@@ -366,7 +380,7 @@ class IncidentService:
             raise Invalid("edits must be a list of {action_id, params}", {"field": "edits"})
         inc = self._get(incident_id)
         actor = self._role(body, "approve")
-        if inc["state"] not in (L.ATTRIBUTED, L.PLANNING, L.AWAITING_APPROVAL, L.ESCALATED, L.UNATTRIBUTED):
+        if inc["state"] not in (L.ATTRIBUTED, L.PLANNING, L.AWAITING_APPROVAL, L.ESCALATED):
             raise InvalidTransitionError(f"cannot plan from {inc['state']}", {"current_state": inc["state"]})
         with self.store.tx():
             if inc["state"] == L.AWAITING_APPROVAL:
@@ -402,8 +416,8 @@ class IncidentService:
                 step["rejected"] = {"by": actor, "at": self.clock.now().isoformat(), "comment": body.get("comment")}
                 step["may_execute"] = False
                 self.store.append(inc["id"], f"{inc['id']}/{step['id']}", "approval_rejected", actor, {"comment": body.get("comment")})
-                if inc["state"] == L.AWAITING_APPROVAL:
-                    self._move(inc, L.PLANNING, actor, "plan rejected")
+                inc["approvals"] = {}  # statement 9: a rejected plan goes to review; a reviewer's input plans again
+                self._move(inc, L.NEEDS_REVIEW, actor, f"plan rejected: {body.get('comment') or step['kind']}")
             else:
                 self._escalate(inc, actor, body.get("comment") or "escalated by operator")
             self.store.put(inc)

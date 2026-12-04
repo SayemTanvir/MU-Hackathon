@@ -634,7 +634,7 @@ def analyze_series(data: dict, cfg: dict, policy: dict, classify_log: Callable[[
     steps = plan_series(data, att, cfg, policy, autonomy or policy.get("autonomy_default", "L2")) \
         if sev["level"] != "none" else []
     att["finding"] = att["status"]  # the descriptive label; status maps onto the incident lifecycle
-    att["status"] = {"INSUFFICIENT_EVIDENCE": "UNATTRIBUTED", "NO_INCIDENT": "NEEDS_REVIEW",
+    att["status"] = {"INSUFFICIENT_EVIDENCE": "NEEDS_REVIEW", "NO_INCIDENT": "NEEDS_REVIEW",
                      "SYMPTOM_ONLY": "NEEDS_REVIEW"}.get(att["status"], att["status"])
     return {
         "scenario": data["meta"].get("scenario"), "title": data["meta"].get("title"), "reading": "series",

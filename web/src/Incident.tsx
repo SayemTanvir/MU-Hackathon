@@ -231,7 +231,7 @@ function doneNote(path: string, body?: Record<string, unknown>, state?: string):
   if (path.endsWith('/approvals')) {
     return {
       approve: 'Approved. The safety chain now decides whether it may run.',
-      reject: 'Rejected. Nothing runs until it is approved again or re-planned.',
+      reject: 'Rejected. The incident waits for review; nothing runs until a reviewer plans again.',
       escalate: 'Escalated to a human engineer with the evidence bundle.',
     }[body?.decision as string]
   }
@@ -249,7 +249,12 @@ function doneNote(path: string, body?: Record<string, unknown>, state?: string):
     return body?.outcome === 'recovered' ? 'Recovery confirmed. You can close the incident.' : 'Recorded as not recovered: back to planning.'
   }
   if (path.endsWith('/closure')) return 'Incident closed and the error budget used is recorded.'
-  if (path.endsWith('/attribution')) return 'Your decision on the cause is recorded.'
+  if (path.endsWith('/attribution')) {
+    if (body?.decision === 'decline') return 'Declined. The incident waits for review; nothing runs.'
+    return state === 'ESCALATED'
+      ? 'Recorded. It is now with an engineer, with the evidence bundle.'
+      : 'Recorded. A plan was built from your answer.'
+  }
   return undefined
 }
 

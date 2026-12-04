@@ -93,7 +93,7 @@ def test_o_alert_storm_is_one_incident():
 
 def test_p_says_insufficient_and_lists_what_is_missing():
     a = run("P")["attribution"]
-    assert a["finding"] == "INSUFFICIENT_EVIDENCE" and a["status"] == "UNATTRIBUTED" and a["confidence"] == "insufficient"
+    assert a["finding"] == "INSUFFICIENT_EVIDENCE" and a["status"] == "NEEDS_REVIEW" and a["confidence"] == "insufficient"
     gaps = " ".join(a["gaps"])
     assert "traces" in gaps and "history unavailable" in gaps
 
