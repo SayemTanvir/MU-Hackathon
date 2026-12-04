@@ -32,6 +32,11 @@ def initial_live(data: dict) -> dict:
     return {"objects": objects, "replaced_pods": [], "prs": [], "history": []}
 
 
+# Failures confined to one slice of traffic: the slice the mechanism explains, named for the verification summary.
+CONFINED = {"canary": ("canary failures", lambda r: r.is_canary),
+            "RL": ("requests shed by the mesh", lambda r: r.mesh_rejected)}
+
+
 def after_fix(data: dict, att: dict) -> list:
     """The stored requests as they would look once the attributed cause is gone."""
     mech = att.get("mechanism")
@@ -105,9 +110,19 @@ class SimulatedRemediation:
             post = SimpleNamespace(errors=errs, total=pre["total"], rate=errs / pre["total"] if pre["total"] else 0.0)
         else:
             post = compute_sli(after_fix(data, att) if removed else data["requests"], obs["exclusions_enabled"])
+        confined = None
+        if not data.get("series") and att.get("mechanism") in CONFINED:
+            what, hit = CONFINED[att["mechanism"]]
+            rows = after_fix(data, att) if removed else data["requests"]
+            confined = {"what": what, "before": sum(1 for r in data["requests"] if r.outcome != "success" and hit(r)),
+                        "after": sum(1 for r in rows if r.outcome != "success" and hit(r))}
         resolved = removed and post.rate <= budget
         if resolved:
             summary = f"indicator {pre['rate']:.2%} -> {post.rate:.3%} (budget {budget:.2%}): recovered"
+        elif removed and confined and confined["after"] == 0:
+            summary = (f"{confined['what']} {confined['before']:,} -> 0: this cause is gone, but {post.rate:.2%} of "
+                       f"requests still fail for another reason (burn {post.rate / budget:.1f}x, budget {budget:.2%}); "
+                       "that failure was there before and this change does not explain it")
         elif removed:
             summary = f"cause removed, but the indicator is still {post.rate:.2%} (budget {budget:.2%})"
         else:
@@ -116,5 +131,6 @@ class SimulatedRemediation:
                 "before": {"rate": pre["rate"], "burn_rate": pre["burn_rate"]},
                 "after": {"rate": post.rate, "burn_rate": post.rate / budget, "errors": post.errors,
                           "total": post.total},
+                "confined": confined,
                 "method": "stored traffic replayed with the attributed cause removed, same exclusions",
                 "summary": summary}

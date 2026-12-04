@@ -80,7 +80,7 @@ def test_autonomy_is_the_lower_of_incident_level_and_action_cap():
 def test_self_heal_refuses_a_live_patch_but_not_a_revert_pr():
     ctrl = [{"name": "argocd", "path": "infra/mesh", "self_heal": True}]
     ok, d = chain(Action("A1", "roll_back", rev(author="bot", minutes_ago=90), "k"), autonomy="L3", controllers=ctrl)
-    assert not ok and d[-1].guard == "SelfHealOwnershipGuard"
+    assert not ok and d[-1].guard == "SelfHealOwnershipGuard" and "?" not in d[-1].reason  # no unknown delay shown
     ok, _ = chain(Action("A2", "open_revert_pr", rev(author="bot", minutes_ago=90), "k"), autonomy="L3",
                   controllers=ctrl, approved_by="oncall")
     assert ok

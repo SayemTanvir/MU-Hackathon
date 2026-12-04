@@ -87,8 +87,9 @@ def self_heal(a: Action, ctx: Context) -> GuardDecision | None:
     if c and c.get("self_heal") and not paused and a.kind in ("roll_back", "patch_live"):
         return GuardDecision(
             "SelfHealOwnershipGuard", "refuse",
-            f"{c['name']} (app {c.get('app')}) self-heals {c['path']} and reverts out-of-band edits within "
-            f"{c.get('revert_within_seconds', '?')} s; a live patch would fight it. Change Git instead (revert PR)",
+            f"{c['name']} (app {c.get('app')}) self-heals {c['path']} and reverts out-of-band edits"
+            + (f" within {c['revert_within_seconds']} s" if c.get("revert_within_seconds") else "")
+            + "; a live patch would fight it. Change Git instead (revert PR)",
             {"controller": c["name"], "app": c.get("app"), "path": c["path"]},
         )
     return None

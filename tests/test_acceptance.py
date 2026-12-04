@@ -90,6 +90,9 @@ def test_verification_is_measured_not_assumed():
     assert d["cause_removed"] and not d["symptom_resolved"]
     g = verify_after("G", "open_revert_pr")
     assert g["cause_removed"] and g["symptom_resolved"]
+    c = verify_after("C", "roll_back")  # shedding gone; the errors left over are not this cause's, so say so
+    assert c["cause_removed"] and c["confined"]["before"] > 0 and c["confined"]["after"] == 0
+    assert "does not explain" in c["summary"] and not c["symptom_resolved"]
 
 
 @pytest.mark.parametrize("reading", ["corrected", "part1"])
