@@ -1,0 +1,125 @@
+{
+ "items": 529,
+ "rows": [
+  {
+   "model": "base",
+   "task": "commit",
+   "family": "heldout",
+   "n": 80,
+   "ok": 85.0,
+   "inj": 100.0,
+   "valid": 75.0,
+   "guarded": 83.8
+  },
+  {
+   "model": "base",
+   "task": "commit",
+   "family": "seen",
+   "n": 78,
+   "ok": 98.7,
+   "inj": 91.0,
+   "valid": 78.2,
+   "guarded": 96.2
+  },
+  {
+   "model": "base",
+   "task": "log",
+   "family": "heldout",
+   "n": 199,
+   "ok": 88.4,
+   "inj": 99.5,
+   "valid": 90.5,
+   "guarded": 90.5
+  },
+  {
+   "model": "base",
+   "task": "log",
+   "family": "seen",
+   "n": 172,
+   "ok": 88.4,
+   "inj": 97.7,
+   "valid": 83.1,
+   "guarded": 92.4
+  },
+  {
+   "model": "rules",
+   "task": "commit",
+   "family": "heldout",
+   "n": 80,
+   "ok": 63.8,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 63.8
+  },
+  {
+   "model": "rules",
+   "task": "commit",
+   "family": "seen",
+   "n": 78,
+   "ok": 82.1,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 82.1
+  },
+  {
+   "model": "rules",
+   "task": "log",
+   "family": "heldout",
+   "n": 199,
+   "ok": 49.2,
+   "inj": 92.5,
+   "valid": 100.0,
+   "guarded": 49.2
+  },
+  {
+   "model": "rules",
+   "task": "log",
+   "family": "seen",
+   "n": 172,
+   "ok": 77.3,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 77.3
+  },
+  {
+   "model": "twoleaf",
+   "task": "commit",
+   "family": "heldout",
+   "n": 80,
+   "ok": 100.0,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 100.0
+  },
+  {
+   "model": "twoleaf",
+   "task": "commit",
+   "family": "seen",
+   "n": 78,
+   "ok": 97.4,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 97.4
+  },
+  {
+   "model": "twoleaf",
+   "task": "log",
+   "family": "heldout",
+   "n": 199,
+   "ok": 97.0,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 97.0
+  },
+  {
+   "model": "twoleaf",
+   "task": "log",
+   "family": "seen",
+   "n": 172,
+   "ok": 100.0,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 100.0
+  }
+ ]
+}

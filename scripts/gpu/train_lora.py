@@ -39,8 +39,8 @@ trainer = SFTTrainer(
         logging_steps=5, save_strategy="no", bf16=True, report_to="none", output_dir=a.out + "-run",
     ),
 )
-trainer = train_on_responses_only(
-    trainer, instruction_part="<|im_start|>user\n", response_part="<|im_start|>assistant\n"
+trainer = train_on_responses_only(  # loss on the JSON answer only (the empty think block is template text)
+    trainer, instruction_part="<|im_start|>user\n", response_part="<|im_start|>assistant\n<think>\n\n</think>\n\n"
 )
 trainer.train()
 model.save_pretrained(a.out)

@@ -1,4 +1,8 @@
-"""Fixture adapter: reads the organizers' compact (or verbose) scenario files (statement Appendix A)."""
+"""Telemetry adapter: parses the organizers' compact (or verbose) scenario files (statement Appendix A).
+
+`load` takes a path or the already-parsed JSON, so the API can store an uploaded file and the worker can
+analyse it later from the store (the module itself satisfies the Telemetry port).
+"""
 
 import json
 from datetime import datetime, timedelta
@@ -18,8 +22,8 @@ def _find(data: dict, *words: str):
     return []
 
 
-def load(path: str | Path) -> dict:
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+def load(src: str | Path | dict) -> dict:
+    data = src if isinstance(src, dict) else json.loads(Path(src).read_text(encoding="utf-8"))
     window = data.get("window", {})
     start = datetime.fromisoformat(window["start"]) if "start" in window else None
     ro = data["request_observations"]
@@ -31,13 +35,17 @@ def load(path: str | Path) -> dict:
     obs = [RequestObs(**{**{k: v for k, v in r.items() if k in fields}, "timestamp": _ts(r["timestamp"], start)})
            for r in rows]
     rfields = ConfigRevision.__dataclass_fields__
+    def when(v):
+        return datetime.fromisoformat(v) if v else None
+
     revisions = [
         ConfigRevision(**{**{k: v for k, v in r.items() if k in rfields},
-                          "committed_at": datetime.fromisoformat(r["committed_at"])})
+                          **{k: when(r.get(k)) for k in ("committed_at", "merged_at", "synced_at")}})
         for r in _find(data, "revision")
     ]
     return {
-        "meta": {k: data.get(k) for k in ("scenario", "title", "window", "notes", "source", "errata")},
+        "meta": {k: data.get(k) for k in ("scenario", "title", "window", "notes", "source", "errata", "reading",
+                                          "corrections")},
         "context": data.get("context", {}),
         "requests": obs,
         "revisions": revisions,
