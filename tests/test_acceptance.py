@@ -90,3 +90,10 @@ def test_verification_is_measured_not_assumed():
     assert d["cause_removed"] and not d["symptom_resolved"]
     g = verify_after("G", "open_revert_pr")
     assert g["cause_removed"] and g["symptom_resolved"]
+
+
+@pytest.mark.parametrize("reading", ["corrected", "part1"])
+def test_every_cause_links_a_metric_and_a_span(reading):
+    for s in "ABCDEFGH":
+        ev = run(s, reading)["attribution"]["evidence"]
+        assert ev["metrics"] and ev["spans"], s
