@@ -33,8 +33,15 @@ def safe(part: str) -> str:
 
 
 def ident(who: str | None) -> tuple[str, str]:
-    who = re.sub(r"[<>\r\n]", "", who or "").strip() or "unknown"
-    return who, who if "@" in who else f"{safe(who)}@unknown"
+    raw = re.sub(r"[\r\n]", "", who or "").strip()
+    if m := re.match(r"^([^<]+)<([^>]+)>$", raw):
+        name = m.group(1).strip() or "unknown"
+        email = re.sub(r"\s+", "", m.group(2).strip()) or "unknown@unknown"
+        return name, email
+    clean = re.sub(r"[<>]", "", raw).strip() or "unknown"
+    if "@" in clean and " " not in clean:
+        return clean, clean
+    return clean, f"{safe(clean)}@unknown"
 
 
 class GitRemediation(SimulatedRemediation):
@@ -70,9 +77,10 @@ class GitRemediation(SimulatedRemediation):
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(content, indent=2, sort_keys=True) + "\n")
 
-    def commit(self, repo: Path, message: str, **who) -> str:
+    def commit(self, repo: Path, message: str, *, allow_empty: bool = False, **who) -> str:
         self.git(repo, "add", "-A")
-        self.git(repo, "commit", "-q", "-m", message, **who)
+        flags = ("-q", "--allow-empty", "-m", message) if allow_empty else ("-q", "-m", message)
+        self.git(repo, "commit", *flags, **who)
         return self.git(repo, "rev-parse", "HEAD")
 
     def repo_for(self, key: str, data: dict) -> Path:
@@ -100,7 +108,7 @@ class GitRemediation(SimulatedRemediation):
                 self.write(tmp, self.file_of(r), r.object, r.field, r.current_value)
             r = revs[0]
             self.commit(tmp, f"{r.message or f'change {r.object}'}\n\nRecorded commit {sha} in {r.repository} "
-                             f"({', '.join(x.id for x in revs)}).", author=ident(r.author),
+                             f"({', '.join(x.id for x in revs)}).", allow_empty=True, author=ident(r.author),
                         when=r.committed_at.isoformat())
         if not in_git:
             self.git(tmp, "commit", "-q", "--allow-empty", "-m", "Empty: no recorded change was made in Git",
@@ -182,7 +190,7 @@ class GitRemediation(SimulatedRemediation):
             return {"repo": None, "commits": [], "branches": []}
         fmt = "%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%s%x1f%b%x1e"
         commits = []
-        for rec in self.git(repo, "log", "--all", "-n", "40", f"--format={fmt}").split("\x1e"):
+        for rec in self.git(repo, "log", "--all", "--topo-order", "-n", "40", f"--format={fmt}").split("\x1e"):
             if rec.strip():
                 sha, parents, name, email, at, subject, body = rec.strip("\n").split("\x1f")
                 files = self.git(repo, "show", "--name-only", "--format=", sha).split()

@@ -2,8 +2,8 @@ import { Fragment, useState } from 'react'
 import { actionLabel, canRole, guardLabel, num, pct, plainReason, rolesFor } from '../api'
 import { BudIndicator, CheckIcon, EyeIcon, InfoIcon } from '../Icons'
 import type { GitReceipt, IncidentDetail, Operator, PlanStep } from '../types'
+import { firstBlockingGuard } from '../story-helpers'
 import { Button, Clamp } from '../ui'
-import { firstBlockingGuard } from './PlanAndVerifySection'
 
 const MAIN_FLOW = [
   { id: 'DETECTED', label: 'Detected' },

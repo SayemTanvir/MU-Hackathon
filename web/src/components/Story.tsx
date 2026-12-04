@@ -1,32 +1,15 @@
 // The incident told in a few boxes: where it breaks (map), four tiles that open into the proof, what the AI did,
 // a dry run of the fix and the fix's progress. Every number comes from the incident record or the API.
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { actionLabel, api, describeApiError, guardLabel, num, pct, plainReason } from '../api'
 import { AlertIcon, CheckIcon, ChevronIcon, EyeIcon, GitIcon, ServerIcon, ShieldIcon, SparkIcon, UsersIcon, WrenchIcon, XIcon } from '../Icons'
+import { firstBlockingGuard, fixHeadline, primaryStep, ranStep, stagger } from '../story-helpers'
 import type { FixPreview, IncidentDetail, PlanStep } from '../types'
-import { Button, Clamp, ConfidenceBadge, SourceBadge, Spinner, Surface, stagger } from '../ui'
-import { firstBlockingGuard } from './PlanAndVerifySection'
+import { Button, Clamp, ConfidenceBadge, SourceBadge, Spinner, Surface } from '../ui'
 
 const short = (field?: string | null) => field?.split('.').pop() ?? ''
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 const shortSha = (s?: string | null) => (s && /^[0-9a-f]{7,40}$/.test(s) ? s.slice(0, 7) : null)
-
-/** The step the page offers first: the first live fix, preferring one a GitOps controller would not undo. */
-export function primaryStep(inc: IncidentDetail): PlanStep | null {
-  const live = inc.plan.filter((s) => s.kind !== 'escalate' && !s.rejected)
-  return live.find((s) => firstBlockingGuard(s)?.guard !== 'SelfHealOwnershipGuard') ?? live[0] ?? null
-}
-
-/** The step that ran (or is running), if any. */
-export function ranStep(inc: IncidentDetail): PlanStep | null {
-  return [...inc.plan].reverse().find((s) => inc.actions[s.id]) ?? null
-}
-
-export function fixHeadline(s: PlanStep): string {
-  const f = s.params?.fields?.[0]
-  if (f) return `${cap(actionLabel(s.kind))}: ${short(f.field)} → ${f.to}`
-  return `${cap(actionLabel(s.kind))}${s.target ? ` on ${s.target}` : ''}`
-}
 
 const healed = (inc: IncidentDetail) => inc.state === 'RESOLVED' || !!inc.verification?.symptom_resolved
 
@@ -53,8 +36,13 @@ export function BlastMap({ inc }: { inc: IncidentDetail }) {
   const connector = (into: number) => {
     const bad = !ok && into === failing + 1
     return (
-      <div key={`c${into}`} className={`flex shrink-0 items-center justify-center sm:min-w-6 sm:flex-1 ${bad ? 'text-clay-400' : ok ? 'text-leaf-400' : 'text-line-strong'}`} aria-hidden="true">
-        <span className="flow-y h-6 w-0.5 sm:hidden" />
+      <div
+        className={`relative flex h-6 shrink-0 items-center justify-center sm:h-auto sm:min-w-7 sm:flex-1 ${
+          bad ? 'text-clay-400' : ok ? 'text-leaf-400' : 'text-line-strong'
+        }`}
+        aria-hidden="true"
+      >
+        <span className="flow-y h-full w-0.5 sm:hidden" />
         <span className="flow-x hidden h-0.5 w-full sm:block" />
         {bad && <XIcon className="absolute h-3.5 w-3.5 rounded-full bg-white text-clay-600 ring-2 ring-white" />}
       </div>
@@ -69,11 +57,11 @@ export function BlastMap({ inc }: { inc: IncidentDetail }) {
       </div>
       <div className="mt-3 flex flex-col items-stretch sm:flex-row sm:items-center">
         {nodes.map((n, i) => (
-          <div key={n.name} className="contents">
-            {i > 0 && <div className="relative flex justify-center sm:flex-1">{connector(i)}</div>}
+          <Fragment key={`${i}-${n.name}`}>
+            {i > 0 && connector(i)}
             <div
               style={stagger(i)}
-              className={`animate-rise-in flex min-w-0 items-center gap-2.5 rounded-xl px-3 py-2 ring-1 sm:max-w-[13rem] ${
+              className={`animate-rise-in flex w-full shrink-0 min-w-0 items-center gap-2.5 rounded-xl px-3 py-2 ring-1 sm:w-auto sm:shrink sm:max-w-[13rem] ${
                 n.bad && !ok
                   ? 'animate-halo bg-clay-50 ring-clay-200'
                   : n.bad && ok
@@ -93,7 +81,7 @@ export function BlastMap({ inc }: { inc: IncidentDetail }) {
                 {n.sub && <span className="block truncate text-xs text-muted">{n.sub}</span>}
               </span>
             </div>
-          </div>
+          </Fragment>
         ))}
       </div>
       {(cause?.object || routes.length > 0) && (
@@ -243,7 +231,7 @@ export function StoryTiles({
   return (
     <div className="grid grid-flow-row-dense gap-3 sm:grid-cols-2">
       {tiles.map((t, i) => (
-        <div key={t.id} className="contents">
+        <Fragment key={t.id}>
           <button
             type="button"
             data-tour={t.id}
@@ -274,7 +262,7 @@ export function StoryTiles({
               {panel}
             </div>
           )}
-        </div>
+        </Fragment>
       ))}
     </div>
   )

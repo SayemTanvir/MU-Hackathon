@@ -27,8 +27,9 @@ import { AnalysisView, type Analysis } from './components/AnalysisView'
 import GardenHealth from './components/GardenHealth'
 import Incident from './Incident'
 import { Tour } from './Tour'
+import { stagger } from './story-helpers'
 import type { ApiResult, IncidentSummary, Job, Operator, ScenarioItem, SystemStatus } from './types'
-import { Button, SeverityBadge, Spinner, StateBadge, stagger } from './ui'
+import { Button, SeverityBadge, Spinner, StateBadge } from './ui'
 
 const ROLES = [
   { id: 'sre-oncall', label: 'sre-oncall (full control)' },
@@ -416,12 +417,12 @@ export default function App() {
       )}
 
       {showTour && <Tour onClose={endTour} />}
-      {/* notices sit in one place at the bottom: replay progress here, an incident's action results join it */}
-      <div id="toast-host" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4">
+      {/* notices sit in one place at the bottom: centered on mobile, bottom-right on desktop so page content stays clear */}
+      <div id="toast-host" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4 lg:inset-x-auto lg:right-5 lg:items-end lg:px-0">
         {replayNotice && !analysisShown && (
           <div
             role={replayNotice.tone === 'error' ? 'alert' : 'status'}
-            className={`pointer-events-auto animate-rise-in flex w-[min(30rem,100%)] items-start gap-2.5 rounded-xl px-3.5 py-2.5 text-sm shadow-pop ring-1 ${
+            className={`pointer-events-auto animate-rise-in flex w-[min(26rem,calc(100vw-2rem))] items-start gap-2.5 rounded-xl px-3.5 py-2.5 text-sm shadow-pop ring-1 ${
               replayNotice.tone === 'error' ? 'bg-clay-50 text-clay-800 ring-clay-200' : 'bg-white text-body ring-line'
             }`}
           >

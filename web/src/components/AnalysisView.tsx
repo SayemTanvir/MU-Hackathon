@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { AlertIcon, CheckIcon, GitIcon, ServerIcon, ShieldIcon, SparkIcon, UsersIcon } from '../Icons'
+import { stagger } from '../story-helpers'
 import type { JobStage } from '../types'
-import { Button, SourceBadge, Spinner, stagger } from '../ui'
+import { Button, SourceBadge, Spinner } from '../ui'
 
 /** A replay or upload being analysed, as the worker reports it (App follows the job). */
 export type Analysis = {
@@ -72,8 +73,11 @@ export function AnalysisView({
   }, [shown, rows.length])
 
   useEffect(() => {
-    if (!running) return
-    const t = setInterval(() => setNow(Date.now()), 1000)
+    if (!running) {
+      const snap = setTimeout(() => setNow(Date.now()), 0)
+      return () => clearTimeout(snap)
+    }
+    const t = setInterval(() => setNow(Date.now()), 250)
     return () => clearInterval(t)
   }, [running])
 
@@ -90,7 +94,8 @@ export function AnalysisView({
     return () => clearTimeout(t)
   }, [opening, a.incident])
 
-  const secs = Math.max(0, Math.round((now - a.t0) / 1000)) // stops with the last tick when the job ends
+  const elapsedMs = Math.max(0, now - a.t0)
+  const secsLabel = elapsedMs < 1000 ? '< 1 s' : `${Math.round(elapsedMs / 1000)} s`
   const progress = a.status === 'done' && settled ? 1 : Math.min(0.95, shown / EXPECTED)
   const waiting =
     a.status === 'sending'
@@ -133,7 +138,7 @@ export function AnalysisView({
             </p>
           </div>
           <span className="hidden shrink-0 rounded-full bg-wash px-2.5 py-1 font-mono text-xs tabular-nums text-soft ring-1 ring-line sm:inline">
-            {secs} s
+            {secsLabel}
           </span>
         </header>
 

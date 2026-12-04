@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   AlertIcon,
   BudIndicator,
@@ -350,9 +350,6 @@ export function More({ label, children }: { label: string; children: ReactNode }
 export function SkeletonBlock({ className = 'h-24 w-full' }: { className?: string }) {
   return <div className={`animate-pulse rounded-xl bg-wash ${className}`} aria-hidden="true" />
 }
-
-/** style={stagger(n)}: the n-th item of a list enters n steps after the first (see .animate-rise-in). */
-export const stagger = (i: number) => ({ '--i': i }) as CSSProperties
 
 /** Long text cut to a few lines, with "more" to read the rest. */
 export function Clamp({ text, lines = 2, className = '' }: { text: string; lines?: 2 | 3 | 4; className?: string }) {

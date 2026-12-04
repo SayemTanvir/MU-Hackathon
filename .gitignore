@@ -25,5 +25,7 @@ web/dist/
 .DS_Store
 /data/
 /var/
-.claude/
+.claude/*
+!.claude/skills/
+!.claude/skills/**
 web/.samples/

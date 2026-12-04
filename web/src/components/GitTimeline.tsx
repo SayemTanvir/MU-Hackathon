@@ -3,8 +3,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, canRole, describeApiError, fmtTime, rolesFor } from '../api'
 import { CheckIcon, ChevronIcon, FileIcon, GitIcon } from '../Icons'
+import { stagger } from '../story-helpers'
 import type { GitCommitInfo, GitHistory, IncidentDetail, Operator, Postmortem } from '../types'
-import { Button, Spinner, Surface, stagger } from '../ui'
+import { Button, Spinner, Surface } from '../ui'
 
 type Kind = 'seed' | 'culprit' | 'change' | 'fix' | 'merge' | 'postmortem'
 
@@ -22,6 +23,23 @@ const gitSignature = (inc: IncidentDetail) =>
   `${inc.state}|${Object.values(inc.actions)
     .map((a) => a.git?.merge ?? a.git?.commit ?? a.status)
     .join(',')}|${inc.postmortem?.commit ?? ''}`
+
+function orderOldestFirst(newestFirst: GitCommitInfo[]): GitCommitInfo[] {
+  const list = [...newestFirst].reverse()
+  // Ensure every merged PR branch commit sits immediately before the merge commit that brings it into main
+  for (let i = 0; i < list.length; i++) {
+    const m = list[i]
+    if (m.parents.length > 1) {
+      const pIdx = list.findIndex((x) => x.sha === m.parents[1])
+      if (pIdx > i) {
+        const [branchCommit] = list.splice(pIdx, 1)
+        list.splice(i, 0, branchCommit)
+        i++
+      }
+    }
+  }
+  return list
+}
 
 export function GitTimeline({ inc }: { inc: IncidentDetail }) {
   const [h, setH] = useState<GitHistory | null>(null)
@@ -54,7 +72,7 @@ export function GitTimeline({ inc }: { inc: IncidentDetail }) {
             : causeSha && c.body.includes(causeSha)
               ? 'culprit'
               : 'change'
-  const commits = [...h.commits].reverse() // oldest first: the story reads top to bottom
+  const commits = orderOldestFirst(h.commits) // oldest first, with PR branch commit right above its merge commit
   const repo = h.repo?.split('/').slice(-3).join('/')
 
   return (
@@ -81,19 +99,33 @@ export function GitTimeline({ inc }: { inc: IncidentDetail }) {
             const k = kindOf(c)
             const meta = KIND[k]
             const onBranch = branchTips.has(c.sha)
+            const mergedBelow = onBranch && commits.slice(i + 1).some((m) => m.parents[1] === c.sha)
             const receipt = receipts.find((g) => g.commit === c.sha || g.merge === c.sha)
             const isOpen = open === c.sha
             return (
               <li key={c.sha} style={stagger(i)} className={`animate-rise-in relative pb-3 last:pb-0 ${onBranch ? 'pl-16' : 'pl-9'}`}>
                 {i < commits.length - 1 && (
-                  <span style={stagger(i)} className="animate-grow-y absolute left-[11px] top-5 bottom-0 w-0.5 bg-line" aria-hidden="true" />
+                  <span style={stagger(i)} className="animate-grow-y absolute left-[10px] top-5 bottom-0 w-0.5 bg-line-strong" aria-hidden="true" />
                 )}
                 {onBranch && (
-                  <span className="absolute left-[12px] top-[13px] h-0.5 w-10 bg-leaf-200" aria-hidden="true" />
+                  <>
+                    {/* Fork out from main into the PR branch commit */}
+                    <span
+                      className="pointer-events-none absolute left-[10px] -top-1.5 h-[21px] w-[46px] rounded-tr-xl border-t-2 border-r-2 border-leaf-500"
+                      aria-hidden="true"
+                    />
+                    {/* Merge elbow from the PR branch commit back into main's merge commit */}
+                    {mergedBelow && (
+                      <span
+                        className="pointer-events-none absolute left-[10px] top-[19px] -bottom-[20px] w-[46px] rounded-br-xl border-r-2 border-b-2 border-leaf-500"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </>
                 )}
                 <span
                   style={stagger(i)}
-                  className={`animate-pop-in absolute top-2 h-[22px] w-[22px] rounded-full ring-4 ring-white ${onBranch ? 'left-[44px]' : 'left-0'} ${meta.dot} ${
+                  className={`animate-pop-in absolute top-2 z-10 h-[22px] w-[22px] rounded-full ring-4 ring-white ${onBranch ? 'left-[44px]' : 'left-0'} ${meta.dot} ${
                     k === 'culprit' ? 'animate-halo' : k === 'fix' || k === 'merge' ? 'animate-halo-leaf' : ''
                   }`}
                   aria-hidden="true"

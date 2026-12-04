@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { actionLabel, canRole, fmtTime, guardLabel, num, pct, plainReason, rolesFor } from '../api'
 import { AlertIcon, BudIndicator, CheckIcon, PauseIcon, XIcon } from '../Icons'
+import { firstBlockingGuard } from '../story-helpers'
 import type { GitReceipt, GuardDecision, IncidentDetail, Operator, PlanStep } from '../types'
 import { Button, Surface } from '../ui'
 
@@ -14,11 +15,6 @@ const CANONICAL_GUARDS: { id: string; short: string }[] = [
   { id: 'AutonomyGuard', short: 'Autonomy' },
   { id: 'ApprovalGuard', short: 'Approval' },
 ]
-
-export function firstBlockingGuard(step?: PlanStep | null): GuardDecision | null {
-  if (!step) return null
-  return step.guards.find((g) => g.verdict !== 'pass') ?? null
-}
 
 const BLAST: Record<string, string> = { object: 'one object', route: 'one route', replica: 'one pod' }
 

@@ -7,10 +7,11 @@ import { GitTimeline, PostmortemCard } from './components/GitTimeline'
 import { LifecycleTrack, NextActionBar } from './components/LifecycleAndCommandBar'
 import { ObserveSection } from './components/ObserveSection'
 import { RecoveryPlanSection, VerificationSection } from './components/PlanAndVerifySection'
-import { AiSection, BlastMap, FixPreviewCard, FixProgress, primaryStep, ranStep, StoryTiles, type TileId } from './components/Story'
+import { AiSection, BlastMap, FixPreviewCard, FixProgress, StoryTiles, type TileId } from './components/Story'
 import { AlertIcon, CheckIcon, XIcon } from './Icons'
+import { primaryStep, ranStep, stagger } from './story-helpers'
 import type { ApiResult, IncidentDetail, Operator, PlanStep } from './types'
-import { SeverityBadge, SkeletonBlock, StateBadge, stagger } from './ui'
+import { SeverityBadge, SkeletonBlock, StateBadge } from './ui'
 
 export default function Incident({
   id,
@@ -68,7 +69,9 @@ export default function Incident({
 
   // a platform switch (autonomy, kill switch) changes what this plan allows: show it now, not on the next poll
   useEffect(() => {
-    if (tick) void load()
+    if (!tick) return
+    const t = setTimeout(() => void load(), 0)
+    return () => clearTimeout(t)
   }, [tick, load])
 
   // success messages clear themselves; an error stays until it is read and dismissed
@@ -287,7 +290,7 @@ function ActionFeedback({ r, onClose }: { r: ApiResult & { note?: string }; onCl
   return (
     <div
       role={r.ok ? 'status' : 'alert'}
-      className={`pointer-events-auto animate-rise-in w-[min(32rem,100%)] rounded-xl px-4 py-3 text-sm shadow-pop ring-1 ${
+      className={`pointer-events-auto animate-rise-in w-[min(26rem,calc(100vw-2rem))] rounded-xl px-4 py-3 text-sm shadow-pop ring-1 ${
         r.ok ? 'bg-white text-leaf-800 ring-leaf-200' : 'bg-clay-50 text-clay-800 ring-clay-200'
       }`}
     >

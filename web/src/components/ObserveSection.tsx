@@ -4,7 +4,7 @@ import { AlertIcon, CheckIcon, ClockIcon, InfoIcon, ShieldIcon } from '../Icons'
 import type { IncidentDetail } from '../types'
 import { More, Surface } from '../ui'
 
-export function buildWhatIsHappeningSentence(inc: IncidentDetail): string {
+function buildWhatIsHappeningSentence(inc: IncidentDetail): string {
   const obs = inc.analysis.observe
   const uv = obs.user_visible
   const latFiring = (obs.latency ?? []).filter((l) => l.fires)

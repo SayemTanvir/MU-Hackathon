@@ -23,6 +23,16 @@ plans the least invasive fix, and lets a chain of code guards decide whether tha
 | 14C | Fail-closed: no remediation unless the store and audit trail can take a write (503 `FAIL_CLOSED`), analysis stays readable in a labelled read-only mode. Two independent telemetry paths (database copy, file copy) with automatic, recorded failover; both down → 503 `TELEMETRY_UNAVAILABLE`. `POST /chaos` takes a path down live | `adapters/fixtures/failover.py`, `service.py` |
 | 14A | Rolling release and rollback of TWOLEAF itself, one instance at a time behind HAProxy, measured with a probe through the balancer (0 failed requests) | `scripts/rolling_release.py` |
 | 14D | Rules of evidence generated from a real run, every result labelled implemented / simulated / measured / proposed | `scripts/evidence.py` → [docs/EVIDENCE.md](docs/EVIDENCE.md) |
+| UI & Git UX | Live 7-stage worker analysis stream (`GET /jobs/{id}`), animated blast-radius map, 4 click-to-open story boxes, dry-run fix preview (`GET /incidents/{id}/actions/{action_id}/preview`), step-by-step fix progress, real local Git graph with PR branch + CI + merge (`GET /incidents/{id}/git`), and deterministic postmortem committed to Git (`GET\|POST /incidents/{id}/postmortem`) | `web/src/`, `twoleaf/core/postmortem.py`, `adapters/remediation/git.py` |
+
+## Operator console & new API routes
+
+- **Live analysis pipeline (`GET /api/jobs/{id}`):** Replaying or uploading telemetry streams each worker stage (`telemetry`, `logs`, `commits`, `measure`, `cause`, `agent`, `plan`) with model provenance chips, refreshes existing open incidents in place (inline confirm explains every re-click), and opens the incident when finished.
+- **Focused story on one screen:** Animated `BlastMap` (`Users → edge → upstream`), four click-to-open `StoryTiles` (*The issue*, *The cause*, *What the AI did*, *The proposed fix*), and a step-by-step `Guided Tour` (`Guide` button).
+- **Dry-run simulator (`GET /api/incidents/{id}/actions/{action_id}/preview`):** Applies the proposed step to an isolated copy of live state and measures before/after error rates without mutating the incident or store.
+- **Real Git timeline & PR workflow (`GET /api/incidents/{id}/git`):** Rebuilds recorded change history into a real Git repo on disk, commits `roll_back` on `main` or opens a `twoleaf/<inc>-<step>` branch with CI validation and `--no-ff` merge by the approver, and renders the branch fork/merge graph with expandable diffs.
+- **Deterministic postmortem in Git (`GET|POST /api/incidents/{id}/postmortem`):** Generates a blameless postmortem strictly from recorded events (no model text) and commits `postmortems/<INC>.md` to `main` on operator request.
+- **Full-suite HTTP verifier (`scripts/run_all_cases.py`):** Reads `GET /api/scenarios` (which includes statement titles from `index.json`), replays all 38 scenarios across every set, drives `AWAITING_APPROVAL` cases through Git commit/PR, verification, closure, and postmortem, and exits non-zero on any error.
 
 ## Run it
 
@@ -45,8 +55,9 @@ uv run python scripts/analyze.py --file path/to/your-fixture.json
 ```
 
 Evidence pack (every scenario, idempotency, fail-closed, failover, worker stop, alerts, latency): `uv run python scripts/evidence.py` → `docs/EVIDENCE.md`.
+End-to-end HTTP verification across every `/api/scenarios` entry: `uv run python scripts/run_all_cases.py --api http://127.0.0.1:8080/api`.
 
-Tests and lint: `uv run pytest -q` (74 tests) · `uv run ruff check .` · `cd web && npm run build`.
+Tests and lint: `uv run pytest -q` (97 tests) · `uv run ruff check .` · `cd web && npx tsc -b && npm run lint && npm run build`.
 
 ### Data: seed, reset, persistence
 
@@ -125,6 +136,19 @@ Hexagonal modular monolith: `twoleaf/core` (stdlib only, enforced by `tests/test
 attribution, safety chain, agent guardrails, lifecycle and the IncidentService; adapters implement the ports (fixtures/telemetry,
 SQLite store, reasoning chain, simulated remediation with real local Git commits); `twoleaf/app` wires them into FastAPI and the worker.
 Diagrams and the five ADRs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Skills
+
+Project skills checked into `.claude/skills/` codify our architecture, UI craft, verification, and zero-downtime release playbooks:
+
+| Skill | Path | Purpose |
+|---|---|---|
+| `twoleaf-frontend` | `.claude/skills/twoleaf-frontend/SKILL.md` | React 19 + Vite + Tailwind v4 semantic tokens (`leaf`/`sun`/`clay`/`mist`), motion system, progressive disclosure, polling, toasts, tour anchors, and 1280px/375px verification |
+| `twoleaf-backend` | `.claude/skills/twoleaf-backend/SKILL.md` | Hexagonal stdlib-only core rules, endpoint & worker `job_progress` workflow, isolated field-level Git remediation, and pytest/ruff checks |
+| `twoleaf-verify-all-cases` | `.claude/skills/twoleaf-verify-all-cases/SKILL.md` | Dynamic end-to-end verification of all 38 scenarios via `scripts/run_all_cases.py` (replay → approve → Git commit/PR → verify → close → postmortem) |
+| `twoleaf-release` | `.claude/skills/twoleaf-release/SKILL.md` | Zero-downtime rolling release and rollback of `api-1`, `api-2`, and `worker` behind HAProxy (`scripts/rolling_release.py`) |
+
+User-level engineering and design skills used during development: `ui-ux-pro-max`, `impeccable`, `agy-customizations`, and `superpowers:*`.
 
 ## External dependencies
 
