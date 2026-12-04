@@ -1,0 +1,6 @@
+# Safety chain settings (R5, R16). Values come from the statement; change here, never in code.
+human_recency_minutes: 30
+emergency_pattern: "^EMERGENCY-"
+bot_author_pattern: "(?i)(\\bbot\\b|\\[bot\\]|controller|serviceaccount|^system:)"
+attribution_lookback_minutes: 60   # revisions older than this before the window are listed as ruled out
+# A fixture's context.declared_emergency_pattern / human_principals / decision_time override these defaults.

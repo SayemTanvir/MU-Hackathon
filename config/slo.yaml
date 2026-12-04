@@ -1,0 +1,16 @@
+# Objectives are ours to set per service; the page ladder is fixed by the statement (§ R1 / FAQ).
+slos:
+  - id: SLO-edge-availability
+    service: edge
+    objective: 0.999
+    window_days: 30
+    exclusions: [canary, mesh_rejected, retry_attempt]
+page_ladder:
+  - {tier: 1, burn: 14.4, long_min: 60, short_min: 5, action: page}
+  - {tier: 2, burn: 6.0, long_min: 360, short_min: 30, action: page}
+  - {tier: 3, burn: 3.0, long_min: 1440, short_min: 120, action: ticket}
+  - {tier: 4, burn: 1.0, long_min: 4320, short_min: 360, action: ticket}
+# How to read a window longer than the data we hold (errata #5):
+#   clean_prior  = the unseen part of the window was healthy at the same request rate (corrected reading)
+#   data_only    = treat the data we hold as the whole window (Part I reading)
+long_window_assumption: clean_prior
