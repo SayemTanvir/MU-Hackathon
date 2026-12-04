@@ -10,10 +10,10 @@ from datetime import timedelta
 
 from twoleaf.core.model import RequestObs
 
-EXCLUSIONS: dict[str, tuple[str, Callable[[RequestObs], bool]]] = {
-    "canary": ("canary route (rollout traffic, judged separately)", lambda r: r.is_canary),
-    "mesh_rejected": ("shed by the mesh before the app saw it", lambda r: r.mesh_rejected),
-    "retry_attempt": ("retry attempt, not a user request", lambda r: r.attempt_number > 1),
+EXCLUSIONS: dict[str, tuple[str, Callable[[RequestObs], bool]]] = {  # ids follow statement §13
+    "canary-route": ("canary route (rollout traffic, judged separately)", lambda r: r.is_canary),
+    "mesh-local-rate-limit": ("shed by the mesh rate limiter before the app saw it", lambda r: r.mesh_rejected),
+    "retried-attempt": ("retry attempt, not a new user request", lambda r: r.attempt_number > 1),
 }
 
 

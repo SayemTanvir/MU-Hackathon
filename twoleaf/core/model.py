@@ -33,15 +33,24 @@ class ConfigRevision:
     committed_at: datetime
     message: str
     is_emergency: bool = False
+    merged_at: datetime | None = None
+    synced_at: datetime | None = None
+
+    @property
+    def object(self) -> str:
+        return f"{self.object_kind}/{self.object_name}"
 
 
 @dataclass(frozen=True)
 class Action:
     id: str
-    kind: str  # e.g. "rollback_revision"
-    target: ConfigRevision
+    kind: str  # a recovery-ladder action: retry_with_backoff, refresh, roll_back, open_revert_pr, escalate ...
+    target: ConfigRevision | None = None
+    idempotency_key: str = ""
     idempotency_class: Literal["idempotent", "non-idempotent", "irreversible"] = "idempotent"
     reversible: bool = True
+    blast_radius: str = "object"  # replica | route | object | service | platform
+    params: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

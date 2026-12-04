@@ -1,0 +1,20 @@
+# Reasoning adapters and agent guardrails (statement §19, R15, R16). Guardrails are enforced in code.
+reasoning:
+  # Tried in order for each AI task; any failure or rejected answer falls to the next, then to rules.
+  log_task: [twoleaf_lm, ollama, rules]          # proxy log line -> failure mode (our LoRA first)
+  commit_task: [twoleaf_lm, ollama, rules]       # diff + message -> intent
+  analyst: [claude, base_lm, rules]              # incident analysis + plan proposal (the agent's brain)
+  fault_file: fixtures/agentic/llm-faults.json   # used when an incident runs with the fault adapter
+  timeout_seconds: 30
+  breaker_failures: 2                            # open the circuit after this many failures in a row
+  breaker_cooldown_seconds: 60
+tools:                                           # allowlist; anything else is refused by the tool guardrail
+  read: [query_metrics, query_logs, get_trace, list_changes, get_revision]
+  propose: [propose_attribution, propose_plan, ask_operator]
+  write: [open_revert_pr, roll_back, refresh, retry_with_backoff, circuit_break_single_route, escalate]
+budgets:
+  max_agent_steps: 8
+  max_tool_calls: 20
+  max_tokens: 60000
+  max_wall_clock_seconds: 240
+  max_identical_plans: 2

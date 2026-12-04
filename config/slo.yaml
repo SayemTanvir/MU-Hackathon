@@ -1,16 +1,18 @@
-# Objectives are ours to set per service; the page ladder is fixed by the statement (§ R1 / FAQ).
-slos:
-  - id: SLO-edge-availability
-    service: edge
-    objective: 0.999
-    window_days: 30
-    exclusions: [canary, mesh_rejected, retry_attempt]
-page_ladder:
+# R1: every number here is configuration, never code. Change it and TWOLEAF recomputes from stored data.
+objective: 0.999            # 99.9% of user-visible requests at the edge succeed
+window_days: 30
+budgeting_method: occurrences
+exclusions:                 # statement §13 ids; each one reports what it removed
+  - {id: canary-route, enabled: true}
+  - {id: mesh-local-rate-limit, enabled: true}
+  - {id: retried-attempt, enabled: true}
+page_ladder:                # statement §5: a tier fires only when BOTH windows burn above its factor
   - {tier: 1, burn: 14.4, long_min: 60, short_min: 5, action: page}
   - {tier: 2, burn: 6.0, long_min: 360, short_min: 30, action: page}
   - {tier: 3, burn: 3.0, long_min: 1440, short_min: 120, action: ticket}
   - {tier: 4, burn: 1.0, long_min: 4320, short_min: 360, action: ticket}
-# How to read a window longer than the data we hold (errata #5):
-#   clean_prior  = the unseen part of the window was healthy at the same request rate (corrected reading)
-#   data_only    = treat the data we hold as the whole window (Part I reading)
+# A window longer than the data we hold (errata 5):
+#   clean_prior = the unseen part was healthy at the same request rate (corrected reading, Part II)
+#   data_only   = the data we hold is the whole window (Part I reading)
 long_window_assumption: clean_prior
+reading: corrected          # which fixture reading the demo loads: corrected (Part II) or part1
