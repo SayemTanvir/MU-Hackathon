@@ -158,12 +158,14 @@ class ReasoningChain:
         return self._run("commit", tasks.COMMIT_SYSTEM, user, tasks.COMMIT_SCHEMA,
                          lambda raw: tasks.check_commit(raw, change), lambda: tasks.commit_rules(change))
 
-    def analyst_outputs(self, brief: dict, adapter: str | None = None) -> list[dict]:
-        """Raw model outputs for the agent loop; the agent's guardrails judge them, not this method."""
+    def analyst_outputs(self, brief: dict, adapter: str | None = None):
+        """Raw model outputs for the agent loop, produced lazily: the next backend is only asked if the agent's
+        guardrails rejected the previous answer. The guardrails judge them, not this method."""
         if adapter == "fault":
             path = self.root / self.cfg.get("fault_file", "fixtures/agentic/llm-faults.json")
             faults = json.loads(path.read_text())["outputs"]
-            return [{"raw": f["raw"], "source": f"fault:{f['id']}", "keep_going": True} for f in faults]
+            yield from ({"raw": f["raw"], "source": f"fault:{f['id']}", "keep_going": True} for f in faults)
+            return
         user = json.dumps(brief, default=str)
         skipped = []
         for backend in self.cfg.get("analyst", ["rules"]):
@@ -175,14 +177,16 @@ class ReasoningChain:
                 continue
             try:
                 raw = self._call(backend, ANALYST_SYSTEM, user, None)
-                br.ok()
-                self.last["analyst"] = {"source": backend, "at": time.time()}
-                return [{"raw": raw, "source": backend, "degraded": "; ".join(skipped) or None}]
             except Exception as e:  # noqa: BLE001
                 br.fail()
                 skipped.append(f"{backend}: unavailable ({type(e).__name__})")
+                continue
+            br.ok()
+            self.last["analyst"] = {"source": backend, "at": time.time()}
+            yield {"raw": raw, "source": backend, "degraded": "; ".join(skipped) or None}
+            skipped.append(f"{backend}: answer rejected by a guardrail")
         self.last["analyst"] = {"source": "rules", "at": time.time()}
-        return [{"raw": self.rules_analyst(brief), "source": "rules", "degraded": "; ".join(skipped) or None}]
+        yield {"raw": self.rules_analyst(brief), "source": "rules", "degraded": "; ".join(skipped) or None}
 
     @staticmethod
     def rules_analyst(brief: dict) -> dict:
@@ -190,7 +194,8 @@ class ReasoningChain:
         cause = att.get("cause") or {}
         step = next((s for s in brief.get("plan", []) if s["kind"] != "escalate"), None) or \
             {"kind": "escalate", "target": cause.get("object")}
-        ev = [e for e in brief["evidence_ids"] if e in json.dumps(att)][:6]
+        cited = [e for ids in (att.get("evidence") or {}).values() for e in ids] + [cause.get("change")]
+        ev = [e for e in cited if e in brief["evidence_ids"]][:8]
         sev = brief.get("severity", {})
         return {"summary": f"{sev.get('level')}: {sev.get('reason')}. Cause ({att.get('confidence')}): "
                            f"{cause.get('object')} {cause.get('field', '')} {cause.get('previous_value', '')} -> "

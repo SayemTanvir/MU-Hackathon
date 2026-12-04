@@ -5,6 +5,7 @@ A job claimed by a worker that died is handed out again after 60 s; idempotency 
 """
 
 import os
+import threading
 import time
 import traceback
 
@@ -28,13 +29,25 @@ def handle(job: dict) -> str:
     raise ValueError(f"unknown job kind {job['kind']}")
 
 
-def run(name: str = "worker", once: bool = False) -> None:
+def _beat(stop: threading.Event) -> None:
     store = build()[1]
-    last = 0.0
+    while not stop.wait(2):  # its own thread: a long AI call must not make the worker look dead
+        store.heartbeat("worker")
+
+
+def run(name: str = "worker", once: bool = False) -> None:
+    _, store, reasoning = build()
+    store.heartbeat("worker")
+    stop = threading.Event()
+    threading.Thread(target=_beat, args=(stop,), daemon=True).start()
+    try:
+        _loop(name, once, store, reasoning)
+    finally:
+        stop.set()
+
+
+def _loop(name: str, once: bool, store, reasoning) -> None:
     while True:
-        if time.monotonic() - last > 2:
-            store.heartbeat("worker")
-            last = time.monotonic()
         job = store.claim(name)
         if job is None:
             if once:
@@ -44,6 +57,7 @@ def run(name: str = "worker", once: bool = False) -> None:
         try:
             note = handle(job)
             store.finish(job["id"], True, note)
+            store.set_setting("ai_status", reasoning.status())  # the API shows what the worker's AI did
         except Exception as e:  # noqa: BLE001 - a failed job is recorded, the worker keeps going
             store.finish(job["id"], False, f"{type(e).__name__}: {e}")
             store.append(job["payload"].get("incident"), f"job/{job['id']}", "job_failed", name,

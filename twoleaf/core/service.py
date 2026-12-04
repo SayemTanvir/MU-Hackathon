@@ -222,8 +222,11 @@ class IncidentService:
         brief = {"incident": inc["id"], "title": an["title"], "severity": an["severity"],
                  "indicator": an["observe"]["user_visible"], "removed": an["observe"]["removed"],
                  "attribution": {k: an["attribution"].get(k) for k in ("status", "mechanism", "cause", "confidence",
-                                                                      "ruled_out", "gaps")},
-                 "plan": [{k: s[k] for k in ("id", "kind", "target", "may_execute")} for s in inc.get("plan") or []],
+                                                                      "evidence", "ruled_out", "gaps")},
+                 "plan": [{**{k: s[k] for k in ("id", "kind", "target", "may_execute")},
+                           "blocked_by": next((f"{g['guard']}: {g['reason']}" for g in s["guards"]
+                                               if g["verdict"] != "pass"), None)}
+                          for s in inc.get("plan") or an.get("plan") or []],
                  "evidence_ids": ids, "allowed_actions": c["agent"]["tools"]["write"],
                  "log_reads": an["correlate"]["log_reads"]}
         tools = set(c["agent"]["tools"]["write"]) | set(c["agent"]["tools"]["propose"])
@@ -331,6 +334,12 @@ class IncidentService:
             if body["decision"] == "approve":
                 inc["approvals"][step["id"]] = {"by": actor, "at": self.clock.now().isoformat(),
                                                 "comment": body.get("comment")}
+                c = self.cfg()  # show the step as the chain now sees it: the approver owns the recency/emergency call
+                data = self.telemetry.load(self.store.observation(inc["scenario_key"]))
+                fresh = plan(data, inc["analysis"]["attribution"], c["slo"], c["policy"], self.autonomy(inc), actor)
+                now = next((s for s in fresh if s["id"] == step["id"]), None)
+                if now:
+                    step.update(guards=now["guards"], may_execute=now["may_execute"])
                 self.store.append(inc["id"], f"{inc['id']}/{step['id']}", "approval_granted", actor,
                                   {"action": step["kind"], "target": step["target"], "comment": body.get("comment")})
             elif body["decision"] == "reject":

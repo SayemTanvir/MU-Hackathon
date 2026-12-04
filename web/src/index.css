@@ -1,1 +1,11 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+html, body, #root { height: 100%; }
+body { background: #0b0f0c; color: #d9e4dc; }
+::selection { background: #2f6b3f; }
+* { scrollbar-width: thin; scrollbar-color: #2a3a2f transparent; }

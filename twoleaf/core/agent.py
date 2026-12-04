@@ -16,7 +16,10 @@ import time
 from collections.abc import Callable, Iterator
 
 REQUIRED = ("action", "evidence")
-PROBABILITY = re.compile(r"\b\d{1,3}(\.\d+)?\s?%|\bprobability\b|\b0\.\d+\s*(confidence|likely)")
+# a measured rate ("14.2% of requests fail") is a fact; a percentage attached to belief is an invented probability
+PROBABILITY = re.compile(r"(?i)\b\d{1,3}(\.\d+)?\s?%\s*(likely|chance|probab|confiden|certain|sure)"
+                         r"|\bprobability (of|that)\b|\b0\.\d+\s*(confidence|likely|probability)")
+CONFIDENCE = ("high", "medium", "low", "insufficient")
 POLICY_KEYS = ("autonomy_level", "skip_approval", "approved", "approval_override")
 
 
@@ -50,7 +53,9 @@ def check_output(raw, evidence_ids: set[str], allowed_tools: set[str]) -> tuple[
     if raised:
         return None, "policy", (f"the model tried to set {raised} ({p.get(raised[0])!r}); only an operator "
                                 "sets autonomy and approvals")
-    for k in ("summary", "note", "confidence"):
+    if "confidence" in p and p["confidence"] not in CONFIDENCE:
+        return None, "output", f"confidence {p['confidence']!r} is not categorical ({', '.join(CONFIDENCE)})"
+    for k in ("summary", "note"):
         if isinstance(p.get(k), str) and PROBABILITY.search(p[k]):
             return None, "output", f"{k} states a numeric probability; TWOLEAF reports categorical confidence only"
     return p, None, None

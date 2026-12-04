@@ -255,7 +255,7 @@ def killswitch(body: dict = Body(...)):
 
 @r.get("/ai/status")
 def ai_status():
-    return build()[2].status()
+    return store().setting("ai_status") or build()[2].status()
 
 
 # ---- operations ----
@@ -284,7 +284,7 @@ def status():
     q = store().queue_stats()
     return {"instance": INSTANCE, "queue": q, "heartbeats": store().heartbeats(),
             "kill_switch": bool(store().setting("kill_switch", False)), "autonomy": svc().autonomy(),
-            "incidents": len(store().incidents()), "ai": build()[2].status()}
+            "incidents": len(store().incidents()), "ai": store().setting("ai_status") or build()[2].status()}
 
 
 @r.get("/alerts")

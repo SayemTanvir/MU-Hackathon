@@ -26,7 +26,8 @@ class Reasoning(Protocol):
 
     def judge_commit(self, change: dict) -> dict: ...
 
-    def analyst(self, brief: dict) -> dict: ...  # {"raw": str, "source": str, "degraded": str | None}
+    def analyst_outputs(self, brief: dict, adapter: str | None = None) -> Iterator[dict]: ...
+    # yields {"raw", "source", "degraded"}; the next backend is asked only after a guardrail rejection
 
     def status(self) -> dict: ...
 
