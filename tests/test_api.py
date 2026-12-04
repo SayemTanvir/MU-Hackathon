@@ -59,6 +59,10 @@ def test_full_workflow_with_refusal_approval_replay_and_closure(client):
     assert state["state"] == "VERIFYING" and state["verification"]["symptom_resolved"]
     r = c.post(f"/incidents/{iid}/actions", json=body)
     assert r.status_code == 200 and r.json()["replayed"] and r.json()["original"]["status"] == "applied"
+    # a worker that died after applying hands the job out again: the key stops a second apply
+    again = config.build()[0].run_action({"incident": iid, "action_id": "ACT-1", "key": body["idempotency_key"],
+                                          "actor": "worker-2"})
+    assert again["status"] == "applied"
     # wrong state for an execute: no longer awaiting approval
     r = c.post(f"/incidents/{iid}/actions", json={**body, "idempotency_key": "another-key"})
     assert r.status_code == 409 and r.json()["error"] == "INVALID_TRANSITION"

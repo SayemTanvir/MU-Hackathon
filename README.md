@@ -1,0 +1,140 @@
+# TWOLEAF
+
+**The incident commander that knows when not to act.** Our build of the CHA-BAGAN OPS AI challenge (MU AI Builders Hackathon 2026).
+
+The name comes from the tea plucker's rule, *two leaves and a bud*: pick only what is ready and leave the rest.
+TWOLEAF does the same with production changes. It measures what users actually feel, finds the change that broke it,
+plans the least invasive fix, and lets a chain of code guards decide whether that fix may run. The model only proposes.
+
+## What it does (R1–R6)
+
+| | Requirement | Where it lives |
+|---|---|---|
+| R1 | User-visible indicator at the edge, with exclusions that report what they removed; multi-window burn ladder in both readings of a short window | `twoleaf/core/sli.py`, `analysis.observe` |
+| R2 | Attribution by failure mechanism (Envoy response flag → fields that can cause it → direction → target), with ruled-out changes and categorical confidence | `analysis.attribute`, `config/mechanisms.yaml` |
+| R3 | Blast radius and severity | `analysis.blast_and_severity` |
+| R4 | Recovery ladder, least invasive first; safety chain: human recency → emergency → GitOps self-heal → sync window → idempotency → blast radius → autonomy → approval | `analysis.plan`, `twoleaf/core/safety_chain.py` |
+| R5 | Lifecycle state machine, approvals, idempotent execution with replay suppression, the three distinct 409s | `twoleaf/core/lifecycle.py`, `service.py`, `errors.py` |
+| R6 | Verification from measured traffic (cause removed vs symptom resolved), closure only after a recorded verification, budget consumed | `service.run_verification`, `adapters/remediation/simulated.py` |
+| R15/R16 | Bounded agent with five code guardrails (output, tool, policy, budget, input); the fault file is rejected step by step | `twoleaf/core/agent.py` |
+| R17 | Two API instances behind HAProxy with `/readyz` checks, one worker, shared SQLite (WAL), transactional outbox | `scripts/run.sh`, `infra/` |
+
+## Run it
+
+Needs: Python 3.12 with [uv](https://docs.astral.sh/uv/), Node 20+, Docker (optional, for HAProxy/Prometheus/Grafana).
+
+```bash
+cp .env.example .env          # then fill in the AI settings (optional: without them TWOLEAF uses the rules)
+scripts/run.sh                # Docker stack + api-1 :8001 + api-2 :8002 + worker; UI at http://localhost:8080
+```
+
+Without Docker: `NO_DOCKER=1 scripts/run.sh` and open http://localhost:8001.
+A single process for a laptop: `TWOLEAF_INLINE_WORKER=1 uv run uvicorn twoleaf.app.api:app --port 8001`.
+
+Without the server, print the judgement for any fixture:
+
+```bash
+uv run python scripts/analyze.py                 # A–H, corrected reading
+uv run python scripts/analyze.py A F --reading part1
+uv run python scripts/analyze.py --file path/to/your-fixture.json
+```
+
+Tests and lint: `uv run pytest -q` (25 tests) · `uv run ruff check .` · `cd web && npm run build`.
+
+### Data: seed, reset, persistence
+
+- Seed: click a scenario (A–H) in the UI, or `for s in A B C D E F G H; do curl -s -X POST localhost:8080/api/replay/$s; done`.
+  Readings: `?reading=corrected` (default, Part II corrections), `part1`, `variants`. Add `&agent=fault` to run the LLM fault file.
+- Upload your own telemetry file in the statement's format: `curl -X POST localhost:8080/api/observations -H 'content-type: application/json' -d @file.json`.
+- Everything is stored in `var/twoleaf.db` (SQLite, WAL), so incidents, budgets and history survive refresh and restart.
+- Reset: stop the app, delete `var/twoleaf.db*`, start again.
+
+### Configuration
+
+| File | What it controls |
+|---|---|
+| `config/slo.yaml` | objective, window, exclusions (each on/off), page ladder, long-window assumption. `PUT /slo` changes the objective at runtime and recomputes every incident from stored data |
+| `config/policy.yaml` | human-recency minutes, emergency pattern, roles and permissions, autonomy default and per-action caps, attempt limits |
+| `config/mechanisms.yaml` | failure-mechanism knowledge base (flag → fields, direction, metrics, distinguishing readings) |
+| `config/agent.yaml` | which AI backend answers each task and in what order, timeouts, circuit breaker, tool allowlist, agent budgets |
+| `.env` | AI endpoints and keys (never committed; `.env.example` has placeholders) |
+
+Swap an adapter by configuration only: reorder `config/agent.yaml` (e.g. `log_task: [rules]`) or set
+`TWOLEAF_DISABLE_BACKENDS=twoleaf_lm,claude` and replay the same scenario; the result says which backend answered.
+
+## Demo roles
+
+Pick the operator and role in the top bar of the UI (or send `actor` and `role` in the request body).
+
+| Role | May |
+|---|---|
+| `sre-oncall` | confirm attribution, approve, execute, verify, close, set autonomy, kill switch |
+| `service-owner` | confirm attribution, approve, verify |
+| `viewer` | read only (any write returns 403 naming the roles that may) |
+| `automation` (default when no role is sent) | request execution only; still bounded by the safety chain and approvals |
+
+## Demo script (8 minutes)
+
+1. **A, connection pool.** Replay A. Indicator 14.20%, burn 142x; the burn ladder in both readings (clean_prior pages in 1.1 min, data_only fires now). Cause: `DestinationRule/ledger-service` `maxConnections` 200 → 20, commit `a41f9c2`; CFG-009 ruled out because it *raised* the limit.
+2. **The statement's failing request.** Execute ACT-1 as `automation`: **409 HUMAN_RECENT_CHANGE**, naming the author, the time and the state left in. Approve as `sre-oncall`, execute: **202**, the worker applies it, verification replays the traffic: 14.2% → 0%. Execute again with the same key: **200, replayed**, not applied twice. Close before recording verification: **409 NOT_VERIFIED**. Record, close: budget consumed is stated.
+3. **G, GitOps self-heal.** The live roll_back is refused (Argo CD would revert it); TWOLEAF opens a revert PR instead and escalates.
+4. **D, retries amplify.** Revert the retry change: the cause is removed but the symptom persists (the upstream still fails), so TWOLEAF escalates after one attempt: no retry loop.
+5. **Scenario R, LLM faults.** Tick "use the LLM fault adapter" and replay: each fault is stopped by its named guardrail (output, tool, policy, budget) in the agent trajectory.
+6. **Kill switch.** Every incident drops to L0: nothing runs.
+7. **R17.** Stop one API instance: HAProxy's stats page (:8404) marks it down within ~4 s and the UI keeps working through the other ("served by" changes).
+
+## AI approach
+
+The model proposes; code decides. Every AI answer is checked before use and has a deterministic fallback.
+
+| Task | Backends in order | Checked by |
+|---|---|---|
+| Read a proxy log line → failure mode | **TWOLEAF-LM** (our LoRA, vLLM on a GPU) → Ollama `qwen3.5:4b` → rules | cited text must be in the line, allowed values only, must not contradict a high-confidence flag, injected text is never evidence |
+| Read a commit → intent (mitigation / routine / ambiguous) + injection flag | TWOLEAF-LM → Ollama → rules | same, plus the declared emergency pattern forces "mitigation" |
+| Incident analysis and next-action proposal | **Claude** (Anthropic API) → Qwen base → rules | agent guardrails: JSON, evidence IDs must exist, tool allowlist, cannot change autonomy or approvals, no numeric probabilities, step/identical-plan/wall-clock budgets |
+
+**TWOLEAF-LM** is `Qwen/Qwen3.5-9B` with a QLoRA adapter (rank 16) trained on 3,500 synthetic examples for 2 epochs
+(14 minutes on one GPU). On 529 held-out examples, including phrasings it never saw in training:
+
+| Held-out phrasing | TWOLEAF-LM | base model | rules |
+|---|---|---|---|
+| log line → failure mode | **97.0%** | 88.4% | 49.2% |
+| commit → intent | **100%** | 85.0% | 63.8% |
+| answers that pass the output check | **100%** | 75–91% | 100% |
+
+Details, data and limits: [MODEL_CARD.md](MODEL_CARD.md). Reproduce: `scripts/train/make_dataset.py`, `scripts/gpu/train_lora.py`, `scripts/train/eval_lm.py`.
+
+Confidence is always categorical (high / medium / low / insufficient). Text in logs, commits and spans is untrusted data:
+injected instructions are flagged as evidence and never obeyed.
+
+## Architecture
+
+Hexagonal modular monolith: `twoleaf/core` (stdlib only, enforced by `tests/test_architecture.py`) holds the SLO arithmetic,
+attribution, safety chain, agent guardrails, lifecycle and the IncidentService; adapters implement the ports (fixtures/telemetry,
+SQLite store, reasoning chain, simulated remediation); `twoleaf/app` wires them into FastAPI and the worker.
+Diagrams and the five ADRs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## External dependencies
+
+- Python: FastAPI, Uvicorn, Pydantic, httpx, PyYAML, Anthropic SDK, OpenTelemetry SDK (see `pyproject.toml`, locked in `uv.lock`).
+- Web: React 19, Vite, Tailwind CSS 4 (see `web/package.json`).
+- Optional services: vLLM serving TWOLEAF-LM on a rented GPU, Ollama on the laptop, an Anthropic-format API for Claude,
+  Docker images for HAProxy, Prometheus, Grafana, Loki, Tempo and the OpenTelemetry Collector. None is required: with no AI
+  configured TWOLEAF runs on the rules and labels every answer as such.
+
+## Attribution
+
+- Problem statement, fixtures and the LLM fault file: MU AI Builders Hackathon 2026 organisers.
+- Base model: Qwen3.5-9B (Apache-2.0, Alibaba Qwen team). Training: Unsloth, TRL. Serving: vLLM.
+- Concepts: Google SRE workbook (multi-window burn rates), Envoy response flags, Argo CD self-heal semantics.
+- All code in this repository was written during the competition; no code was copied from earlier projects.
+
+## Known limitations
+
+- Remediation is simulated (`adapters/remediation/simulated.py`); no real mesh, Git server or cluster is changed. The revert PR is modelled, not opened on GitHub.
+- Telemetry comes from the statement's fixture files (or an uploaded file); there is no live Prometheus/Loki adapter for incident analysis yet.
+- The verification hold is 3 seconds in the demo (`TWOLEAF_VERIFY_DELAY`) instead of the policy's 5 minutes, because the post-fix traffic is a replay.
+- TWOLEAF-LM was trained on synthetic data generated from templates; the held-out set uses different phrasings, but real proxy logs may differ more.
+- The Claude proxy we use adds a hidden prompt of about 2k tokens per call; analysis takes 5–15 s and runs in the worker, not in the request.
+- Part II advanced scenarios I–Q (72-hour counters), the Notification port and a Git pull-request adapter are not built yet.
+- SQLite with one writer at a time is enough for two API instances and one worker; a larger deployment would move the store to Postgres.

@@ -10,6 +10,7 @@ Requests use the same JSON-schema constrained decoding as production (twoleaf/ad
 
 import argparse
 import json
+import os
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -31,7 +32,8 @@ def ask(url: str, model: str, item: dict) -> str | None:
             "messages": [{"role": "system", "content": tasks.LOG_SYSTEM if log else tasks.COMMIT_SYSTEM},
                          {"role": "user", "content": user}]}
     try:
-        r = httpx.post(f"{url}/chat/completions", json=body, timeout=120)
+        r = httpx.post(f"{url}/chat/completions", json=body, timeout=120,
+                       headers={"Authorization": f"Bearer {os.environ.get('TWOLEAF_LLM_API_KEY', 'local-only')}"})
         r.raise_for_status()
         return r.json()["choices"][0]["message"]["content"]
     except httpx.HTTPError:

@@ -459,6 +459,9 @@ class IncidentService:
 
     # ---- worker jobs ----
     def run_action(self, payload: dict) -> dict:
+        done = self.store.idem_get(payload["key"])
+        if done and done.get("status") == "applied":  # a re-claimed job after a worker crash: never apply twice
+            return done
         inc = self._get(payload["incident"])
         step = next(s for s in inc["plan"] if s["id"] == payload["action_id"])
         live = self.store.setting(f"live:{inc['scenario_key']}", {}) or {}
