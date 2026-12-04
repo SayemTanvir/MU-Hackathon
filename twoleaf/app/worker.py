@@ -1,0 +1,98 @@
+"""The single worker: claims outbox jobs (analyze, execute, verify), writes a heartbeat, derives alerts.
+
+Run:  uv run python -m twoleaf.app.worker
+A job claimed by a worker that died is handed out again after 60 s; idempotency keys stop double effects.
+"""
+
+import os
+import time
+import traceback
+
+from twoleaf.app.config import build
+
+STALE_SECONDS = 15
+VERIFY_DELAY = float(os.environ.get("TWOLEAF_VERIFY_DELAY", "3"))  # stands in for the 5-min hold (simulated)
+
+
+def handle(job: dict) -> str:
+    service = build()[0]
+    p = job["payload"]
+    if job["kind"] == "analyze":
+        inc = service.analyze(p["key"], p.get("agent"))
+        return f"incident {inc['id']} {inc['state']}" if inc else "no incident"
+    if job["kind"] == "execute":
+        return str(service.run_action(p)["note"])
+    if job["kind"] == "verify":
+        time.sleep(VERIFY_DELAY)
+        return service.run_verification(p).get("summary", "")
+    raise ValueError(f"unknown job kind {job['kind']}")
+
+
+def run(name: str = "worker", once: bool = False) -> None:
+    store = build()[1]
+    last = 0.0
+    while True:
+        if time.monotonic() - last > 2:
+            store.heartbeat("worker")
+            last = time.monotonic()
+        job = store.claim(name)
+        if job is None:
+            if once:
+                return
+            time.sleep(0.3)
+            continue
+        try:
+            note = handle(job)
+            store.finish(job["id"], True, note)
+        except Exception as e:  # noqa: BLE001 - a failed job is recorded, the worker keeps going
+            store.finish(job["id"], False, f"{type(e).__name__}: {e}")
+            store.append(job["payload"].get("incident"), f"job/{job['id']}", "job_failed", name,
+                         {"kind": job["kind"], "error": f"{type(e).__name__}: {e}",
+                          "trace": traceback.format_exc()[-1500:]})
+
+
+def alerts(store) -> list[dict]:
+    """Firing alerts derived from open incidents (burn-rate tiers) and from the platform itself."""
+    out = []
+    for inc in store.incidents():
+        if inc["state"] == "RESOLVED":
+            continue
+        obs = inc["analysis"]["observe"]
+        tiers = obs["tiers"][obs["active_assumption"]]
+        fired = [t for t in tiers if t.get("fires")]
+        out.append({"alert": "SLOBurnRate", "incident": inc["id"], "severity": inc["severity"],
+                    "state": "firing", "burn_rate": round(obs["user_visible"]["burn_rate"], 2),
+                    "tiers_firing": [t["tier"] for t in fired], "summary": inc["title"]})
+    q = store.queue_stats()
+    hb = store.heartbeats().get("worker")
+    if hb is None or hb > STALE_SECONDS:
+        out.append({"alert": "WorkerDown", "severity": "SEV-2", "state": "firing",
+                    "summary": f"worker heartbeat {'missing' if hb is None else f'{hb}s old'}"})
+    if q["oldest_age_seconds"] > 60:
+        out.append({"alert": "QueueStuck", "severity": "SEV-3", "state": "firing",
+                    "summary": f"{q['depth']} jobs waiting, oldest {q['oldest_age_seconds']}s"})
+    return out
+
+
+def prometheus(store, instance: str) -> str:
+    q = store.queue_stats()
+    lines = ["# TYPE twoleaf_incidents gauge"]
+    by = {}
+    for inc in store.incidents():
+        by[(inc["state"], inc["severity"])] = by.get((inc["state"], inc["severity"]), 0) + 1
+        obs = inc["analysis"]["observe"]
+        lines.append(f'twoleaf_burn_rate{{incident="{inc["id"]}",severity="{inc["severity"]}"}} '
+                     f'{obs["user_visible"]["burn_rate"]:.4f}')
+    lines += [f'twoleaf_incidents{{state="{s}",severity="{v}"}} {n}' for (s, v), n in sorted(by.items())]
+    lines += [f"twoleaf_queue_depth {q['depth']}", f"twoleaf_queue_oldest_seconds {q['oldest_age_seconds']}",
+              f"twoleaf_jobs_failed_total {q['failed']}",
+              f"twoleaf_guardrail_rejections_total {store.count_events('guardrail_rejected')}",
+              f"twoleaf_actions_refused_total {store.count_events('action_refused')}",
+              f"twoleaf_actions_executed_total {store.count_events('action_executed')}",
+              f"twoleaf_replays_total {store.count_events('action_replayed')}",
+              f'twoleaf_up{{instance="{instance}"}} 1']
+    return "\n".join(lines) + "\n"
+
+
+if __name__ == "__main__":
+    run(os.environ.get("TWOLEAF_WORKER_NAME", "worker"))

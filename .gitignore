@@ -23,3 +23,5 @@ infra/data/
 web/node_modules/
 web/dist/
 .DS_Store
+/data/
+/var/

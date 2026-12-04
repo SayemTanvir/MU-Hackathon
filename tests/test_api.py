@@ -1,0 +1,119 @@
+"""The statement §12 workflow over HTTP: replay, refuse, approve, execute, replay the key, verify, close,
+plus each predictable error with its own code."""
+
+import os
+
+import pytest
+
+os.environ["TWOLEAF_DISABLE_BACKENDS"] = "twoleaf_lm,base_lm,ollama,claude"
+os.environ["TWOLEAF_VERIFY_DELAY"] = "0"
+
+from fastapi.testclient import TestClient
+
+from twoleaf.app import config, worker
+
+ONCALL = {"actor": "nadia@kolapata.example", "role": "sre-oncall"}
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    config.build.cache_clear()
+    monkeypatch.setenv("TWOLEAF_DB", str(tmp_path / "t.db"))
+    from twoleaf.app.api import app
+    yield TestClient(app)
+    config.build.cache_clear()
+
+
+def incident_for(c, scenario):
+    assert c.post(f"/replay/{scenario}").status_code == 202
+    worker.run(once=True)
+    return next(i for i in c.get("/incidents").json()["incidents"] if i["scenario_key"] == f"{scenario}.corrected")
+
+
+def test_full_workflow_with_refusal_approval_replay_and_closure(client):
+    c = client
+    inc = incident_for(c, "A")
+    iid = inc["id"]
+    assert inc["state"] == "AWAITING_APPROVAL" and inc["severity"] == "SEV-1"
+    # the statement's failing request: an agent, no approval, a human changed the target minutes ago
+    r = c.post(f"/incidents/{iid}/actions", json={"action_id": "ACT-1", "action": "roll_back", "actor": "auto-agent",
+                                                    "idempotency_key": "revert-ledger-maxconn"})
+    assert r.status_code == 409 and r.json()["error"] == "HUMAN_RECENT_CHANGE"
+    assert r.json()["detail"]["author"] and r.json()["detail"]["current_state"] == "AWAITING_APPROVAL"
+    assert c.get(f"/incidents/{iid}").json()["state"] == "AWAITING_APPROVAL"  # prior state kept
+    # a viewer may not approve
+    r = c.post(f"/incidents/{iid}/approvals", json={"actor": "x", "role": "viewer", "action_id": "ACT-1",
+                                                      "decision": "approve"})
+    assert r.status_code == 403 and "sre-oncall" in r.json()["detail"]["held_by_roles"]
+    # closing before verification
+    r = c.post(f"/incidents/{iid}/closure", json=ONCALL)
+    assert r.status_code == 409 and r.json()["error"] == "NOT_VERIFIED"
+    # approve, execute, replay the same key
+    assert c.post(f"/incidents/{iid}/approvals", json={**ONCALL, "action_id": "ACT-1",
+                                                        "decision": "approve"}).status_code == 200
+    body = {**ONCALL, "action_id": "ACT-1", "idempotency_key": "revert-ledger-maxconn"}
+    r = c.post(f"/incidents/{iid}/actions", json=body)
+    assert r.status_code == 202, r.json()
+    worker.run(once=True)  # applies, then verifies from simulated post-fix traffic
+    state = c.get(f"/incidents/{iid}").json()
+    assert state["state"] == "VERIFYING" and state["verification"]["symptom_resolved"]
+    r = c.post(f"/incidents/{iid}/actions", json=body)
+    assert r.status_code == 200 and r.json()["replayed"] and r.json()["original"]["status"] == "applied"
+    # wrong state for an execute: no longer awaiting approval
+    r = c.post(f"/incidents/{iid}/actions", json={**body, "idempotency_key": "another-key"})
+    assert r.status_code == 409 and r.json()["error"] == "INVALID_TRANSITION"
+    assert c.post(f"/incidents/{iid}/verification", json={**ONCALL, "outcome": "recovered"}).status_code == 200
+    r = c.post(f"/incidents/{iid}/closure", json={**ONCALL, "summary": "pool limit restored"})
+    assert r.status_code == 200 and r.json()["state"] == "RESOLVED"
+    assert r.json()["closure"]["budget_consumed_errors"] > 0
+    kinds = [e["kind"] for e in c.get(f"/history/{iid}").json()["events"]]
+    for k in ("action_refused", "approval_granted", "action_executed", "action_replayed", "closure_refused",
+              "symptom_resolved", "incident_closed"):
+        assert k in kinds, k
+    assert kinds.count("action_executed") == 1  # the replay did not apply twice
+
+
+def test_predictable_errors(client):
+    c = client
+    assert c.get("/incidents/INC-9999").status_code == 404
+    iid = incident_for(c, "A")["id"]
+    r = c.post(f"/incidents/{iid}/attribution", json={**ONCALL, "decision": "confirm", "change_event": "zzzzzzz"})
+    assert r.status_code == 404 and "nothing was substituted" in r.json()["message"]
+    r = c.post(f"/incidents/{iid}/approvals", json={"actor": "x"})
+    assert r.status_code == 422 and "action_id" in r.json()["detail"]["fields"]
+    r = c.post(f"/incidents/{iid}/actions", content=b"{not json", headers={"content-type": "application/json"})
+    assert r.status_code == 422
+
+
+def test_amplifier_fix_escalates_when_the_symptom_persists(client):
+    c = client
+    iid = incident_for(c, "D")["id"]
+    c.post(f"/incidents/{iid}/approvals", json={**ONCALL, "action_id": "ACT-1", "decision": "approve"})
+    assert c.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": "ACT-1",
+                                                      "idempotency_key": "d-retries"}).status_code == 202
+    worker.run(once=True)
+    inc = c.get(f"/incidents/{iid}").json()
+    assert inc["state"] == "ESCALATED" and inc["verification"]["cause_removed"]
+    assert not inc["verification"]["symptom_resolved"]
+
+
+def test_fault_adapter_and_kill_switch(client):
+    c = client
+    assert c.post("/replay/A?agent=fault").status_code == 202
+    worker.run(once=True)
+    iid = c.get("/incidents").json()["incidents"][0]["id"]
+    steps = c.get(f"/incidents/{iid}/trajectory").json()["steps"]
+    assert {s["data"]["guardrail"] for s in steps} >= {"output", "tool", "policy", "budget"}
+    assert c.get(f"/incidents/{iid}").json()["state"] == "ESCALATED"
+    assert c.post("/killswitch", json={**ONCALL, "on": True}).json()["kill_switch"]
+    assert c.get(f"/incidents/{iid}").json()["autonomy_effective"] == "L0"
+
+
+def test_objective_change_recomputes_from_stored_data(client):
+    c = client
+    iid = incident_for(c, "A")["id"]
+    before = c.get(f"/incidents/{iid}").json()["analysis"]["observe"]["user_visible"]["burn_rate"]
+    assert c.put("/slo", json={"objective": 0.99, "actor": "nadia"}).status_code == 200
+    worker.run(once=True)
+    after = c.get(f"/incidents/{iid}").json()["analysis"]["observe"]["user_visible"]["burn_rate"]
+    assert round(before / after) == 10

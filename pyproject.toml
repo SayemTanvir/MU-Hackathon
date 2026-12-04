@@ -32,3 +32,6 @@ testpaths = ["tests"]
 line-length = 110
 target-version = "py312"
 extend-exclude = [".reference", "web"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Body", "fastapi.Query"]
