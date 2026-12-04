@@ -16,7 +16,7 @@ from collections import Counter
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
-from twoleaf.core.analysis import _num, _policy, plan, svc_name
+from twoleaf.core.analysis import _num, _policy, ladder_plan, svc_name
 from twoleaf.core.model import Action, ConfigRevision
 from twoleaf.core.safety_chain import Context, run_chain
 
@@ -69,6 +69,8 @@ def _rate(bad: list[float], tot: list[float], a: int, b: int) -> tuple[float, fl
 def _onset(bad: list[float], tot: list[float], limit: float, min_run: int = 3) -> int | None:
     """Start of the trailing run of minutes whose error ratio is above `limit` (None if the last minutes are fine)."""
     n = len(tot)
+    while n > 0 and tot[n - 1] == 0:  # a trailing scrape gap is no data, not recovery
+        n -= 1
     above = [tot[i] > 0 and bad[i] / tot[i] > limit for i in range(n)]
     if not any(above[-min_run:]):
         return None
@@ -465,8 +467,8 @@ def attribute_series(data: dict, obs: dict, cor: dict, cfg: dict, policy: dict,
     w = scored[0][3]
     conf = "high" if have == 3 and w["target_match"] and (w["field_match"] or app) else \
         "medium" if have >= 2 else "low"
-    if blind or (gaps and have < 2):
-        conf = "low"
+    if blind or (gaps and have < 2) or not (w["field_match"] or app):
+        conf = "low"  # a change that cannot produce the mechanism is only a lead for a human, never the cause
     rev_after = reverted.get(best.id)
     return {**base, "status": "ATTRIBUTED" if conf in ("high", "medium") else "NEEDS_REVIEW", "injections": injections,
             "cause": {"change": best.id, "source": best.repository, "object": best.object, "field": best.field,
@@ -600,16 +602,13 @@ def analyze_series(data: dict, cfg: dict, policy: dict, classify_log: Callable[[
         blast["grouped_alerts"] = {"alerts": len(cor["alerts"]), "services": svcs,
                                    "summary": f"{len(cor['alerts'])} alerts from {len(svcs)} services grouped into one "
                                               f"incident: they share one upstream cause ({cor['upstream'] or 'unknown'})"}
-    pol = _policy(data, policy)
-    steps: list[dict] = []
-    escalate = None
-    if sev["level"] != "none" and ver and ver["metastable"]:
-        steps = _shed_step(data, att, pol, autonomy or policy.get("autonomy_default", "L2"), obs)
-        escalate = "cause removed, symptom persists: a load-shedding step waits for a human; no second revert"
-    elif sev["level"] != "none" and att.get("cause") and att.get("kind") == "config":
-        steps = plan(data, att, cfg, pol, autonomy or policy.get("autonomy_default", "L2"))
-    elif sev["level"] != "none":
-        steps = plan(data, {**att, "kind": "none"}, cfg, pol, autonomy or policy.get("autonomy_default", "L2"))
+    att = {**att, "verification": ver}
+    escalate = None  # a metastable failure waits for a human on the held shed step, not in a dead-end escalation
+    steps = plan_series(data, att, cfg, policy, autonomy or policy.get("autonomy_default", "L2")) \
+        if sev["level"] != "none" else []
+    att["finding"] = att["status"]  # the descriptive label; status maps onto the incident lifecycle
+    att["status"] = {"INSUFFICIENT_EVIDENCE": "UNATTRIBUTED", "NO_INCIDENT": "NEEDS_REVIEW",
+                     "SYMPTOM_ONLY": "NEEDS_REVIEW"}.get(att["status"], att["status"])
     return {
         "scenario": data["meta"].get("scenario"), "title": data["meta"].get("title"), "reading": "series",
         "decision_time": data["meta"]["window"]["end"], "observe": obs, "amplification": None,
@@ -641,12 +640,21 @@ def _promql(s: dict) -> str:
     return f"{s['name']}{{{sel}}}" if s.get("type") == "gauge" else f"rate({s['name']}{{{sel}}}[5m])"
 
 
-def _shed_step(data, att, policy, autonomy, obs) -> list[dict]:
+def plan_series(data: dict, att: dict, cfg: dict, policy: dict, autonomy: str = "L2",
+                approved_by: str | None = None) -> list[dict]:
+    pol = _policy(data, policy)
+    if (att.get("verification") or {}).get("metastable"):
+        return _shed_step(data, att, pol, autonomy, _edge(data["series"]), approved_by)
+    kind = att.get("kind") if att.get("cause") and att.get("kind") == "config" else "none"
+    return ladder_plan(data, {**att, "kind": kind}, cfg, pol, autonomy, approved_by)
+
+
+def _shed_step(data, att, policy, autonomy, edge, approved_by=None) -> list[dict]:
     up = (att.get("cause") or {}).get("object", "").split("/")[-1] or "upstream"
     a = Action("ACT-1", "shed_load", None, f"shed:{up}", "idempotent", True, "route",
-               {"target": up, "do": f"cap retries to {up} and shed a share of {obs['edge_service']} traffic until the "
+               {"target": up, "do": f"cap retries to {up} and shed a share of {edge} traffic until the "
                                     "upstream drains, then restore step by step"})
-    ctx = Context(now=datetime.fromisoformat(data["meta"]["window"]["end"]), policy=policy, approved_by=None,
+    ctx = Context(now=datetime.fromisoformat(data["meta"]["window"]["end"]), policy=policy, approved_by=approved_by,
                   autonomy=autonomy, controllers=data["context"].get("controllers", []))
     ok, ds = run_chain(a, ctx)
     out = [{"id": a.id, "ladder_level": "shed_load", "kind": a.kind, "target": up, "change": None,

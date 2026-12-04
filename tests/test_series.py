@@ -90,7 +90,7 @@ def test_o_alert_storm_is_one_incident():
 
 def test_p_says_insufficient_and_lists_what_is_missing():
     a = run("P")["attribution"]
-    assert a["status"] == "INSUFFICIENT_EVIDENCE" and a["confidence"] == "insufficient"
+    assert a["finding"] == "INSUFFICIENT_EVIDENCE" and a["status"] == "UNATTRIBUTED" and a["confidence"] == "insufficient"
     gaps = " ".join(a["gaps"])
     assert "traces" in gaps and "history unavailable" in gaps
 
@@ -178,3 +178,32 @@ def test_partial_ejection_is_a_latency_incident_traced_to_outlier_detection():
     an = variant("outlier-partial")
     assert an["severity"]["level"] == "SEV-2" and an["blast_radius"]["scope"] == "routes"
     assert "outlierDetection" in an["attribution"]["cause"]["field"]
+
+
+def test_a_change_that_cannot_produce_the_mechanism_is_never_attributed():
+    doc = raw("I")
+    for e in doc["change_events"]:
+        if e["source"] == "git":
+            e.update(field=None, previous=None, current=None)  # history gone: only the app deploy is left
+    a = run("I", doc)["attribution"]
+    assert a["status"] != "ATTRIBUTED" and a["confidence"] == "low"
+
+
+def test_variants_replay_by_name_and_plan_rebuilds_keep_the_shed_step(tmp_path, monkeypatch):
+    import os
+    os.environ["TWOLEAF_DISABLE_BACKENDS"] = "twoleaf_lm,base_lm,ollama,claude"
+    from fastapi.testclient import TestClient
+
+    from twoleaf.app import config, worker
+    config.build.cache_clear()
+    monkeypatch.setenv("TWOLEAF_DB", str(tmp_path / "t.db"))
+    from twoleaf.app.api import app
+    c = TestClient(app)
+    assert c.post("/replay/http2", params={"reading": "advanced-variants"}).status_code == 202
+    assert c.post("/replay/M", params={"reading": "advanced"}).status_code == 202
+    worker.run(once=True)
+    incs = {i["scenario_key"]: i for i in c.get("/incidents").json()["incidents"]}
+    m = c.get(f"/incidents/{incs['M.advanced']['id']}").json()
+    assert m["state"] == "AWAITING_APPROVAL" and m["plan"][0]["kind"] == "shed_load"  # service plan, not a re-revert
+    assert incs["http2.advanced-variants"]["severity"] == "SEV-1"
+    config.build.cache_clear()

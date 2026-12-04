@@ -15,7 +15,8 @@ from twoleaf.core.service import IncidentService
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_SETS = {"corrected": ROOT / "fixtures/corrected", "part1": ROOT / "fixtures",
-                "variants": ROOT / "fixtures/twoleaf-variants", "advanced": ROOT / "fixtures/advanced"}
+                "variants": ROOT / "fixtures/twoleaf-variants", "advanced": ROOT / "fixtures/advanced",
+                "advanced-variants": ROOT / "fixtures/advanced/variants"}
 
 
 def load_env(path: Path = ROOT / ".env") -> None:
@@ -56,7 +57,8 @@ def fixture_path(scenario: str, reading: str = "corrected") -> Path:
     folder = FIXTURE_SETS.get(reading)
     if folder is None:
         raise KeyError(reading)
-    hits = sorted(folder.glob(f"scenario-{scenario}.*json")) + sorted(folder.glob(f"scenario-{scenario}.json"))
+    hits = sorted(folder.glob(f"scenario-{scenario}.*json")) + sorted(folder.glob(f"scenario-{scenario}.json")) + \
+        sorted(folder.glob(f"{scenario}.json"))  # Part II variants are named by case, not by letter
     if not hits:
         raise FileNotFoundError(scenario)
     return hits[0]

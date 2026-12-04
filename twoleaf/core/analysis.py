@@ -355,6 +355,15 @@ def _valid_value(field: str, value: str) -> bool:
 
 def plan(data: dict, att: dict, cfg: dict, policy: dict, autonomy: str = "L2",
          approved_by: str | None = None) -> list[dict]:
+    """The recovery plan for any incident: Part II counter incidents go through core/series.py's planner."""
+    if data.get("series"):
+        from twoleaf.core.series import plan_series  # late import: series imports helpers from this module
+        return plan_series(data, att, cfg, policy, autonomy, approved_by)
+    return ladder_plan(data, att, cfg, policy, autonomy, approved_by)
+
+
+def ladder_plan(data: dict, att: dict, cfg: dict, policy: dict, autonomy: str = "L2",
+                approved_by: str | None = None) -> list[dict]:
     """Recovery ladder, least to most invasive, each step checked by the safety chain now."""
     ctx = data["context"]
     controllers = ctx.get("controllers", [])
