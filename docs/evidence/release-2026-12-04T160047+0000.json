@@ -1,0 +1,36 @@
+{
+ "label": "measured",
+ "ref": "HEAD",
+ "version": "7703080",
+ "started": "2026-12-04T16:00:47+00:00",
+ "load_balancer": "http://127.0.0.1:8080",
+ "steps": [
+  {
+   "instance": "api-1",
+   "version": "7703080",
+   "ready_after_s": 0.44,
+   "in_rotation_after_s": 0.65,
+   "total_s": 1.27
+  },
+  {
+   "instance": "api-2",
+   "version": "7703080",
+   "ready_after_s": 0.44,
+   "in_rotation_after_s": 0.64,
+   "total_s": 1.23
+  }
+ ],
+ "probe": {
+  "ok": 38,
+  "failed": 0,
+  "failures": [],
+  "served_by": {
+   "api-2@beeafb9": 11,
+   "api-1@beeafb9": 9,
+   "api-1@7703080": 10,
+   "api-2@7703080": 8
+  },
+  "interval_ms": 50,
+  "route": "GET /api/incidents"
+ }
+}
