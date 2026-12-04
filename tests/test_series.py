@@ -172,3 +172,9 @@ def test_active_deny_window_lets_a_live_fix_through_and_holds_the_pr():
     plan = {s["kind"]: s for s in variant("gitops-sync-window")["plan"]}
     stop = lambda s: next((g["guard"] for g in s["guards"] if g["verdict"] != "pass"), None)
     assert stop(plan["roll_back"]) == "AutonomyGuard" and stop(plan["open_revert_pr"]) == "SyncWindowGuard"
+
+
+def test_partial_ejection_is_a_latency_incident_traced_to_outlier_detection():
+    an = variant("outlier-partial")
+    assert an["severity"]["level"] == "SEV-2" and an["blast_radius"]["scope"] == "routes"
+    assert "outlierDetection" in an["attribution"]["cause"]["field"]

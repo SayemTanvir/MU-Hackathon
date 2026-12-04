@@ -557,6 +557,9 @@ def analyze_series(data: dict, cfg: dict, policy: dict, classify_log: Callable[[
     latency_fire = [r for r in obs["latency"] if r["fires"]]
     if obs["onset"] is None:
         cor["primary_flag"] = None  # nothing failing now: no mechanism to attribute
+        ejected = _ejected_now(data, work)
+        if latency_fire and ejected:  # partial outlier ejection: no 503s, the remaining hosts are slower
+            cor["primary_flag"], cor["upstream"] = "UH", ejected
     att = attribute_series(data, obs, cor, cfg, policy, judge_commit)
     ver = verify_series(obs, work, att, cfg, policy, data)
     firing = [t for t in obs["tiers"]["data_only"] if t["fires"]]
@@ -565,6 +568,11 @@ def analyze_series(data: dict, cfg: dict, policy: dict, classify_log: Callable[[
         sev = {"level": "SEV-1" if firing[0]["action"] == "page" else "SEV-2",
                "reason": f"availability tier {firing[0]['tier']} fires: burn {firing[0]['burn_short']:.1f}x short and "
                          f"{firing[0]['burn_long']:.1f}x long, both above {firing[0]['threshold']}x"}
+    elif latency_fire and att.get("cause"):
+        r = latency_fire[0]
+        sev = {"level": "SEV-2", "reason": f"latency SLI fires on {r['route']} ({r['slow_share_now']:.0%} slower than "
+                                           f"{r['threshold_ms']} ms) while hosts of {cor['upstream']} are ejected; "
+                                           "availability does not fire"}
     elif latency_fire:
         r = latency_fire[0]
         sev = {"level": "SEV-2", "reason": f"latency SLI fires on {r['route']}: {r['slow_share_now']:.0%} of requests "
@@ -618,6 +626,14 @@ def analyze_series(data: dict, cfg: dict, policy: dict, classify_log: Callable[[
                                "commit": r.commit_sha, "author": r.author, "committed_at": r.committed_at.isoformat(),
                                "message": r.message} for r in data["revisions"]}},
     }
+
+
+def _ejected_now(data: dict, work: dict) -> str | None:
+    """The upstream with outlier-ejected hosts in the last minutes (gauge), from the cluster label."""
+    for k, s in enumerate(data["series"]):
+        if "ejections_active" in s["name"] and any((x or 0) > 0 for x in work["d"][k][-5:]):
+            return svc_name(s["labels"].get("cluster"))
+    return None
 
 
 def _promql(s: dict) -> str:
