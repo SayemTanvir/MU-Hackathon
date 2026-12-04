@@ -153,7 +153,23 @@ def test_trace_owner_is_named_from_spans_and_checked_by_the_guardrail(api):
     spans = inc["analysis"]["evidence_index"]["spans"]
     brief = agent.trace_brief(spans)
     assert owner["callee"] in brief["services_in_traces"] and owner["caller"] in brief["services_in_traces"]
+    # the model may only copy ids that exist: no raw trace span id (e.g. "b1-cli") reaches the brief
+    shown = {v for r in brief["traces"] for k, v in r.items() if k in ("id", "parent") and v}
+    assert shown <= set(spans) and not any("span_id" in r for r in brief["traces"])
     ids, svcs = set(spans), set(brief["services_in_traces"])
     assert agent.check_owner({**owner, "callee": "ledger-servise"}, ids, svcs)  # a look-alike name is refused
     assert agent.check_owner({**owner, "spans": ["SPN-INVENTED"]}, ids, svcs)
     assert agent.check_owner(owner, ids, svcs) is None
+
+
+def test_every_fixture_is_listed_and_each_listed_scenario_resolves(api):
+    """The UI builds its replay buttons from GET /scenarios: Part II variants (named by case) must be there, and
+    every entry must open with POST /replay, so a listed button never 404s."""
+    from twoleaf.app import config
+    c, _ = api
+    listed = c.get("/scenarios").json()["scenarios"]
+    for reading, folder in config.FIXTURE_SETS.items():
+        files = {f.name for f in folder.glob("*.json")} - {"index.json"}
+        assert len([s for s in listed if s["reading"] == reading]) == len(files), reading
+    for s in listed:
+        assert config.fixture_path(s["scenario"], s["reading"]).exists(), s

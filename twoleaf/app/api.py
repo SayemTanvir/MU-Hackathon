@@ -218,7 +218,9 @@ def history(entity_id: str):
 def scenarios():
     out = []
     for reading, folder in FIXTURE_SETS.items():
-        for f in sorted(folder.glob("scenario-*.json")):
+        for f in sorted(folder.glob("*.json")):  # Part II variants are named by case, not "scenario-<letter>"
+            if f.name == "index.json":
+                continue
             sid = f.name.split(".")[0].removeprefix("scenario-")
             out.append({"scenario": sid, "reading": reading, "file": str(f.relative_to(ROOT))})
     return {"scenarios": out}

@@ -36,7 +36,7 @@ ANALYST_SYSTEM = (
     "'traces' who owns the failure: the caller is the service whose CLIENT span fails, the callee is the service "
     "that is constrained or failing (a CLIENT span with no SERVER span under it never reached the callee); list "
     "similar-named services the traces show healthy in 'not_involved'. Name only services in 'services_in_traces' "
-    "and cite only span ids from 'traces'."
+    "and cite spans only by the 'id' field shown in 'traces'."
 )
 
 

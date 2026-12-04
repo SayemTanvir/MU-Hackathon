@@ -29,12 +29,15 @@ def _plan_key(p: dict) -> str:
 
 def trace_brief(spans: dict, limit: int = 16) -> dict:
     """The spans the analyst reads to name the owner (statement §7, job 8): failing spans first, each with
-    who called whom; plus every service the traces mention, which bounds what the answer may name."""
+    who called whom; plus every service the traces mention, which bounds what the answer may name. Spans are
+    shown by evidence id only (parent links too): a raw trace span id in the brief is what a model would cite."""
+    eid = {s.get("span_id"): s["id"] for s in spans.values() if s.get("span_id")}
+
     def row(s):
         a = s.get("attributes") or {}
         return {"id": s["id"], "service": s.get("service"), "kind": s.get("span_kind"), "status": s.get("status_code"),
-                "calls": a.get("server.address"), "flags": a.get("response_flags"), "parent": s.get("parent_span_id"),
-                "span_id": s.get("span_id")}
+                "calls": a.get("server.address"), "flags": a.get("response_flags"),
+                "parent": eid.get(s.get("parent_span_id"))}
     rows = sorted((row(s) for s in spans.values()), key=lambda r: r["status"] != "ERROR")
     services = {x for s in spans.values() for x in (s.get("service"), (s.get("attributes") or {}).get("server.address"))
                 if x}
