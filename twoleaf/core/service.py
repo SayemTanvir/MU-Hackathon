@@ -87,6 +87,8 @@ class IncidentService:
             raise Invalid("not a telemetry file: needs request_observations", {"field": "request_observations"})
         try:  # refuse an unreadable file now, not three failed jobs later
             self.telemetry.load(raw)
+            if hasattr(self.telemetry, "mirror"):
+                self.telemetry.mirror(key, raw)  # the independent backup path (14C)
         except (KeyError, TypeError, ValueError) as e:
             raise Invalid(f"telemetry file cannot be read: {e}", {"reason": str(e)}) from e
         with self.store.tx():
@@ -98,10 +100,9 @@ class IncidentService:
         return {"key": key, "job": job, "status": "queued"}
 
     def analyze(self, key: str, agent_adapter: str | None = None) -> dict | None:
-        raw = self.store.observation(key)
-        if raw is None:
+        if self.store.observation(key) is None and not hasattr(self.telemetry, "fetch"):
             raise NotFound(f"no stored observations for {key}")
-        data = self.telemetry.load(raw)
+        data = self._observations(key)
         c = self.cfg()
         existing = next((i for i in self.store.incidents() if i["scenario_key"] == key and i["state"] != L.RESOLVED),
                         None)
@@ -168,7 +169,7 @@ class IncidentService:
 
     def _plan_and_route(self, inc: dict, actor: str, edits: list | None = None) -> None:
         c = self.cfg()
-        data = self.telemetry.load(self.store.observation(inc["scenario_key"]))
+        data = self._observations(inc["scenario_key"], inc["id"])
         steps = plan(data, inc["analysis"]["attribution"], c["slo"], c["policy"], self.autonomy(inc))
         for e in edits or []:
             step = next((s for s in steps if s["id"] == e.get("action_id")), None)
@@ -340,7 +341,7 @@ class IncidentService:
                 inc["approvals"][step["id"]] = {"by": actor, "at": self.clock.now().isoformat(),
                                                 "comment": body.get("comment")}
                 c = self.cfg()  # show the step as the chain now sees it: the approver owns the recency/emergency call
-                data = self.telemetry.load(self.store.observation(inc["scenario_key"]))
+                data = self._observations(inc["scenario_key"], inc["id"])
                 fresh = plan(data, inc["analysis"]["attribution"], c["slo"], c["policy"], self.autonomy(inc), actor)
                 now = next((s for s in fresh if s["id"] == step["id"]), None)
                 if now:
@@ -355,6 +356,24 @@ class IncidentService:
                 self._escalate(inc, actor, body.get("comment") or "escalated by operator")
             self.store.put(inc)
         return inc
+
+    def _observations(self, key: str, incident_id: str | None = None) -> dict:
+        """Telemetry for one key. With two paths the adapter fails over and the switch is recorded."""
+        if not hasattr(self.telemetry, "fetch"):
+            return self.telemetry.load(self.store.observation(key))
+        data, how = self.telemetry.fetch(key)
+        if how["failed"]:
+            self.store.append(incident_id, f"telemetry/{key}", "telemetry_failover", "telemetry", how)
+        return data
+
+    def chaos(self, body: dict) -> dict:
+        """Take a telemetry path down or bring it back, to show the failover (fault injection, recorded)."""
+        _need(body, "actor")
+        self._role(body, "kill_switch")
+        down = [p for p in body.get("telemetry_down", []) if p in ("database", "file")]
+        self.store.set_setting("chaos_telemetry_down", down)
+        self.store.append(None, "platform", "chaos", body["actor"], {"telemetry_down": down})
+        return {"telemetry_down": down}
 
     def _fail_closed(self, inc: dict) -> None:
         if not self.store.writable():
@@ -373,7 +392,7 @@ class IncidentService:
             return self._replayed(inc, step, body, prior)
         actor = self._role(body, "execute")
         c = self.cfg()
-        data = self.telemetry.load(self.store.observation(inc["scenario_key"]))
+        data = self._observations(inc["scenario_key"], inc["id"])
         approver = (inc["approvals"].get(step["id"]) or {}).get("by")
         fresh = plan(data, inc["analysis"]["attribution"], c["slo"], c["policy"], self.autonomy(inc), approver)
         now_step = next((s for s in fresh if s["id"] == step["id"]), step)

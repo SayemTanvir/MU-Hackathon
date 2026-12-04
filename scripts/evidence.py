@@ -134,6 +134,28 @@ def fail_closed() -> dict:
             "at": now()}
 
 
+def telemetry_failover() -> dict:
+    """Preferred telemetry path taken down mid-incident: the backup carries the action; both down stops it (14C)."""
+    fresh_db()
+    c.post("/replay/A", params={"reading": "corrected"})
+    worker.run(once=True)
+    d = latest("A", "corrected")
+    step = next(p for p in d["plan"] if p["kind"] != "escalate")
+    c.post(f"/incidents/{d['id']}/approvals", json={**ONCALL, "action_id": step["id"], "decision": "approve"})
+    c.post("/chaos", json={**ONCALL, "telemetry_down": ["database"]})
+    one = c.post(f"/incidents/{d['id']}/actions", json={**ONCALL, "action_id": step["id"], "idempotency_key": "ev-tf"})
+    worker.run(once=True)
+    switch = [e["data"] for e in c.get("/history/telemetry/A.corrected").json()["events"]
+              if e["kind"] == "telemetry_failover"]
+    c.post("/chaos", json={**ONCALL, "telemetry_down": ["database", "file"]})
+    both = c.post(f"/incidents/{d['id']}/actions", json={**ONCALL, "action_id": step["id"], "idempotency_key": "ev-tf2"})
+    out = {"label": "measured", "one_path_down": one.status_code, "path_used": switch[0] if switch else None,
+           "both_down": [both.status_code, both.json().get("error")], "mode_both_down": c.get("/status").json()["mode"],
+           "read_both_down": c.get(f"/incidents/{d['id']}").status_code}
+    c.post("/chaos", json={**ONCALL, "telemetry_down": []})
+    return {**out, "mode_after": c.get("/status").json()["mode"], "at": now()}
+
+
 def worker_stop() -> dict:
     """No worker: the API answers and the job waits; when the worker returns the job runs (14A)."""
     fresh_db()
@@ -219,7 +241,8 @@ def main() -> None:
     scen_db = fresh_db()
     run["scenarios"] = scenarios()
     run["alerts"] = alert_history()
-    run.update(idempotency=idempotency(), fail_closed=fail_closed(), worker_stop=worker_stop())
+    run.update(idempotency=idempotency(), fail_closed=fail_closed(), telemetry_failover=telemetry_failover(),
+               worker_stop=worker_stop())
     run["latency"] = latency(scen_db)
     run["ai"] = ai()
     run["finished"] = now()
@@ -268,6 +291,15 @@ def report(r: dict, raw: Path) -> str:
           f"{f['execute_while_locked'][1]}**; `GET /incidents/{{id}}` → {f['read_while_locked']}; `/status` mode "
           f"**{f['mode_while_locked']}**. Lock released → the same request with the same key → "
           f"{f['execute_after_unlock']}, mode {f['mode_after']} ({f['at']})."), "",
+          "## 4b. Telemetry failover across two independent paths (measured)", "",
+          (f"Paths: the database copy (preferred) and a file copy on disk (backup). Database path taken down with "
+           f"`POST /chaos` → executing an approved step → **{r['telemetry_failover']['one_path_down']}**, served by "
+           f"`{(r['telemetry_failover']['path_used'] or {}).get('path')}` after "
+           f"{(r['telemetry_failover']['path_used'] or {}).get('failed')}. Both paths down → "
+           f"**{r['telemetry_failover']['both_down'][0]} {r['telemetry_failover']['both_down'][1]}**, mode "
+           f"**{r['telemetry_failover']['mode_both_down']}**, incident still readable "
+           f"({r['telemetry_failover']['read_both_down']}); paths restored → mode {r['telemetry_failover']['mode_after']} "
+           f"({r['telemetry_failover']['at']})."), "",
           "## 5. Worker stopped (measured)", "",
           (f"Heartbeat removed, scenario queued: replay → {w['replay_http']}, queue {w['queue_while_stopped']}, "
           f"`/incidents` and `/readyz` → {w['reads_while_stopped']}, alerts {w['alerts_while_stopped']}. Worker back "
@@ -289,8 +321,7 @@ def report(r: dict, raw: Path) -> str:
     L += [f"| {a['file']} | {a['model']} | {a['task']} | {a['family']} | {a['n']} | {a['ok']} | {a['guarded']} |"
           for a in r["ai"]["rows"]]
     L += ["", "## 9. Proposed, not built", "",
-          ("- Two independent telemetry paths with automatic failover (14C): the platform reads one path (stored "
-          "observations / uploads)."), "- A rolling release and rollback of TWOLEAF itself through the R5 path (14A).",
+          "- A live telemetry path (Prometheus / OTLP) as a third source; today both paths hold supplied fixtures.", "- A rolling release and rollback of TWOLEAF itself through the R5 path (14A).",
           "- A real Git PR adapter and notification port; remediation is simulated.", "",
           "## 10. Limitations", "",
           "- Remediation and verification act on a simulated mesh built from the replayed fixtures.",

@@ -271,6 +271,18 @@ def autonomy(body: dict = Body(...)):
     return {"autonomy": b["level"]}
 
 
+@r.post("/chaos")
+def chaos(body: dict = Body(...)):
+    """Fault injection for the demo: {"actor", "role", "telemetry_down": ["database"|"file", ...]}."""
+    return svc().chaos(_body(body))
+
+
+def mode() -> str:
+    """read-only when remediation cannot be recorded (store) or no telemetry path is left."""
+    paths = svc().telemetry.health().values()
+    return "normal" if store().writable() and any(v == "up" for v in paths) else "read-only"
+
+
 @r.post("/killswitch")
 def killswitch(body: dict = Body(...)):
     return svc().kill_switch(_body(body))
@@ -298,14 +310,14 @@ def readyz():
         store().ping()
     except Exception as e:  # noqa: BLE001
         problems.append(f"store: {type(e).__name__}")
-    mode = "normal" if not problems and store().writable() else "read-only"
-    if mode == "read-only" and not problems:
-        warnings.append("store not writable: remediation is refused (fail-closed), analysis stays readable")
+    m = mode() if not problems else "read-only"
+    if m == "read-only" and not problems:
+        warnings.append("read-only: the store cannot take a write or no telemetry path is up; remediation is refused")
     hb = store().heartbeats() if not problems else {}
     age = hb.get("worker")
     if age is None or age > worker.STALE_SECONDS:
         warnings.append(f"worker heartbeat {'missing' if age is None else f'{age}s old'}")
-    body = {"ready": not problems, "mode": mode, "instance": INSTANCE, "problems": problems, "warnings": warnings,
+    body = {"ready": not problems, "mode": m, "telemetry_paths": svc().telemetry.health(), "instance": INSTANCE, "problems": problems, "warnings": warnings,
             "worker_heartbeat_age_s": age}
     return JSONResponse(body, status_code=200 if not problems else 503)
 
@@ -313,7 +325,7 @@ def readyz():
 @r.get("/status")
 def status():
     q = store().queue_stats()
-    return {"instance": INSTANCE, "mode": "normal" if store().writable() else "read-only", "queue": q,
+    return {"instance": INSTANCE, "mode": mode(), "telemetry_paths": svc().telemetry.health(), "queue": q,
             "heartbeats": store().heartbeats(),
             "kill_switch": bool(store().setting("kill_switch", False)), "autonomy": svc().autonomy(),
             "incidents": len(store().incidents()), "ai": store().setting("ai_status") or build()[2].status()}
@@ -345,7 +357,7 @@ def dashboard():
             "excluded_by_rule": {x["rule"]: x["requests"] for x in o.get("removed", [])}})
     q = store().queue_stats()
     return {"services": services,
-            "platform": {"mode": "normal" if store().writable() else "read-only",
+            "platform": {"mode": mode(), "telemetry_paths": svc().telemetry.health(),
                          "worker_heartbeat_age_s": store().heartbeats().get("worker"), "queue": q,
                          "actions": {"executed": store().count_events("action_executed"),
                                      "refused": store().count_events("action_refused"),

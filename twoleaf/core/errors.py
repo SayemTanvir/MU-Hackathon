@@ -56,3 +56,8 @@ class Unavailable(DomainError):
 class FailClosed(DomainError):
     """The state store or audit trail cannot be written: remediation is refused, analysis stays readable."""
     status, code = 503, "FAIL_CLOSED"
+
+
+class TelemetryUnavailable(DomainError):
+    """Every telemetry path failed: no analysis and no remediation on a guess."""
+    status, code = 503, "TELEMETRY_UNAVAILABLE"

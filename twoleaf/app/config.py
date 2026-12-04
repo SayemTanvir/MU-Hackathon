@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-from twoleaf.adapters.fixtures import loader
+from twoleaf.adapters.fixtures.failover import FailoverTelemetry
 from twoleaf.adapters.reasoning.chain import ReasoningChain
 from twoleaf.adapters.remediation.simulated import SimulatedRemediation
 from twoleaf.adapters.store.sqlite import SqliteStore
@@ -45,6 +45,15 @@ def read_config() -> dict:
     return copy.deepcopy(_config_cache["cfg"])  # callers may adjust their copy
 
 
+def _fixture_for(key: str) -> Path | None:
+    """The fixture a replay key came from ("A.corrected" -> fixtures/corrected/scenario-A...), else None."""
+    scenario, _, reading = key.rpartition(".")
+    try:
+        return fixture_path(scenario, reading)
+    except (KeyError, FileNotFoundError):
+        return None
+
+
 class SystemClock:
     def now(self) -> datetime:
         return datetime.now(UTC)
@@ -57,8 +66,9 @@ def build(db: str | None = None) -> tuple[IncidentService, SqliteStore, Reasonin
     store = SqliteStore(db or os.environ.get("TWOLEAF_DB", str(ROOT / "var/twoleaf.db")))
     reasoning = ReasoningChain(cfg["agent"], root=ROOT)
 
-    service = IncidentService(store, SystemClock(), read_config, loader, reasoning,
-                              SimulatedRemediation(lambda key: loader.load(store.observation(key))))
+    telemetry = FailoverTelemetry(store, Path(store.path).parent / "observations", _fixture_for)
+    service = IncidentService(store, SystemClock(), read_config, telemetry, reasoning,
+                              SimulatedRemediation(lambda key: telemetry.fetch(key)[0]))
     return service, store, reasoning
 
 

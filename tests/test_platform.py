@@ -102,3 +102,40 @@ def test_config_cache_hands_out_copies_and_rereads_on_change(tmp_path, monkeypat
     assert config.read_config()["policy"].get("autonomy_default") != "L9"
     config._config_cache["stamp"] = None  # what an edit on disk does: the next read parses again
     assert config.read_config() == config.read_config()
+
+
+def test_telemetry_fails_over_to_the_second_path_and_stops_when_both_fail(api):
+    from twoleaf.app import worker
+    c, _ = api
+    admin = ONCALL
+    iid, sid = _incident(c)
+    assert c.post(f"/incidents/{iid}/approvals", json={**ONCALL, "action_id": sid, "decision": "approve"}).is_success
+    assert c.post("/chaos", json={**admin, "telemetry_down": ["database"]}).status_code == 200
+    assert c.get("/status").json()["telemetry_paths"]["database"].startswith("down")
+    r = c.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": sid, "idempotency_key": "k-tf"})
+    assert r.status_code == 202  # the file path carried it
+    worker.run(once=True)
+    hist = c.get("/history/telemetry/A.corrected").json()
+    used = [e["data"] for e in hist["events"] if e["kind"] == "telemetry_failover"]
+    assert used and used[0]["path"] == "file" and "database" in used[0]["failed"][0]
+    c.post("/chaos", json={**admin, "telemetry_down": ["database", "file"]})
+    assert c.get("/status").json()["mode"] == "read-only"
+    r = c.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": sid, "idempotency_key": "k-tf2"})
+    assert r.status_code == 503 and r.json()["error"] == "TELEMETRY_UNAVAILABLE"
+    assert c.get(f"/incidents/{iid}").status_code == 200  # what was analysed stays readable
+    c.post("/chaos", json={**admin, "telemetry_down": []})
+    assert c.get("/status").json()["mode"] == "normal"
+
+
+def test_an_upload_is_mirrored_so_it_survives_losing_the_database_copy(api):
+    import json
+    from pathlib import Path
+
+    from twoleaf.app import worker
+    c, db = api
+    doc = json.loads((Path(__file__).resolve().parents[1] / "fixtures/corrected/scenario-A.compact.json").read_text())
+    assert c.post("/observations", params={"key": "judge-1.upload"}, json=doc).status_code == 202
+    assert (db.parent / "observations/judge-1.upload.json").exists()
+    c.post("/chaos", json={**ONCALL, "telemetry_down": ["database"]})
+    worker.run(once=True)
+    assert any(i["scenario_key"] == "judge-1.upload" for i in c.get("/incidents").json()["incidents"])
