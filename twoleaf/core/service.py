@@ -189,10 +189,13 @@ class IncidentService:
             step["params"] = {**step["params"], **(e.get("params") or {})}
             step["edited_by"] = actor
         inc["plan"], inc["plan_version"] = steps, inc.get("plan_version", 0) + 1
+        # An approval is for the plan it was given on. A new plan (other autonomy, edits, a fresh analysis) is
+        # approved again: kept, it was neither shown on the step nor safe to use for changed params.
+        voided, inc["approvals"] = sorted(inc.get("approvals") or {}), {}
         if inc["state"] != L.PLANNING:
             self._move(inc, L.PLANNING, actor, "recovery plan from the ladder")
         self.store.append(inc["id"], f"{inc['id']}/plan-{inc['plan_version']}", "plan_created", actor, {
-            "plan_version": inc["plan_version"], "steps": steps, "edits": edits or []})
+            "plan_version": inc["plan_version"], "steps": steps, "edits": edits or [], "approvals_voided": voided})
         an = inc["analysis"]
         if an.get("escalate"):
             self._escalate(inc, actor, an["escalate"])

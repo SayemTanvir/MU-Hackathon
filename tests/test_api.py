@@ -244,3 +244,27 @@ def test_wrongly_typed_ids_and_plan_edits_are_422_not_500(client):
     for edits in ("x", [1], [{"action_id": "ACT-1", "params": "y"}]):
         r = c.post(f"/incidents/{iid}/plans", json={**ONCALL, "edits": edits})
         assert r.status_code == 422 and r.json()["detail"]["field"] == "edits", edits
+
+
+def test_a_new_plan_asks_for_approval_again_instead_of_sticking(client):
+    """An approval belongs to the plan it was given on. Approve at L0 (still refused), raise the incident to L2:
+    the new plan must not keep a stale approval it does not use (the UI greyed Approve and never showed Execute),
+    and it must not act on it by itself either. Approving again makes the step executable."""
+    c = client
+    iid = incident_for(c, "A")["id"]
+    assert c.post("/autonomy", json={**ONCALL, "incident": iid, "level": "L0"}).status_code == 200
+    assert c.post(f"/incidents/{iid}/approvals", json={**ONCALL, "action_id": "ACT-1",
+                                                        "decision": "approve"}).status_code == 200
+    assert c.post("/autonomy", json={**ONCALL, "incident": iid, "level": "L2"}).status_code == 200
+    inc = c.get(f"/incidents/{iid}").json()
+    step = next(s for s in inc["plan"] if s["id"] == "ACT-1")
+    assert inc["state"] == "AWAITING_APPROVAL" and not step["may_execute"]  # changing a level executes nothing
+    assert "ACT-1" not in inc["approvals"]  # so the Approve button is live again, not stuck
+    voided = [e["data"] for e in inc["history"] if e["kind"] == "plan_created"][-1]["approvals_voided"]
+    assert voided == ["ACT-1"]  # the audit trail says the earlier approval was set aside
+    r = c.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": "ACT-1", "idempotency_key": "k-stale"})
+    assert r.status_code == 409  # the old approval cannot be used behind the new plan's back
+    assert c.post(f"/incidents/{iid}/approvals", json={**ONCALL, "action_id": "ACT-1",
+                                                        "decision": "approve"}).json()["plan"][0]["may_execute"]
+    assert c.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": "ACT-1",
+                                                      "idempotency_key": "k-fresh"}).status_code == 202
