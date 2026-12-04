@@ -61,7 +61,7 @@ def _sum(rows: list[list], n: int) -> list[float]:
 
 
 def _rate(bad: list[float], tot: list[float], a: int, b: int) -> tuple[float, float, float]:
-    e, t = sum(bad[a:b]), sum(tot[a:b])
+    e, t = round(sum(bad[a:b])), round(sum(tot[a:b]))  # whole requests (a gap spreads its increase over minutes)
     return e, t, (e / t if t else 0.0)
 
 
