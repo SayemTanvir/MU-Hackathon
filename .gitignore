@@ -1,0 +1,25 @@
+# secrets and private material: never commit
+.env
+.env.*
+!.env.example
+.reference/
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+# runtime data
+*.db
+*.db-wal
+*.db-shm
+infra/data/
+# models (never commit weights)
+/models/
+/adapters/
+*.gguf
+*.safetensors
+# web
+web/node_modules/
+web/dist/
+.DS_Store
