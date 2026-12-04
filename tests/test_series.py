@@ -207,3 +207,19 @@ def test_variants_replay_by_name_and_plan_rebuilds_keep_the_shed_step(tmp_path, 
     assert m["state"] == "AWAITING_APPROVAL" and m["plan"][0]["kind"] == "shed_load"  # service plan, not a re-revert
     assert incs["http2.advanced-variants"]["severity"] == "SEV-1"
     config.build.cache_clear()
+
+
+@pytest.mark.parametrize("cut", ["window", "counters"])
+def test_unreadable_upload_is_refused_with_the_field_named(tmp_path, monkeypatch, cut):
+    """A judge file missing its window or counters gets a 422 at upload, not a job that fails three times."""
+    from fastapi.testclient import TestClient
+
+    from twoleaf.app import config
+    config.build.cache_clear()
+    monkeypatch.setenv("TWOLEAF_DB", str(tmp_path / "t.db"))
+    from twoleaf.app.api import app
+    doc = raw("I")
+    doc[cut] = [] if cut == "counters" else {}
+    r = TestClient(app).post("/observations", json=doc)
+    assert r.status_code == 422 and cut in r.json()["message"]
+    config.build.cache_clear()

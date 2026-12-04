@@ -84,6 +84,10 @@ class IncidentService:
     def ingest(self, key: str, raw: dict, actor: str = "replay", agent: str | None = None) -> dict:
         if not isinstance(raw, dict) or "request_observations" not in raw and "counters" not in raw:
             raise Invalid("not a telemetry file: needs request_observations", {"field": "request_observations"})
+        try:  # refuse an unreadable file now, not three failed jobs later
+            self.telemetry.load(raw)
+        except (KeyError, TypeError, ValueError) as e:
+            raise Invalid(f"telemetry file cannot be read: {e}", {"reason": str(e)}) from e
         with self.store.tx():
             self.store.save_observation(key, raw)
             job = self.store.enqueue("analyze", {"key": key, "agent": agent})

@@ -24,15 +24,25 @@ def _find(data: dict, *words: str):
 
 def load(src: str | Path | dict) -> dict:
     data = src if isinstance(src, dict) else json.loads(Path(src).read_text(encoding="utf-8"))
-    if "counters" in data:
+    window = data.get("window") or {}
+    if "counters" in data:  # 1-minute counters carry no timestamps: the window places them in time
+        if not (window.get("start") and window.get("end")):
+            raise ValueError("window.start and window.end are required for counter series")
+        if not data["counters"] or not all(c.get("values") for c in data["counters"]):
+            raise ValueError("counters is empty or a counter has no values")
         return _load_series(data)
-    window = data.get("window", {})
     start = datetime.fromisoformat(window["start"]) if "start" in window else None
     ro = data["request_observations"]
     if isinstance(ro, dict):  # compact: columns once, rows as arrays; id derived from position
+        if not ro.get("columns") or "rows" not in ro:
+            raise ValueError("request_observations needs columns and rows")
         rows = [dict(zip(ro["columns"], r), id=f"REQ-{n:05d}") for n, r in enumerate(ro["rows"], start=1)]
     else:
         rows = ro
+    if not rows:
+        raise ValueError("request_observations has no rows")
+    if start is None and any(isinstance(r.get("timestamp"), (int, float)) for r in rows):
+        raise ValueError("window.start is required: timestamps are offsets from it")
     fields = RequestObs.__dataclass_fields__
     obs = [RequestObs(**{**{k: v for k, v in r.items() if k in fields}, "timestamp": _ts(r["timestamp"], start)})
            for r in rows]
