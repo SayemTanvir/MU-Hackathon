@@ -370,8 +370,10 @@ class IncidentService:
     def chaos(self, body: dict) -> dict:
         """Take a telemetry path down or bring it back, to show the failover (fault injection, recorded)."""
         _need(body, "actor")
+        down = body.get("telemetry_down", [])
+        if not isinstance(down, list) or not set(down) <= {"database", "file"}:
+            raise Invalid("telemetry_down must be a list of database and/or file", {"field": "telemetry_down"})
         self._role(body, "kill_switch")
-        down = [p for p in body.get("telemetry_down", []) if p in ("database", "file")]
         self.store.set_setting("chaos_telemetry_down", down)
         self.store.append(None, "platform", "chaos", body["actor"], {"telemetry_down": down})
         return {"telemetry_down": down}
@@ -449,8 +451,10 @@ class IncidentService:
 
     def kill_switch(self, body: dict) -> dict:
         _need(body, "actor")
+        on = body.get("on", True)
+        if not isinstance(on, bool):  # "false" as a string must not switch everything off
+            raise Invalid("on must be true or false", {"field": "on"})
         self._role(body, "kill_switch")
-        on = bool(body.get("on", True))
         self.store.set_setting("kill_switch", on)
         self.store.append(None, "platform", "kill_switch", body["actor"], {"on": on})
         return {"kill_switch": on}

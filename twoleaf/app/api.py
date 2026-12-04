@@ -118,11 +118,14 @@ def put_slo(body: dict = Body(...)):
             raise Invalid("objective must be a number between 0.5 and 1, e.g. 0.999", {"field": "objective"})
         over["objective"] = float(o)
     if "exclusions" in b:
-        if not isinstance(b["exclusions"], list):
+        ex = b["exclusions"]
+        if not isinstance(ex, list) or not all(isinstance(x, dict) and isinstance(x.get("id"), str)
+                                               and isinstance(x.get("enabled"), bool) for x in ex):
             raise Invalid("exclusions must be a list of {id, enabled}", {"field": "exclusions"})
-        over["exclusions"] = b["exclusions"]
+        over["exclusions"] = ex
     if not over:
         raise Invalid("give objective or exclusions", {"fields": ["objective", "exclusions"]})
+    svc()._role(b, "set_slo")  # fields first, then authorisation (statement §12 order)
     with store().tx():
         store().set_setting("slo_override", over)
         store().append(None, "slo", "slo_changed", b.get("actor") or "operator", over)
@@ -265,9 +268,9 @@ def autonomy(body: dict = Body(...)):
     b = _body(body)
     if b.get("incident"):
         return svc().set_autonomy(b["incident"], b)
-    svc()._role(b, "set_autonomy")
     if b.get("level") not in ("L0", "L1", "L2", "L3"):
         raise Invalid("level must be L0, L1, L2 or L3", {"field": "level"})
+    svc()._role(b, "set_autonomy")
     store().set_setting("autonomy", b["level"])
     store().append(None, "platform", "autonomy_changed", b["actor"], {"to": b["level"]})
     return {"autonomy": b["level"]}

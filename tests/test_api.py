@@ -215,8 +215,22 @@ def test_objective_change_recomputes_from_stored_data(client):
     iid = incident_for(c, "A")["id"]
     old = c.get(f"/incidents/{iid}").json()
     before = old["analysis"]["observe"]["user_visible"]["burn_rate"]
-    assert c.put("/slo", json={"objective": 0.99, "actor": "nadia"}).status_code == 200
+    assert c.put("/slo", json={"objective": 0.99, "actor": "nadia"}).status_code == 403  # no role: automation
+    assert c.put("/slo", json={"objective": 0.99, "actor": "vee", "role": "viewer"}).status_code == 403
+    assert c.get("/slo").json()["objective"] != 0.99
+    assert c.put("/slo", json={**ONCALL, "objective": 0.99}).status_code == 200
     worker.run(once=True)
     new = c.get(f"/incidents/{iid}").json()
     assert round(before / new["analysis"]["observe"]["user_visible"]["burn_rate"]) == 10
     assert new["updated_at"] > old["updated_at"]  # the queue and dashboard see that it changed
+
+
+def test_platform_switches_take_only_well_typed_values(client):
+    c = client
+    r = c.post("/killswitch", json={**ONCALL, "on": "false"})  # a string must not flip the switch
+    assert r.status_code == 422 and r.json()["detail"]["field"] == "on"
+    assert c.get("/status").json()["kill_switch"] is False
+    assert c.post("/chaos", json={**ONCALL, "telemetry_down": "database"}).status_code == 422
+    assert c.post("/chaos", json={**ONCALL, "telemetry_down": ["disk"]}).status_code == 422
+    assert c.put("/slo", json={**ONCALL, "exclusions": [1, 2]}).status_code == 422
+    assert c.post("/autonomy", json={"actor": "vee", "role": "viewer", "level": "L9"}).status_code == 422  # fields first

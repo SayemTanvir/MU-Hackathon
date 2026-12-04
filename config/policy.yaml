@@ -14,7 +14,7 @@ approver_role: sre-oncall
 default_role: automation              # a caller that names no role (an agent, a script) can only request execution:
 roles:                                # who may do what (403 otherwise); automation is still bounded by the chain
   automation: [execute]
-  sre-oncall: [confirm_attribution, approve, execute, verify, close, set_autonomy, kill_switch]
+  sre-oncall: [confirm_attribution, approve, execute, verify, close, set_autonomy, set_slo, kill_switch]
   service-owner: [confirm_attribution, approve, verify]
   viewer: []
 autonomy_default: L2                  # L0 observe · L1 suggest · L2 act with approval · L3 act within guardrails

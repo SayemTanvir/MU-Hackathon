@@ -75,7 +75,7 @@ Pick the operator and role in the top bar of the UI (or send `actor` and `role` 
 
 | Role | May |
 |---|---|
-| `sre-oncall` | confirm attribution, approve, execute, verify, close, set autonomy, kill switch |
+| `sre-oncall` | confirm attribution, approve, execute, verify, close, set autonomy, change the SLO (`PUT /slo`), kill switch, fault injection |
 | `service-owner` | confirm attribution, approve, verify |
 | `viewer` | read only (any write returns 403 naming the roles that may) |
 | `automation` (default when no role is sent) | request execution only; still bounded by the safety chain and approvals |
