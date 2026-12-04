@@ -1,4 +1,5 @@
 // Thin client for the TWOLEAF API plus human-readable formatters.
+import { useEffect } from 'react'
 import type { ApiResult, Operator } from './types'
 
 export type { ApiResult, Operator }
@@ -13,24 +14,39 @@ export const onApi = (l: Listener) => {
   }
 }
 
+// a read gives up after 10 s, a write after 30 s (the load balancer's own limit): a button never spins forever
+const TIMEOUT_MS = { read: 10_000, write: 30_000 }
+
 export async function api<T = any>(
   path: string,
   method = 'GET',
   body?: unknown,
   quiet = false,
 ): Promise<ApiResult<T>> {
+  const ms = method === 'GET' ? TIMEOUT_MS.read : TIMEOUT_MS.write
   let res: Response
+  let parsed: any = null
   try {
     res = await fetch(`/api${path}`, {
       method,
       headers: body === undefined ? undefined : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(ms),
     })
+    try {
+      parsed = await res.json()
+    } catch (e) {
+      if ((e as Error)?.name === 'TimeoutError') throw e
+      parsed = null
+    }
   } catch (e) {
+    const timedOut = (e as Error)?.name === 'TimeoutError'
     const r: ApiResult<any> = {
       ok: false,
       status: 0,
-      body: { error: 'NETWORK', message: 'Cannot reach the TWOLEAF API server.', detail: { reason: String(e) } },
+      body: timedOut
+        ? { error: 'TIMEOUT', message: `The server did not answer within ${ms / 1000} s. ${method === 'GET' ? 'The page keeps trying.' : 'The step may still finish: check the timeline before trying again.'}`, detail: {} }
+        : { error: 'NETWORK', message: 'Cannot reach the TWOLEAF API server.', detail: { reason: String(e) } },
       instance: null,
       method,
       path,
@@ -38,12 +54,6 @@ export async function api<T = any>(
     }
     if (!quiet) listeners.forEach((l) => l(r))
     return r
-  }
-  let parsed: any = null
-  try {
-    parsed = await res.json()
-  } catch {
-    parsed = null
   }
   const r: ApiResult<T> = {
     ok: res.ok,
@@ -56,6 +66,26 @@ export async function api<T = any>(
   }
   if (!quiet || !res.ok) listeners.forEach((l) => l(r as ApiResult))
   return r
+}
+
+/** Calls load now, then `ms` after each call has finished: slow answers never pile up in the browser. */
+export function usePoll(load: () => Promise<unknown>, ms: number) {
+  useEffect(() => {
+    let stopped = false
+    let t: ReturnType<typeof setTimeout>
+    const tick = async () => {
+      try {
+        await load()
+      } finally {
+        if (!stopped) t = setTimeout(tick, ms)
+      }
+    }
+    t = setTimeout(tick, 0)
+    return () => {
+      stopped = true
+      clearTimeout(t)
+    }
+  }, [load, ms])
 }
 
 const KEY = 'twoleaf.operator'

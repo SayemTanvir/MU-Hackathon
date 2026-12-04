@@ -65,11 +65,12 @@ export function Tour({ onClose }: { onClose: () => void }) {
   const card = useRef<HTMLDivElement>(null)
   const next = useRef<HTMLButtonElement>(null)
 
-  // the incident page loads after the tour opens: wait for it, then keep only the parts it shows
+  // the incident page loads after the tour opens (a slow answer takes up to 10 s): wait for it, then keep only the
+  // parts it shows
   useEffect(() => {
     let tries = 0
     const t = setInterval(() => {
-      if (document.querySelector('[data-tour="lifecycle"]') || ++tries > 40) {
+      if (document.querySelector('[data-tour="lifecycle"]') || ++tries > 100) {
         clearInterval(t)
         const found = STEPS.filter(find)
         if (found.length) setSteps(found)
@@ -109,7 +110,14 @@ export function Tour({ onClose }: { onClose: () => void }) {
       behavior: 'smooth',
     })
     next.current?.focus({ preventScroll: true })
+    let gone = 0
     const follow = () => {
+      // the incident page was left (Back, another link): a tour of a page that is not there would trap the screen
+      if (!document.querySelector('[data-tour="lifecycle"]')) {
+        if (++gone > 3) onClose()
+        return
+      }
+      gone = 0
       const target = find(step) ?? el
       const r = target.getBoundingClientRect()
       // keep the highlight below the sticky top bar, unless the part is in that bar
@@ -132,7 +140,7 @@ export function Tour({ onClose }: { onClose: () => void }) {
       window.removeEventListener('resize', follow)
       clearInterval(t)
     }
-  }, [step])
+  }, [step, onClose])
 
   useEffect(() => {
     if (!steps) return
@@ -170,8 +178,8 @@ export function Tour({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-[60]" aria-live="polite">
-      {/* catches clicks so the page does not change under the tour */}
-      <div className="absolute inset-0" onClick={() => next.current?.focus()} />
+      {/* a click outside the card ends the tour, as with any dialog: it never silently swallows a click */}
+      <div className="absolute inset-0" onClick={onClose} />
       {hl && hl.bottom > hl.top && (
         <div
           aria-hidden="true"

@@ -174,6 +174,16 @@ class SqliteStore:
         self.db.execute("UPDATE outbox SET status=?, done_at=?, note=? WHERE id=?",
                         ("done" if ok else "failed", _now(), note[:500], job_id))
 
+    def job(self, job_id: int) -> dict | None:
+        """One outbox job and how many unfinished jobs are ahead of it (what a waiting caller shows)."""
+        r = self.db.execute("SELECT id, kind, status, attempts, note, created_at, done_at FROM outbox WHERE id=?",
+                            (job_id,)).fetchone()
+        if not r:
+            return None
+        ahead = self.db.execute("SELECT COUNT(*) FROM outbox WHERE id<? AND status IN ('pending','claimed')",
+                                (job_id,)).fetchone()[0]
+        return {**dict(r), "ahead": ahead}
+
     def queue_stats(self) -> dict:
         r = self.db.execute("SELECT COUNT(*) n, MIN(created_at) oldest FROM outbox WHERE status IN "
                             "('pending','claimed')").fetchone()

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { api, canRole, describeApiError, fmtTime, rolesFor } from './api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api, canRole, describeApiError, fmtTime, rolesFor, usePoll } from './api'
 import { AttributionSection } from './components/AttributionSection'
 import { DetailsSection } from './components/DetailsSection'
 import { LifecycleTrack, NextActionBar } from './components/LifecycleAndCommandBar'
@@ -30,8 +30,11 @@ export default function Incident({
   const [keys, setKeys] = useState<Record<string, string>>({})
   const [closeNote, setCloseNote] = useState('')
 
+  const seq = useRef(0) // only the newest load is shown: a late answer (or one for the last incident) is dropped
   const load = useCallback(async () => {
+    const n = ++seq.current
     const r = await api<IncidentDetail>(`/incidents/${id}`, 'GET', undefined, true)
+    if (n !== seq.current) return
     if (r.ok && r.body) {
       setInc(r.body)
       setMissing(false)
@@ -44,18 +47,7 @@ export default function Incident({
     }
   }, [id])
 
-  useEffect(() => {
-    const initial = setTimeout(() => {
-      void load()
-    }, 0)
-    const t = setInterval(() => {
-      void load()
-    }, 2000)
-    return () => {
-      clearTimeout(initial)
-      clearInterval(t)
-    }
-  }, [load])
+  usePoll(load, 2000)
 
   // a platform switch (autonomy, kill switch) changes what this plan allows: show it now, not on the next poll
   useEffect(() => {

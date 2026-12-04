@@ -1,7 +1,7 @@
 // Live 14B dashboard: every service's user-visible SLO, the burn ladder, the AI engines, alerts and the platform's
 // own resilience controls, on the page an operator (or a judge) sees first.
-import { useCallback, useEffect, useState } from 'react'
-import { api, canRole, fmtShortTime, num, rolesFor } from '../api'
+import { useCallback, useRef, useState } from 'react'
+import { api, canRole, fmtShortTime, num, rolesFor, usePoll } from '../api'
 import { AlertIcon, BudIndicator, ChevronIcon, GuideIcon, TwoleafLogo } from '../Icons'
 import type { Operator, ScenarioItem, SystemStatus } from '../types'
 import { Button, SeverityBadge, StateBadge } from '../ui'
@@ -65,19 +65,18 @@ export default function GardenHealth({
   const [alerts, setAlerts] = useState<{ alerts: Alert[]; history: AlertEvent[] } | null>(null)
   const [busy, setBusy] = useState(false)
 
+  const seq = useRef(0) // a late answer never replaces a newer one
   const load = useCallback(async () => {
+    const n = ++seq.current
     const [d, a] = await Promise.all([
       api<Dashboard>('/dashboard', 'GET', undefined, true),
       api<{ alerts: Alert[]; history: AlertEvent[] }>('/alerts', 'GET', undefined, true),
     ])
+    if (n !== seq.current) return
     if (d.ok && d.body) setDash(d.body)
     if (a.ok && a.body) setAlerts(a.body)
   }, [])
-  useEffect(() => {
-    const first = setTimeout(() => void load(), 0)
-    const t = setInterval(() => void load(), 3000)
-    return () => { clearTimeout(first); clearInterval(t) }
-  }, [load])
+  usePoll(load, 3000)
 
   const services = [...(dash?.services ?? [])].sort((a, b) => b.burn_rate - a.burn_rate)
   const open = services.filter((s) => s.state !== 'RESOLVED')
@@ -90,8 +89,11 @@ export default function GardenHealth({
   const toggleTelemetry = async (path: string) => {
     const next = down.includes(path) ? down.filter((x) => x !== path) : [...down, path]
     setBusy(true)
-    await api('/chaos', 'POST', { ...op, telemetry_down: next })
-    setBusy(false)
+    try {
+      await api('/chaos', 'POST', { ...op, telemetry_down: next })
+    } finally {
+      setBusy(false)
+    }
     void load()
   }
 

@@ -7,6 +7,7 @@ is escalated so it never sits in EXECUTING forever.
 """
 
 import os
+import signal
 import threading
 import time
 import traceback
@@ -39,7 +40,12 @@ def _beat(stop: threading.Event) -> None:
         store.heartbeat("worker")
 
 
+STOPPING = threading.Event()  # SIGTERM: finish the job in hand, claim no more, exit (a release rolls the worker)
+
+
 def run(name: str = "worker", once: bool = False) -> None:
+    if not once and threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGTERM, lambda *_: STOPPING.set())
     _, store, reasoning = build()
     store.heartbeat("worker")
     stop = threading.Event()
@@ -52,7 +58,7 @@ def run(name: str = "worker", once: bool = False) -> None:
 
 def _loop(name: str, once: bool, store, reasoning) -> None:
     checked = 0.0
-    while True:
+    while not STOPPING.is_set():
         if time.monotonic() - checked > 5:  # alert transitions are recorded even when no request arrives
             track_alerts(store)
             checked = time.monotonic()

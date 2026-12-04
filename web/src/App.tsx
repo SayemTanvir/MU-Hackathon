@@ -10,6 +10,7 @@ import {
   rolesFor,
   saveOperator,
   severityRank,
+  usePoll,
 } from './api'
 import {
   AlertIcon,
@@ -54,6 +55,10 @@ type QueueFilter = 'all' | 'sev1' | 'action' | 'resolved'
 
 const TOUR_DONE = 'twoleaf.tour.done'
 
+type Job = { status: 'pending' | 'claimed' | 'done' | 'failed'; attempts: number; ahead: number; note: string | null; incident: string | null }
+type Notice = { tone: 'progress' | 'ok' | 'error'; text: string; open?: string }
+const FOLLOW_LIMIT_S = 180 // a queued analysis still not finished after this long is reported, not waited on forever
+
 export default function App() {
   const [op, setOp] = useState<Operator>(loadOperator)
   const [incidents, setIncidents] = useState<IncidentSummary[]>([])
@@ -69,8 +74,13 @@ export default function App() {
   const [reading, setReading] = useState('corrected')
   const [customFixture, setCustomFixture] = useState('')
   const [fault, setFault] = useState(false)
-  const [replayingKey, setReplayingKey] = useState<string | null>(null)
-  const [replayNotice, setReplayNotice] = useState<{ ok: boolean; text: string } | null>(null)
+  const [replayingKey, setReplayingKey] = useState<string | null>(null) // the replay being sent right now
+  const [replayNotice, setReplayNotice] = useState<Notice | null>(null)
+  const following = useRef(0) // the job the notice follows; a newer replay takes over the notice
+  const selectedRef = useRef(selected) // read by the job follower: did the user open something meanwhile?
+  useEffect(() => {
+    selectedRef.current = selected
+  }, [selected])
   const [replayOpen, setReplayOpen] = useState(true)
   const [filter, setFilter] = useState<QueueFilter>('all')
   const [log, setLog] = useState<ApiResult[]>([])
@@ -95,12 +105,15 @@ export default function App() {
     })
   }, [])
 
+  const seq = useRef(0) // a late answer never replaces a newer one (an old poll after a kill-switch change)
   const refresh = useCallback(async () => {
+    const n = ++seq.current
     const [inc, st, rz] = await Promise.all([
       api<{ incidents: IncidentSummary[] }>('/incidents', 'GET', undefined, true),
       api<SystemStatus>('/status', 'GET', undefined, true),
       api<{ ready: boolean; problems?: string[] }>('/readyz', 'GET', undefined, true),
     ])
+    if (n !== seq.current) return
     if (inc.ok && Array.isArray(inc.body?.incidents)) {
       setIncidents(inc.body.incidents)
       setLoadingList(false)
@@ -120,18 +133,14 @@ export default function App() {
     }
   }, [])
 
+  usePoll(refresh, 2000)
+
+  // success notices clear themselves; progress stays while it lasts, an error until it is dismissed
   useEffect(() => {
-    const initial = setTimeout(() => {
-      void refresh()
-    }, 0)
-    const t = setInterval(() => {
-      void refresh()
-    }, 2000)
-    return () => {
-      clearTimeout(initial)
-      clearInterval(t)
-    }
-  }, [refresh])
+    if (replayNotice?.tone !== 'ok') return
+    const t = setTimeout(() => setReplayNotice(null), 8000)
+    return () => clearTimeout(t)
+  }, [replayNotice])
 
   // the URL hash and the open incident follow each other both ways, so Back returns to Garden health
   useEffect(() => {
@@ -176,50 +185,86 @@ export default function App() {
     })
   }, [incidents, filter])
 
-  const replay = async (scenarioName: string, readingOverride?: string) => {
+  // Analysis runs in the worker and takes from a second to half a minute (the AI is called): follow the job the
+  // server returned until it is done, then open its incident, unless the user has opened something else meanwhile.
+  const followJob = async (job: number, label: string) => {
+    const me = ++following.current
+    const from = selectedRef.current
+    const t0 = Date.now()
+    while (me === following.current) {
+      const r = await api<Job>(`/jobs/${job}`, 'GET', undefined, true)
+      if (me !== following.current) return
+      const secs = Math.round((Date.now() - t0) / 1000)
+      const j = r.ok ? r.body : null
+      if (j?.status === 'done') {
+        await refresh()
+        if (!j.incident) {
+          setReplayNotice({ tone: 'ok', text: `${label} analysed: users are not failing, so no incident was opened.` })
+        } else if (selectedRef.current === from) {
+          setSelected(j.incident)
+          setMobileRailOpen(false)
+          setReplayNotice({ tone: 'ok', text: `${label} analysed: ${j.incident} is open.` })
+        } else {
+          setReplayNotice({ tone: 'ok', text: `${label} analysed: ${j.incident} is ready.`, open: j.incident })
+        }
+        return
+      }
+      if (j?.status === 'failed') {
+        setReplayNotice({ tone: 'error', text: `${label} could not be analysed: ${j.note || 'the worker gave up'}. The timeline of the incident, if any, has the details.` })
+        return
+      }
+      if (secs > FOLLOW_LIMIT_S) {
+        setReplayNotice({ tone: 'error', text: `${label} is still queued after ${FOLLOW_LIMIT_S / 60} min: the worker may be stopped. It will open in the list when it finishes.` })
+        return
+      }
+      const where = !j
+        ? 'checking'
+        : j.status === 'claimed'
+          ? 'analysing'
+          : j.attempts > 0
+            ? `retrying after an error (try ${j.attempts + 1} of 3)`
+            : j.ahead > 0
+              ? `queued behind ${j.ahead} other job${j.ahead === 1 ? '' : 's'}`
+              : 'waiting for the worker'
+      setReplayNotice({ tone: 'progress', text: `${label}: ${where}… ${secs} s` })
+      await new Promise((done) => setTimeout(done, 1000))
+    }
+  }
+
+  const replay = async (scenarioName: string, readingOverride?: string): Promise<boolean> => {
     const clean = scenarioName.trim()
-    if (!clean) return
+    if (!clean || replayingKey) return false
     const targetReading = readingOverride ?? reading
-    const targetKey = `${clean}.${targetReading}`
+    const label = `${clean} (${READING_LABELS[targetReading] ?? targetReading})`
     setReplayingKey(clean)
-    setReplayNotice(null)
-    const r = await api(`/replay/${encodeURIComponent(clean)}?reading=${encodeURIComponent(targetReading)}${fault ? '&agent=fault' : ''}`, 'POST')
+    following.current++ // stop following an older replay: this one takes the notice
+    setReplayNotice({ tone: 'progress', text: `${label}: sending…` })
+    const r = await api<{ job: number }>(`/replay/${encodeURIComponent(clean)}?reading=${encodeURIComponent(targetReading)}${fault ? '&agent=fault' : ''}`, 'POST')
     setReplayingKey(null)
     if (!r.ok) {
-      setReplayNotice({ ok: false, text: describeApiError(r.body).headline })
-      return
+      setReplayNotice({ tone: 'error', text: describeApiError(r.body).headline })
+      return false
     }
-    setReplayNotice({ ok: true, text: `Queued ${clean} (${targetReading}) for analysis…` })
-    // Poll briefly and auto-select the newly analyzed incident once it appears
-    setTimeout(async () => {
-      await refresh()
-      const list = await api<{ incidents: IncidentSummary[] }>('/incidents', 'GET', undefined, true)
-      if (list.ok && Array.isArray(list.body?.incidents)) {
-        const match = [...list.body.incidents].reverse().find((x) => x.scenario_key === targetKey)
-        if (match) {
-          setSelected(match.id)
-          setMobileRailOpen(false)
-          setReplayNotice(null)
-        }
-      }
-    }, 900)
+    void followJob(r.body.job, label)
+    return true
   }
 
   const uploadFixture = async (file: File) => {
-    setReplayNotice(null)
+    let parsed: unknown
     try {
-      const text = await file.text()
-      const parsed = JSON.parse(text)
-      const r = await api('/observations', 'POST', parsed)
-      if (!r.ok) {
-        setReplayNotice({ ok: false, text: describeApiError(r.body).headline })
-      } else {
-        setReplayNotice({ ok: true, text: `Uploaded ${file.name} for analysis.` })
-        setTimeout(refresh, 900)
-      }
+      parsed = JSON.parse(await file.text())
     } catch {
-      setReplayNotice({ ok: false, text: 'Selected file is not valid JSON.' })
+      setReplayNotice({ tone: 'error', text: `${file.name} is not valid JSON.` })
+      return
     }
+    following.current++
+    setReplayNotice({ tone: 'progress', text: `${file.name}: sending…` })
+    const r = await api<{ job: number }>('/observations', 'POST', parsed)
+    if (!r.ok) {
+      setReplayNotice({ tone: 'error', text: describeApiError(r.body).headline })
+      return
+    }
+    void followJob(r.body.job, file.name)
   }
 
   const setAutonomy = async (level: string) => {
@@ -288,6 +333,45 @@ export default function App() {
       )}
 
       {showTour && <Tour onClose={endTour} />}
+      {replayNotice && (
+        <div
+          role={replayNotice.tone === 'error' ? 'alert' : 'status'}
+          className={`fixed bottom-4 left-1/2 z-50 flex w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 items-start gap-2.5 rounded-xl px-3.5 py-2.5 text-sm shadow-pop ring-1 ${
+            replayNotice.tone === 'error' ? 'bg-clay-50 text-clay-800 ring-clay-200' : 'bg-white text-body ring-line'
+          }`}
+        >
+          {replayNotice.tone === 'progress' ? (
+            <span className="mt-1.5 h-2 w-2 shrink-0 animate-pulse rounded-full bg-mist-600" aria-hidden="true" />
+          ) : replayNotice.tone === 'ok' ? (
+            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-leaf-600" aria-hidden="true" />
+          ) : (
+            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-clay-600" />
+          )}
+          <span className="min-w-0 flex-1">{replayNotice.text}</span>
+          {replayNotice.open && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelected(replayNotice.open!)
+                setReplayNotice(null)
+              }}
+              className="shrink-0 cursor-pointer rounded-lg px-2 py-0.5 text-sm font-semibold text-leaf-700 hover:bg-wash"
+            >
+              Open
+            </button>
+          )}
+          {replayNotice.tone !== 'progress' && (
+            <button
+              type="button"
+              onClick={() => setReplayNotice(null)}
+              aria-label="Dismiss"
+              className="-mr-1 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-wash hover:text-ink"
+            >
+              <XIcon className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Top Command Bar */}
       <header className="z-30 sm:sticky sm:top-0 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-white/95 px-4 py-2.5 backdrop-blur-sm">
@@ -479,7 +563,7 @@ export default function App() {
                       <button
                         key={s}
                         type="button"
-                        disabled={replayingKey === s}
+                        disabled={!!replayingKey}
                         onClick={() => replay(s)}
                         className="min-h-[36px] rounded-lg bg-wash px-2 font-mono text-xs font-medium text-body ring-1 ring-line-strong transition-colors hover:bg-line hover:text-ink disabled:opacity-50"
                       >
@@ -497,8 +581,7 @@ export default function App() {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault()
-                    replay(customFixture)
-                    setCustomFixture('')
+                    void replay(customFixture).then((ok) => ok && setCustomFixture(''))
                   }}
                   className="flex items-center gap-1.5"
                 >
@@ -552,17 +635,6 @@ export default function App() {
                   </button>
                 </div>
 
-                {replayNotice && (
-                  <div
-                    className={`rounded-lg px-2.5 py-1.5 text-xs ${
-                      replayNotice.ok
-                        ? 'bg-wash text-leaf-600 ring-1 ring-leaf-200'
-                        : 'bg-clay-50 text-clay-600 ring-1 ring-clay-200'
-                    }`}
-                  >
-                    {replayNotice.text}
-                  </div>
-                )}
               </div>
             )}
           </div>

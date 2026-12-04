@@ -243,6 +243,18 @@ def replay(scenario: str, reading: str = "corrected", agent: str | None = None):
     return JSONResponse(out, status_code=202)
 
 
+@r.get("/jobs/{job_id}")
+def job(job_id: int):
+    """Where a queued job is (replay and upload return its id): pending, claimed, done or failed.
+    A finished analysis names its incident, so the page can open it."""
+    j = store().job(job_id)
+    if not j:
+        raise NotFound(f"no job {job_id}", {"job": job_id})
+    note = j["note"] or ""
+    j["incident"] = note.split()[1] if j["status"] == "done" and note.startswith("incident ") else None
+    return j
+
+
 @r.post("/observations")
 def upload(body: dict = Body(...), key: str | None = None):
     """Ingest a telemetry file in the statement's format (judges' own fixtures)."""

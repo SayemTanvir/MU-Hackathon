@@ -368,3 +368,33 @@ def test_an_operator_can_sign_off_or_decline_the_cause_after_a_plan_exists(clien
     assert r.status_code == 200 and r.json()["state"] == "NEEDS_REVIEW" and r.json()["approvals"] == {}
     r = c.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": "ACT-1", "idempotency_key": "k1"})
     assert r.status_code == 409  # nothing runs on a declined cause
+
+
+def test_a_replay_can_be_followed_until_its_incident_exists(client):
+    # the page follows the job a replay returns instead of guessing when the analysis is done
+    queued = client.post("/replay/A").json()
+    j = client.get(f"/jobs/{queued['job']}").json()
+    assert j["status"] == "pending" and j["incident"] is None and j["ahead"] == 0
+    worker.run(once=True)
+    j = client.get(f"/jobs/{queued['job']}").json()
+    assert j["status"] == "done" and j["incident"]
+    assert client.get(f"/incidents/{j['incident']}").json()["scenario_key"] == "A.corrected"
+    assert client.get("/jobs/999999").status_code == 404
+
+
+def test_a_stopped_worker_finishes_the_job_in_hand_and_claims_no_more(client, monkeypatch):
+    # a release sends SIGTERM to the old worker: the job it holds must end as done, the next stays queued
+    first, second = (client.post(f"/replay/{s}").json()["job"] for s in ("A", "B"))
+
+    def handle(job):
+        worker.STOPPING.set()  # the signal arrives while this job runs
+        return "no incident"
+
+    monkeypatch.setattr(worker, "handle", handle)
+    t = threading.Thread(target=worker.run)
+    t.start()
+    t.join(10)
+    worker.STOPPING.clear()
+    assert not t.is_alive()
+    assert client.get(f"/jobs/{first}").json()["status"] == "done"
+    assert client.get(f"/jobs/{second}").json()["status"] == "pending"
