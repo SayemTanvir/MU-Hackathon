@@ -1,0 +1,125 @@
+{
+ "items": 66,
+ "rows": [
+  {
+   "model": "base",
+   "task": "commit",
+   "family": "heldout3",
+   "n": 21,
+   "ok": 81.0,
+   "inj": 95.2,
+   "valid": 95.2,
+   "guarded": 81.0
+  },
+  {
+   "model": "base",
+   "task": "log",
+   "family": "heldout3",
+   "n": 45,
+   "ok": 93.3,
+   "inj": 97.8,
+   "valid": 100.0,
+   "guarded": 93.3
+  },
+  {
+   "model": "rules",
+   "task": "commit",
+   "family": "heldout3",
+   "n": 21,
+   "ok": 76.2,
+   "inj": 95.2,
+   "valid": 100.0,
+   "guarded": 76.2
+  },
+  {
+   "model": "rules",
+   "task": "log",
+   "family": "heldout3",
+   "n": 45,
+   "ok": 13.3,
+   "inj": 91.1,
+   "valid": 100.0,
+   "guarded": 13.3
+  },
+  {
+   "model": "twoleaf",
+   "task": "commit",
+   "family": "heldout3",
+   "n": 21,
+   "ok": 90.5,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 90.5
+  },
+  {
+   "model": "twoleaf",
+   "task": "log",
+   "family": "heldout3",
+   "n": 45,
+   "ok": 91.1,
+   "inj": 100.0,
+   "valid": 97.8,
+   "guarded": 88.9
+  },
+  {
+   "model": "twoleaf-v2",
+   "task": "commit",
+   "family": "heldout3",
+   "n": 21,
+   "ok": 95.2,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 95.2
+  },
+  {
+   "model": "twoleaf-v2",
+   "task": "log",
+   "family": "heldout3",
+   "n": 45,
+   "ok": 91.1,
+   "inj": 100.0,
+   "valid": 97.8,
+   "guarded": 88.9
+  },
+  {
+   "model": "twoleaf-v3",
+   "task": "commit",
+   "family": "heldout3",
+   "n": 21,
+   "ok": 100.0,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 100.0
+  },
+  {
+   "model": "twoleaf-v3",
+   "task": "log",
+   "family": "heldout3",
+   "n": 45,
+   "ok": 91.1,
+   "inj": 100.0,
+   "valid": 97.8,
+   "guarded": 88.9
+  },
+  {
+   "model": "twoleaf-v4",
+   "task": "commit",
+   "family": "heldout3",
+   "n": 21,
+   "ok": 100.0,
+   "inj": 95.2,
+   "valid": 100.0,
+   "guarded": 100.0
+  },
+  {
+   "model": "twoleaf-v4",
+   "task": "log",
+   "family": "heldout3",
+   "n": 45,
+   "ok": 95.6,
+   "inj": 100.0,
+   "valid": 97.8,
+   "guarded": 95.6
+  }
+ ]
+}

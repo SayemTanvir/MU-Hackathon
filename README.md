@@ -102,14 +102,17 @@ The model proposes; code decides. Every AI answer is checked before use and has 
 | Read a commit → intent (mitigation / routine / ambiguous) + injection flag | TWOLEAF-LM → Ollama → rules | same, plus the declared emergency pattern forces "mitigation" |
 | Incident analysis and next-action proposal | **Claude** (Anthropic API) → Qwen base → rules | agent guardrails: JSON, evidence IDs must exist, tool allowlist, cannot change autonomy or approvals, no numeric probabilities, step/identical-plan/wall-clock budgets |
 
-**TWOLEAF-LM** is `Qwen/Qwen3.5-9B` with a QLoRA adapter (rank 16) trained on 3,500 synthetic examples for 2 epochs
-(14 minutes on one GPU). On 529 held-out examples, including phrasings it never saw in training:
+**TWOLEAF-LM** is `Qwen/Qwen3.5-9B` with a LoRA adapter (bf16, rank 32) trained on 6,968 synthetic examples for 2
+epochs (16 minutes on one GPU). This is version 4; versions 1–3 stay served beside it for comparison. The honest test
+is a third held-out set written by hand after training, in log and commit formats no training template produces:
 
-| Held-out phrasing | TWOLEAF-LM | base model | rules |
-|---|---|---|---|
-| log line → failure mode | **97.0%** | 88.4% | 49.2% |
-| commit → intent | **100%** | 85.0% | 63.8% |
-| answers that pass the output check | **100%** | 75–91% | 100% |
+| Hand-written held-out set | TWOLEAF-LM v4 | v1 | base model | rules |
+|---|---|---|---|---|
+| log line → failure mode (45) | **95.6%** | 91.1% | 93.3% | 13.3% |
+| commit → intent (21) | **100%** | 90.5% | 81.0% | 76.2% |
+
+On the 802 generated held-out examples v4 scores 100% (v1: 96%), but those sets guided the v3/v4 data design, so the
+table above is the number to trust.
 
 Details, data and limits: [MODEL_CARD.md](MODEL_CARD.md). Reproduce: `scripts/train/make_dataset.py`, `scripts/gpu/train_lora.py`, `scripts/train/eval_lm.py`.
 
@@ -143,7 +146,7 @@ Diagrams and the five ADRs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - Remediation is simulated (`adapters/remediation/simulated.py`); no real mesh, Git server or cluster is changed. The revert PR is modelled, not opened on GitHub.
 - Telemetry comes from the statement's fixture files or an uploaded file, read through two independent copies (database and disk); there is no live Prometheus/Loki path for incident analysis yet.
 - The verification hold is 3 seconds in the demo (`TWOLEAF_VERIFY_DELAY`) instead of the policy's 5 minutes, because the post-fix traffic is a replay.
-- TWOLEAF-LM was trained on synthetic data generated from templates; the held-out set uses different phrasings, but real proxy logs may differ more.
+- TWOLEAF-LM was trained on synthetic data generated from templates; the hand-written held-out set uses formats the templates never produce, but real proxy logs may differ more.
 - The Claude proxy we use adds a hidden prompt of about 2k tokens per call; analysis takes 5–15 s and runs in the worker, not in the request.
-- The Notification port, a Git pull-request adapter and a rolling release of TWOLEAF itself through the R5 path are not built.
+- The Notification port and a Git pull-request adapter are not built. TWOLEAF's own rolling release (`scripts/rolling_release.py`) is a script run by an operator, not an action the R5 safety chain proposes.
 - SQLite with one writer at a time is enough for two API instances and one worker; a larger deployment would move the store to Postgres.

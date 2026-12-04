@@ -363,7 +363,9 @@ def report(r: dict, raw: Path) -> str:
           for k, v in lat["routes"].items()]
     L += ["", "## 8. AI components (measured offline; see MODEL_CARD.md)", "",
           ("Held-out accuracy (wordings never seen in training). `ok` = right label, `guarded` = right label and "
-          "passed the output guardrails."), "", "| Eval file | Model | Task | Family | n | ok % | guarded % |",
+          "passed the output guardrails. In every file here `twoleaf` is v1, the production adapter when the file was "
+          "written; `twoleaf-v4` is the adapter now served as `twoleaf` (see MODEL_CARD.md). `heldout3` is the set "
+          "written by hand after training."), "", "| Eval file | Model | Task | Family | n | ok % | guarded % |",
           "|---|---|---|---|---|---|---|"]
     L += [f"| {a['file']} | {a['model']} | {a['task']} | {a['family']} | {a['n']} | {a['ok']} | {a['guarded']} |"
           for a in r["ai"]["rows"]]

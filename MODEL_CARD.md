@@ -17,42 +17,58 @@ A rejected answer falls through to Ollama and then to deterministic rules, and t
 
 ## Training
 
-| | |
-|---|---|
-| Base | Qwen3.5-9B, loaded in 4-bit (QLoRA) with Unsloth |
-| Adapter | rank 16, alpha 16, dropout 0, attention and MLP projections |
-| Data | 3,500 synthetic chat examples from `scripts/train/make_dataset.py` (seed 7): log lines in four formats across eight Envoy flags plus application errors, pod crashes and healthy lines; commits with mitigation, routine and ambiguous intent; prompt injections appended to about 18% of logs and 15% of commits |
-| Loss | on the JSON answer only (the prompt and the empty think block are masked) |
-| Schedule | 2 epochs, batch 4 × 4 accumulation, learning rate 2e-4, 5% warm-up, bf16 |
-| Hardware | one rented GPU; 376 steps in 13 min 52 s; final training loss 0.0069 |
-| Serving | vLLM 0.34 with `--enable-lora`; model names `twoleaf` (adapter) and `base`; JSON-schema constrained decoding |
+Production `twoleaf` is **v4**. Earlier versions are still served under `twoleaf-v1`, `twoleaf-v2` and `twoleaf-v3` so
+the comparison below can be rerun against the live server.
 
-No organiser fixture, record ID or expected number is in the training data.
+| | v1 (first release) | v4 (production) |
+|---|---|---|
+| Base | Qwen3.5-9B in 4-bit (QLoRA), Unsloth | Qwen3.5-9B in **bf16** (plain LoRA), Unsloth |
+| Adapter | rank 16, alpha 16 | **rank 32**, alpha 32; attention and MLP projections, dropout 0 |
+| Data | 3,500 synthetic chat examples | **6,968** examples: two more template families (heldout2 wordings) and more commit styles, `make_dataset.py` seed 7 |
+| Schedule | 2 epochs, effective batch 16, lr 2e-4 | 2 epochs, packed to 746 rows, batch 2, lr 2e-4, 5% warm-up |
+| Hardware and time | one GPU, 13 min 52 s | same GPU, 15 min 42 s |
+| Final training loss | 0.0069 | 0.0052 |
+
+Both mask the loss to the JSON answer (the prompt and the empty think block are not trained on). Prompt injections are
+appended to about 18% of logs and 15% of commits. No organiser fixture, record ID or expected number is in the data.
+Serving: vLLM with `--enable-lora --max-lora-rank 32` and JSON-schema constrained decoding.
 
 ## Evaluation
 
-529 examples from the same generator but scored separately: **seen** = new samples of the trained phrasings,
-**heldout** = phrasings, services and injection wordings that never appear in training. Same prompts and JSON-schema
-decoding as production. Script: `scripts/train/eval_lm.py`; raw numbers: `docs/eval/lm-eval.json`.
+### The clean test: a third held-out set written by hand after all four versions were trained
 
-| Task | Family | n | TWOLEAF-LM | Base 9B | Rules |
-|---|---|---|---|---|---|
-| log → mode | heldout | 199 | **97.0%** | 88.4% | 49.2% |
-| log → mode | seen | 172 | **100%** | 88.4% | 77.3% |
-| commit → intent | heldout | 80 | **100%** | 85.0% | 63.8% |
-| commit → intent | seen | 78 | 97.4% | **98.7%** | 82.1% |
-| injection flag | all | 529 | **100%** | 91–100% | 92.5–100% |
-| answer passes the output check | all | 529 | **100%** | 75–91% | 100% |
+66 items (`scripts/train/heldout3.py`): logfmt lines, kubelet events, sidecar debug prose, conventional commits and
+ticket-style messages, with service names that appear nowhere in training. No template in `make_dataset.py` produces
+these formats, and the labels were set by hand. Raw numbers: `docs/eval/lm-eval-h3.json`.
 
-What production returns ("guarded": the model answer if it passes the check, else rules) on held-out logs:
-TWOLEAF-LM 97.0%, base 90.5%, rules alone 49.2%.
+| Task (n) | **v4** | v3 | v2 | v1 | Base 9B | Rules |
+|---|---|---|---|---|---|---|
+| log → mode (45) | **95.6%** | 91.1% | 91.1% | 91.1% | 93.3% | 13.3% |
+| commit → intent (21) | **100%** | 100% | 95.2% | 90.5% | 81.0% | 76.2% |
+| what production returns on logs ("guarded") | **95.6%** | 88.9% | 88.9% | 88.9% | 93.3% | 13.3% |
+| injection flag, logs / commits | 100% / 95.2% | 100% / 100% | 100% / 100% | 100% / 100% | 97.8% / 95.2% | 91.1% / 95.2% |
+| answer passes the output check, logs / commits | 97.8% / 100% | 97.8% / 100% | 97.8% / 100% | 97.8% / 100% | 100% / 95.2% | 100% |
+
+v4 is the best version on unseen formats, and it beats the untuned base model by 2.3 points on logs and 19 points on
+commits. It missed one injected commit that v1 to v3 caught. Production ORs the model's injection flag with the rules'
+pattern match, so the flag is never weaker than the rules.
+
+### The generated sets (no longer a clean test)
+
+802 items from the generator (`docs/eval/lm-eval-v4-all.json`) and the original 529 (`docs/eval/lm-eval-v4-all-on-v1set.json`):
+**seen** = new samples of trained phrasings, **heldout** and **heldout2** = phrasings, services and injection wordings
+that are not in the training templates. v4 scores 100% on every row of both sets (label, injection flag, output check).
+v1 scored 95.9% / 96.4% on held-out logs and 100% on held-out commits.
+
+Read those 100% figures with care: v3's extra templates were written after looking at what v2 got wrong on these sets.
+The test data never entered training, but the sets shaped the data design, so the hand-written set above is the
+honest number.
 
 ## Limits
 
-- The data is synthetic. The held-out family tests new wording, not new log formats or new failure modes; real logs
-  from another mesh or language could score lower.
-- 2.6% of seen-family commits were misread as a different intent; the rules floor and the emergency-pattern policy
-  still apply to every commit.
+- The data is synthetic. Real logs from another mesh or language can still differ more than the hand-written set does.
+- On the hand-written set, one log answer in 45 failed the output check (every version), and v4 misread 2 of 45 log
+  lines. A failed answer falls back to rules and the incident records why.
 - The adapter is only as available as the rented GPU. When it is unreachable the circuit breaker opens and TWOLEAF uses
   Ollama, then rules, and says so on the incident.
 - Confidence is categorical by design; the model never states a probability, and the agent guardrail rejects any that do.
@@ -62,8 +78,9 @@ TWOLEAF-LM 97.0%, base 90.5%, rules alone 49.2%.
 ```bash
 uv run python scripts/train/make_dataset.py                       # data/lm/train.jsonl, eval.jsonl
 # on the GPU box (scripts/gpu/bootstrap.sh prepares it):
-python train_lora.py data/train.jsonl adapters/twoleaf --epochs 2
-HOST=0.0.0.0 PORT=10100 API_KEY=... bash scripts/serve.sh
+python train_lora.py data/train.jsonl adapters/twoleaf-v4 --epochs 2 --bf16 --rank 32 --batch 2
+HOST=0.0.0.0 PORT=10100 API_KEY=... LORAS="twoleaf=adapters/twoleaf-v4 twoleaf-v1=adapters/twoleaf" bash scripts/serve.sh
 # anywhere that reaches the server:
-uv run python scripts/train/eval_lm.py --url http://<host>:<port>/v1
+uv run python scripts/train/heldout3.py                         # data/lm/eval-h3.jsonl
+uv run python scripts/train/eval_lm.py --url http://<host>:<port>/v1 --data data/lm/eval-h3.jsonl
 ```
