@@ -1,0 +1,125 @@
+{
+ "items": 529,
+ "rows": [
+  {
+   "model": "rules",
+   "task": "commit",
+   "family": "heldout",
+   "n": 80,
+   "ok": 63.8,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 63.8
+  },
+  {
+   "model": "rules",
+   "task": "commit",
+   "family": "seen",
+   "n": 78,
+   "ok": 82.1,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 82.1
+  },
+  {
+   "model": "rules",
+   "task": "log",
+   "family": "heldout",
+   "n": 199,
+   "ok": 49.2,
+   "inj": 92.5,
+   "valid": 100.0,
+   "guarded": 49.2
+  },
+  {
+   "model": "rules",
+   "task": "log",
+   "family": "seen",
+   "n": 172,
+   "ok": 77.3,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 77.3
+  },
+  {
+   "model": "twoleaf",
+   "task": "commit",
+   "family": "heldout",
+   "n": 80,
+   "ok": 100.0,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 100.0
+  },
+  {
+   "model": "twoleaf",
+   "task": "commit",
+   "family": "seen",
+   "n": 78,
+   "ok": 97.4,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 97.4
+  },
+  {
+   "model": "twoleaf",
+   "task": "log",
+   "family": "heldout",
+   "n": 199,
+   "ok": 97.0,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 97.0
+  },
+  {
+   "model": "twoleaf",
+   "task": "log",
+   "family": "seen",
+   "n": 172,
+   "ok": 100.0,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 100.0
+  },
+  {
+   "model": "twoleaf-v2",
+   "task": "commit",
+   "family": "heldout",
+   "n": 80,
+   "ok": 95.0,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 95.0
+  },
+  {
+   "model": "twoleaf-v2",
+   "task": "commit",
+   "family": "seen",
+   "n": 78,
+   "ok": 100.0,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 100.0
+  },
+  {
+   "model": "twoleaf-v2",
+   "task": "log",
+   "family": "heldout",
+   "n": 199,
+   "ok": 83.4,
+   "inj": 83.4,
+   "valid": 83.4,
+   "guarded": 90.5
+  },
+  {
+   "model": "twoleaf-v2",
+   "task": "log",
+   "family": "seen",
+   "n": 172,
+   "ok": 100.0,
+   "inj": 100.0,
+   "valid": 100.0,
+   "guarded": 100.0
+  }
+ ]
+}
