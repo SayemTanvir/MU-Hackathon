@@ -148,3 +148,27 @@ def test_advanced_scenario_runs_through_the_api_and_verifies_honestly(tmp_path, 
     v = c.get(f"/incidents/{iid}").json()["verification"]
     assert v["cause_removed"] and v["symptom_resolved"] and v["after"]["rate"] < v["before"]["rate"]
     config.build.cache_clear()
+
+
+def variant(name):
+    return analyze(load(ROOT / f"fixtures/advanced/variants/{name}.json"), SLO, C["policy"], log_rules, commit_rules)
+
+
+def test_revert_conflict_is_field_level_and_keeps_the_emergency_commit():
+    an = variant("gitops-revert-conflict")
+    cause = an["attribution"]["cause"]
+    assert not cause["message"].startswith("EMERGENCY-")
+    assert all(f["field"] == cause["field"] for s in an["plan"] for f in s["params"].get("fields", []))
+    assert any("emergency" in r["why_not"] for r in an["attribution"]["ruled_out"])
+
+
+def test_flux_silent_regression_is_predicted_and_fixed_in_git():
+    an = variant("gitops-flux-slow")
+    assert "reconciles every" in an["attribution"]["cause"]["fix_undone_by_controller"]
+    assert next(s["kind"] for s in an["plan"]) == "open_revert_pr" and an["verification"] is None
+
+
+def test_active_deny_window_lets_a_live_fix_through_and_holds_the_pr():
+    plan = {s["kind"]: s for s in variant("gitops-sync-window")["plan"]}
+    stop = lambda s: next((g["guard"] for g in s["guards"] if g["verdict"] != "pass"), None)
+    assert stop(plan["roll_back"]) == "AutonomyGuard" and stop(plan["open_revert_pr"]) == "SyncWindowGuard"

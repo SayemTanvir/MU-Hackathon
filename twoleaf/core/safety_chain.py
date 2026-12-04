@@ -83,7 +83,8 @@ def _owner(a: Action, ctx: Context) -> dict | None:
 
 def self_heal(a: Action, ctx: Context) -> GuardDecision | None:
     c = _owner(a, ctx)
-    if c and c.get("self_heal") and a.kind in ("roll_back", "patch_live"):
+    paused = any(w.get("kind") == "deny" and w.get("active") for w in (c or {}).get("sync_windows", []))
+    if c and c.get("self_heal") and not paused and a.kind in ("roll_back", "patch_live"):
         return GuardDecision(
             "SelfHealOwnershipGuard", "refuse",
             f"{c['name']} (app {c.get('app')}) self-heals {c['path']} and reverts out-of-band edits within "

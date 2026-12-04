@@ -133,9 +133,14 @@ def _load_series(data: dict) -> dict:
                               "status_code": "ERROR" if (s.get("status") or {}).get("code") == 2 else "OK",
                               "duration_ms": (int(s["endTimeUnixNano"]) - int(s["startTimeUnixNano"])) / 1e6,
                               "attributes": {**a, "http.response.status_code": int(code) if code else None}})
+    ctx = data.get("context", {})
+    for w in ctx.get("sync_windows", []):  # Part II files list windows beside the controllers
+        for c in ctx.get("controllers", []):
+            if c.get("name") == w.get("controller"):
+                c.setdefault("sync_windows", []).append({**w, "active": w.get("active", w.get("active_at_end"))})
     return {
         "meta": {k: data.get(k) for k in ("scenario", "title", "window", "notes")},
-        "context": data.get("context", {}),
+        "context": ctx,
         "requests": [], "metrics": [], "logs": logs, "spans": spans,
         "series": data["counters"], "change_events": data.get("change_events", []),
         "revisions": _changes_to_revisions(data.get("change_events", [])),

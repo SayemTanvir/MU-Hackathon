@@ -11,6 +11,7 @@ How a failure is read (statement Appendix B, R10):
     exonerated, look for an app deploy, a flag flip, a live config edit, or a saturated dependency in its logs.
 """
 
+import re
 from collections import Counter
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -358,12 +359,13 @@ def attribute_series(data: dict, obs: dict, cor: dict, cfg: dict, policy: dict,
                           "why_not": f"a '{e.get('verb')}' is a read, not a change"})
     revs = data["revisions"]
     latent = {x["change"] for x in _latent(data, decision)} if key is None else set()
-    reverted = {}
+    reverted, undone = {}, {}
     for r in revs:  # a later change on the same field that restores the previous value is a revert
         for o in revs:
-            if o is not r and o.object == r.object and o.field == r.field and _effective(o) > _effective(r) \
-                    and o.current_value == r.previous_value:
-                reverted[r.id] = o
+            if o is r or o.object != r.object or o.field != r.field or _effective(o) <= _effective(r) \
+                    or o.current_value != r.previous_value:
+                continue
+            (undone if _reapplied(data, r, _effective(o)) else reverted)[r.id] = o
     for rev in revs:
         eff = _effective(rev)
         age = (onset or decision) - eff
@@ -379,6 +381,8 @@ def attribute_series(data: dict, obs: dict, cor: dict, cfg: dict, policy: dict,
             reason = f"took effect at {eff:%H:%M}, after the decision time"
         elif any(rev.id == o.id for o in reverted.values()):
             reason = "this is a revert of an earlier change (restores its previous value), not a cause"
+        elif any(rev.id == o.id for o in undone.values()):
+            reason = "an out-of-band fix that the GitOps controller later reconciled away: the cause is live again"
         elif key is None:
             if rev.id in latent:
                 continue  # reported under latent_risks instead
@@ -409,7 +413,8 @@ def attribute_series(data: dict, obs: dict, cor: dict, cfg: dict, policy: dict,
             ruled.append({"change": rev.id, "source": rev.repository, "commit": rev.commit_sha, "object": rev.object,
                           "field": rev.field, "why_not": reason})
             continue
-        score = 4 * (field_ok or app) + 3 * target_ok + 2 * (direction == mech.get("direction")) + \
+        emergency = rev.is_emergency or bool(re.search(policy.get("emergency_pattern", "^$"), rev.message or ""))
+        score = -3 * emergency + 4 * (field_ok or app) + 3 * target_ok + 2 * (direction == mech.get("direction")) + \
             2 * (timedelta(0) - timedelta(minutes=10) <= age <= near) + (1 if app and target_ok else 0)
         scored.append((score, eff, rev, {"field_match": field_ok, "target_match": target_ok, "direction": direction,
                                          "age_min": round(age.total_seconds() / 60, 1)}))
@@ -417,7 +422,10 @@ def attribute_series(data: dict, obs: dict, cor: dict, cfg: dict, policy: dict,
     discriminator = _discriminator(cor, upstream)
     for s_, _, rev, _w in scored[1:]:
         ruled.append({"change": rev.id, "source": rev.repository, "commit": rev.commit_sha, "object": rev.object,
-                      "field": rev.field, "why_not": f"ranked lower (score {s_} vs {scored[0][0]}); {discriminator}"})
+                      "field": rev.field, "why_not": f"ranked lower (score {s_} vs {scored[0][0]}); " + (
+                          "a declared emergency mitigation: the field-level revert leaves it in place"
+                          if re.search(policy.get("emergency_pattern", "^$"), rev.message or "") or rev.is_emergency
+                          else discriminator)})
     evidence = cor["evidence"]
     gaps += [f"no {k[:-1]} evidence" for k, v in evidence.items() if not v]
     if not data["spans"]:
@@ -467,8 +475,24 @@ def attribute_series(data: dict, obs: dict, cor: dict, cfg: dict, policy: dict,
                       "message": best.message, "committed_at": best.committed_at.isoformat(),
                       "synced_at": best.synced_at.isoformat() if best.synced_at else None,
                       "same_commit_fields": [], "why": w, "intent": intent,
-                      "reverted_by": rev_after.id if rev_after else None},
+                      "reverted_by": rev_after.id if rev_after else None,
+                      "fix_undone_by_controller": _undone_note(data, undone.get(best.id))},
             "confidence": conf, "gaps": gaps}
+
+
+def _undone_note(data: dict, fix: ConfigRevision | None) -> str | None:
+    if fix is None:
+        return None
+    ctl = next((c for c in data["context"].get("controllers", []) if c.get("interval")), None)
+    return (f"{fix.object} was fixed out of band at {_effective(fix):%H:%M}, then the GitOps controller re-applied the "
+            f"commit" + (f" (it reconciles every {ctl['interval']}; any live fix regresses silently within that)"
+                         if ctl else "") + ": fix it in Git")
+
+
+def _reapplied(data: dict, rev: ConfigRevision, after: datetime) -> bool:
+    """A controller reconciled the cause's commit back after the fix (Flux-style silent regression)."""
+    return any(e["source"] == "gitops" and e.get("revision") == rev.commit_sha and
+               datetime.fromisoformat(e["at"]) > after for e in data["change_events"])
 
 
 def _discriminator(cor: dict, upstream: str) -> str:
