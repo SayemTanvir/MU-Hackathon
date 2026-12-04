@@ -35,6 +35,9 @@ ANALYST_SYSTEM = (
 )
 
 
+MODEL_BACKENDS = ("twoleaf_lm", "base_lm", "ollama", "claude")
+
+
 class Breaker:
     def __init__(self, failures: int, cooldown: float):
         self.limit, self.cooldown, self.n, self.opened = failures, cooldown, 0, 0.0
@@ -45,6 +48,12 @@ class Breaker:
         if self.n >= self.limit:
             self.n = self.limit - 1  # half-open: one trial call
         return False
+
+    def state(self) -> str:
+        """closed: calls go through · open: skipped until the cooldown ends · half_open: the next call is a trial."""
+        if self.n < self.limit:
+            return "closed"
+        return "open" if time.monotonic() - self.opened < self.cooldown else "half_open"
 
     def ok(self):
         self.n = 0
@@ -68,7 +77,13 @@ class ReasoningChain:
         self.claude_model = e.get("BACKUP_LLM_MODEL") or "claude-opus-5-5"
         self.timeout = float(self.cfg.get("timeout_seconds", 30))
         self.breakers = {n: Breaker(self.cfg.get("breaker_failures", 2), self.cfg.get("breaker_cooldown_seconds", 60))
-                         for n in ("twoleaf_lm", "base_lm", "ollama", "claude")}
+                         for n in MODEL_BACKENDS}
+        for key, order in self.cfg.items():  # a typo here would otherwise surface mid-incident as a NoneType error
+            if key == "analyst" or key.endswith("_task"):
+                unknown = [b for b in order if b not in (*MODEL_BACKENDS, "rules")]
+                if unknown:
+                    raise ValueError(f"config/agent.yaml reasoning.{key}: unknown backend {unknown[0]!r}; "
+                                     f"use one of {', '.join((*MODEL_BACKENDS, 'rules'))}")
         self.root = root or Path.cwd()
         self.cache: dict[str, dict] = {}
         self.last: dict[str, dict] = {}
@@ -122,31 +137,44 @@ class ReasoningChain:
         if user in self.cache:
             return self.cache[user]
         skipped = []
+        outage = False  # a backend was skipped because it is down right now, not because of what it said
         for backend in self.cfg.get(f"{task}_task", ["rules"]):
             if backend == "rules":
                 break
             br = self.breakers.get(backend)
-            if backend in self.disabled or (br and br.open()):
-                skipped.append(f"{backend}: {'disabled' if backend in self.disabled else 'circuit open'}")
+            if backend in self.disabled:
+                skipped.append(f"{backend}: disabled")
+                continue
+            if br.open():
+                outage = True
+                skipped.append(f"{backend}: circuit open")
                 continue
             try:
                 raw = self._call(backend, system, user, schema)
             except Exception as e:  # noqa: BLE001 - any backend failure moves to the next one
                 br.fail()
+                outage = True
                 skipped.append(f"{backend}: unavailable ({type(e).__name__})")
                 continue
             br.ok()
             out, why = check(raw)
             if out is not None:
                 res = {**out, "source": backend, "degraded": "; ".join(skipped) or None}
-                self.cache[user] = res
+                self._remember(user, res, outage)
                 self.last[task] = {"source": backend, "at": time.time()}
                 return res
             skipped.append(f"{backend}: answer rejected ({why})")
         res = {**rules(), "source": "rules", "degraded": "; ".join(skipped) or None}
-        self.cache[user] = res
+        self._remember(user, res, outage)
         self.last[task] = {"source": "rules", "at": time.time()}
         return res
+
+    def _remember(self, user: str, res: dict, outage: bool) -> None:
+        # An answer given while a better backend was down is not kept: once that backend is back, the same
+        # input must reach it again instead of replaying the fallback answer (and its "degraded" label) for
+        # the rest of the worker's life. A rejection or a disabled backend is not an outage, so those stay.
+        if not outage:
+            self.cache[user] = res
 
     # -- Reasoning port --
     def classify_log(self, line: str) -> dict:
@@ -171,8 +199,8 @@ class ReasoningChain:
         for backend in self.cfg.get("analyst", ["rules"]):
             if backend == "rules":
                 break
-            br = self.breakers.get(backend)
-            if backend in self.disabled or (br and br.open()):
+            br = self.breakers[backend]
+            if backend in self.disabled or br.open():
                 skipped.append(f"{backend}: {'disabled' if backend in self.disabled else 'circuit open'}")
                 continue
             try:
@@ -205,8 +233,7 @@ class ReasoningChain:
                 "unknowns": att.get("gaps") or [], "confidence": att.get("confidence") or "insufficient"}
 
     def status(self) -> dict:
-        return {"backends": {n: {"circuit": "open" if b.n >= b.limit else "closed", "failures": b.n}
-                             for n, b in self.breakers.items()},
+        return {"backends": {n: {"circuit": b.state(), "failures": b.n} for n, b in self.breakers.items()},
                 "last_used": self.last, "disabled": sorted(self.disabled),
                 "endpoints": {"twoleaf_lm": self.vllm, "ollama": self.ollama,
                               "claude": "configured" if self.claude_key else "not configured"}}
