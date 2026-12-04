@@ -2,6 +2,7 @@
 
 import copy
 import os
+import shutil
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -10,6 +11,7 @@ import yaml
 
 from twoleaf.adapters.fixtures.failover import FailoverTelemetry
 from twoleaf.adapters.reasoning.chain import ReasoningChain
+from twoleaf.adapters.remediation.git import GitRemediation
 from twoleaf.adapters.remediation.simulated import SimulatedRemediation
 from twoleaf.adapters.store.sqlite import SqliteStore
 from twoleaf.core.service import IncidentService
@@ -67,8 +69,13 @@ def build(db: str | None = None) -> tuple[IncidentService, SqliteStore, Reasonin
     reasoning = ReasoningChain(cfg["agent"], root=ROOT)
 
     telemetry = FailoverTelemetry(store, Path(store.path).parent / "observations", _fixture_for)
-    service = IncidentService(store, SystemClock(), read_config, telemetry, reasoning,
-                              SimulatedRemediation(lambda key: telemetry.fetch(key)[0]))
+    fetch = lambda key: telemetry.fetch(key)[0]
+    # fixes of changes made in Git become real commits in local repositories next to the database (one set per
+    # database: var/twoleaf.db -> var/infra-mesh/twoleaf/<scenario key>/)
+    db_path = Path(store.path)
+    remediation = (GitRemediation(fetch, db_path.parent / "infra-mesh" / db_path.stem) if shutil.which("git")
+                   else SimulatedRemediation(fetch))
+    service = IncidentService(store, SystemClock(), read_config, telemetry, reasoning, remediation)
     return service, store, reasoning
 
 

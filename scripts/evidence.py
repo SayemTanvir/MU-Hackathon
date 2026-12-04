@@ -372,9 +372,9 @@ def report(r: dict, raw: Path) -> str:
     L += ["", "## 9. Proposed, not built", "",
           "- A live telemetry path (Prometheus / OTLP) as a third source; today both paths hold supplied fixtures.", ("- The rollback of TWOLEAF itself runs through the release script, not through the platform's own R5 "
            "remediation path (14A asks for the same path)."),
-          "- A real Git PR adapter and notification port; remediation is simulated.", "",
+          "- A notification port, and pushing to a remote Git host (GitHub, Gitea): fixes are committed to local repositories only.", "",
           "## 10. Limitations", "",
-          "- Remediation and verification act on a simulated mesh built from the replayed fixtures.",
+          "- Remediation and verification act on a simulated mesh built from the replayed fixtures. A fix of a change made in Git is also a real commit (implemented) in a local repository rebuilt from the recorded history, `var/infra-mesh/<database>/<scenario>/`: a rollback on main, a revert PR as branch + CI check + merge by the approver; the GitOps sync to a cluster stays simulated.",
           "- Latency is measured on one laptop against one instance, client and server on the same host.",
           "- This run disables the language-model backends so it reproduces exactly; section 8 measures the models.",
           f"- Finished {r['finished']}.", ""]

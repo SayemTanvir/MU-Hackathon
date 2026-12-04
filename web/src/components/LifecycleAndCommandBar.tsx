@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { actionLabel, canRole, guardLabel, num, pct, plainReason, rolesFor } from '../api'
 import { BudIndicator, CheckIcon, InfoIcon } from '../Icons'
-import type { IncidentDetail, Operator, PlanStep } from '../types'
+import type { GitReceipt, IncidentDetail, Operator, PlanStep } from '../types'
 import { Button } from '../ui'
 import { buildWhatIsHappeningSentence } from './ObserveSection'
 import { firstBlockingGuard } from './PlanAndVerifySection'
@@ -572,10 +572,13 @@ function escalationText(inc: IncidentDetail): string {
   return sentence(plainReason(reason))
 }
 
+const gitText = (g?: GitReceipt) =>
+  !g ? '' : g.merge ? ` (in Git: PR #${g.pr} merged as ${g.merge.slice(0, 7)})` : ` (Git commit ${g.commit.slice(0, 7)} on ${g.branch})`
+
 function changedSoFar(inc: IncidentDetail): string {
   const ran = inc.plan.filter((s) => inc.actions[s.id]?.status === 'applied')
   return ran.length
-    ? `${ran.map((s) => `${cap(actionLabel(s.kind))}${s.target ? ` on ${s.target}` : ''}`).join('; ')} ran.`
+    ? `${ran.map((s) => `${cap(actionLabel(s.kind))}${s.target ? ` on ${s.target}` : ''}${gitText(inc.actions[s.id]?.git)}`).join('; ')} ran.`
     : 'Nothing yet: TWOLEAF has changed nothing for this incident.'
 }
 

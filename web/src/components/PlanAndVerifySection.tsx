@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { actionLabel, canRole, fmtTime, guardLabel, num, pct, plainReason, rolesFor } from '../api'
 import { AlertIcon, BudIndicator, CheckIcon, PauseIcon, XIcon } from '../Icons'
-import type { GuardDecision, IncidentDetail, Operator, PlanStep } from '../types'
+import type { GitReceipt, GuardDecision, IncidentDetail, Operator, PlanStep } from '../types'
 import { Button, Surface } from '../ui'
 
 const CANONICAL_GUARDS: { id: string; short: string }[] = [
@@ -277,13 +277,14 @@ export function RecoveryPlanSection({
                       </span>
                     )}
                     {action && (
-                      <span className="inline-flex items-center gap-1.5 text-soft">
+                      <span className="basis-full text-soft">
                         Action status: <strong className="font-mono text-ink">{action.status}</strong>
                         {action.note ? ` — ${action.note}` : ''}
                       </span>
                     )}
                   </div>
                 )}
+                {action?.git && <GitCommit git={action.git} />}
 
                 {/* Controls for non-escalate steps */}
                 {s.kind !== 'escalate' && (
@@ -646,5 +647,42 @@ export function VerificationSection({
         )
       )}
     </Surface>
+  )
+}
+
+/** The real commit an approved fix made in the local Git repository, with its diff one click away. */
+function GitCommit({ git }: { git: GitReceipt }) {
+  const repo = git.repo.split('/').slice(-2).join('/')
+  return (
+    <div className="mt-3 rounded-xl bg-wash px-3 py-2.5 text-xs text-body ring-1 ring-line">
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <span className="font-semibold text-ink">{git.already ? 'Already in Git:' : 'Committed to Git:'}</span>
+        <code className="rounded bg-white px-1.5 py-0.5 font-mono text-ink ring-1 ring-line">{git.commit.slice(0, 7)}</code>
+        <span>
+          on <span className="font-mono">{git.branch}</span>
+          {git.merge && (
+            <>
+              {' '}· CI {git.ci} · PR #{git.pr} merged into <span className="font-mono">main</span> as{' '}
+              <code className="font-mono">{git.merge.slice(0, 7)}</code>
+            </>
+          )}
+        </span>
+        <span className="text-muted">
+          in <span className="font-mono">{repo}</span> · {git.files.join(', ')}
+        </span>
+      </div>
+      {git.diff && (
+        <details className="mt-2">
+          <summary className="cursor-pointer font-medium text-mist-700 hover:text-ink">Show the change</summary>
+          <pre className="mt-2 max-h-72 overflow-auto rounded-lg bg-white p-2.5 font-mono text-[11px] leading-relaxed ring-1 ring-line">
+            {git.diff.split('\n').map((l, i) => (
+              <div key={i} className={l.startsWith('+') && !l.startsWith('+++') ? 'text-leaf-700' : l.startsWith('-') && !l.startsWith('---') ? 'text-clay-600' : ''}>
+                {l || ' '}
+              </div>
+            ))}
+          </pre>
+        </details>
+      )}
+    </div>
   )
 }

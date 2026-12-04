@@ -68,6 +68,9 @@ def test_full_workflow_with_refusal_approval_replay_and_closure(client):
     worker.run(once=True)  # applies, then verifies from simulated post-fix traffic
     state = c.get(f"/incidents/{iid}").json()
     assert state["state"] == "VERIFYING" and state["verification"]["symptom_resolved"]
+    # the change was made in Git, so the approved rollback is a real commit there too
+    git = state["actions"]["ACT-1"]["git"]
+    assert git["branch"] == "main" and len(git["commit"]) == 40 and "committed to Git" in state["actions"]["ACT-1"]["note"]
     r = c.post(f"/incidents/{iid}/actions", json=body)
     assert r.status_code == 200 and r.json()["replayed"] and r.json()["original"]["status"] == "applied"
     # a worker that died after applying hands the job out again: the key stops a second apply

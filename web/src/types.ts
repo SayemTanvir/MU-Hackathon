@@ -359,7 +359,7 @@ export type IncidentDetail = {
   plan: PlanStep[]
   plan_version: number
   approvals: Record<string, { by: string; at: string; comment?: string | null }>
-  actions: Record<string, { status: string; key?: string; by?: string; note?: string; before?: unknown; after?: unknown }>
+  actions: Record<string, { status: string; key?: string; by?: string; note?: string; before?: unknown; after?: unknown; git?: GitReceipt }>
   attempts: number
   verification: WorkerVerification | null
   closure: {
@@ -438,4 +438,17 @@ export type SystemStatus = {
     disabled: string[]
     endpoints?: Record<string, string>
   }
+}
+
+/** The commit an approved fix made in the local Git repository (only for changes that were made in Git). */
+export type GitReceipt = {
+  repo: string
+  branch: string
+  commit: string
+  files: string[]
+  diff?: string
+  merge?: string
+  pr?: number | null
+  ci?: string
+  already?: boolean
 }

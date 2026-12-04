@@ -583,7 +583,8 @@ class IncidentService:
         with self.store.tx():
             self.store.set_setting(f"live:{inc['scenario_key']}", result["live"])
             outcome = {"status": "applied", "action_id": step["id"], "incident": inc["id"],
-                       "before": result["before"], "after": result["after"], "note": result.get("note")}
+                       "before": result["before"], "after": result["after"], "note": result.get("note"),
+                       **({"git": result["git"]} if result.get("git") else {})}  # the commit, when it went to Git
             self.store.idem_put(payload["key"], outcome)
             self.store.append(inc["id"], f"{inc['id']}/{step['id']}", "action_executed", payload["actor"], {
                 **outcome, "evidence": inc["analysis"]["attribution"]["evidence"], "key": payload["key"]})

@@ -123,7 +123,7 @@ injected instructions are flagged as evidence and never obeyed.
 
 Hexagonal modular monolith: `twoleaf/core` (stdlib only, enforced by `tests/test_architecture.py`) holds the SLO arithmetic,
 attribution, safety chain, agent guardrails, lifecycle and the IncidentService; adapters implement the ports (fixtures/telemetry,
-SQLite store, reasoning chain, simulated remediation); `twoleaf/app` wires them into FastAPI and the worker.
+SQLite store, reasoning chain, simulated remediation with real local Git commits); `twoleaf/app` wires them into FastAPI and the worker.
 Diagrams and the five ADRs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## External dependencies
@@ -143,10 +143,10 @@ Diagrams and the five ADRs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Known limitations
 
-- Remediation is simulated (`adapters/remediation/simulated.py`); no real mesh, Git server or cluster is changed. The revert PR is modelled, not opened on GitHub.
+- The mesh is simulated (`adapters/remediation/simulated.py`); no real cluster is changed. A fix of a change made in Git is a real commit in a local repository rebuilt from the recorded history (`adapters/remediation/git.py`, `var/infra-mesh/<database>/<scenario>/`): a rollback commits on main, a revert PR is a branch, a CI check and a merge by the approver. Nothing is pushed to GitHub, and the GitOps sync to a cluster is simulated.
 - Telemetry comes from the statement's fixture files or an uploaded file, read through two independent copies (database and disk); there is no live Prometheus/Loki path for incident analysis yet.
 - The verification hold is 3 seconds in the demo (`TWOLEAF_VERIFY_DELAY`) instead of the policy's 5 minutes, because the post-fix traffic is a replay.
 - TWOLEAF-LM was trained on synthetic data generated from templates; the hand-written held-out set uses formats the templates never produce, but real proxy logs may differ more.
 - The Claude proxy we use adds a hidden prompt of about 2k tokens per call; analysis takes 5–15 s and runs in the worker, not in the request.
-- The Notification port and a Git pull-request adapter are not built. TWOLEAF's own rolling release (`scripts/rolling_release.py`) is a script run by an operator, not an action the R5 safety chain proposes.
+- The Notification port is not built. TWOLEAF's own rolling release (`scripts/rolling_release.py`) is a script run by an operator, not an action the R5 safety chain proposes.
 - SQLite with one writer at a time is enough for two API instances and one worker; a larger deployment would move the store to Postgres.
