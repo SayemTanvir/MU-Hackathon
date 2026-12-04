@@ -25,10 +25,10 @@ type Dashboard = {
 }
 
 const ENGINE: Record<string, { name: string; where: string }> = {
-  twoleaf_lm: { name: 'TWOLEAF-LM', where: 'our LoRA · GPU · vLLM' },
+  twoleaf_lm: { name: 'TWOLEAF-LM', where: 'our LoRA · vLLM' },
   ollama: { name: 'Ollama qwen3.5:4b', where: 'offline, on the laptop' },
-  claude: { name: 'Claude', where: 'Anthropic API' },
-  base_lm: { name: 'Qwen3.5-9B base', where: 'GPU · vLLM' },
+  claude: { name: 'API', where: 'incident analysis' },
+  base_lm: { name: 'Qwen3.5-9B base', where: 'vLLM' },
   rules: { name: 'Rules', where: 'deterministic floor' },
 }
 const LANES: { task: string; label: string; chain: string[] }[] = [

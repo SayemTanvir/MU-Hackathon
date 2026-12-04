@@ -1,4 +1,4 @@
-import { fmtTime } from '../api'
+import { fmtTime, modelFallbackLabel } from '../api'
 import { AlertIcon, CheckIcon, XIcon } from '../Icons'
 import type { HistoryEvent, IncidentDetail } from '../types'
 import { Button, ConfidenceBadge, CopyButton, Disclosure, Mono, SourceBadge } from '../ui'
@@ -293,7 +293,7 @@ export function DetailsSection({
               )}
               {inc.ai?.degraded && inc.ai.degraded.length > 0 && (
                 <div className="mt-2 inline-flex items-center gap-1.5 rounded bg-sun-50 px-2.5 py-1 text-xs text-sun-600 ring-1 ring-sun-200">
-                  AI degraded fallback: {inc.ai.degraded.join(' · ')}
+                  AI degraded fallback: {inc.ai.degraded.map(modelFallbackLabel).join(' · ')}
                 </div>
               )}
             </div>

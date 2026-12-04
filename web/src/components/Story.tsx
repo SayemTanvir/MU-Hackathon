@@ -1,7 +1,7 @@
 // The incident told in a few boxes: where it breaks (map), four tiles that open into the proof, what the AI did,
 // a dry run of the fix and the fix's progress. Every number comes from the incident record or the API.
 import { Fragment, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { actionLabel, api, describeApiError, guardLabel, num, pct, plainReason } from '../api'
+import { actionLabel, api, describeApiError, guardLabel, modelFallbackLabel, num, pct, plainReason } from '../api'
 import { AlertIcon, CheckIcon, ChevronIcon, EyeIcon, GitIcon, ServerIcon, ShieldIcon, SparkIcon, UsersIcon, WrenchIcon, XIcon } from '../Icons'
 import { firstBlockingGuard, fixHeadline, primaryStep, ranStep, stagger } from '../story-helpers'
 import type { FixPreview, IncidentDetail, PlanStep } from '../types'
@@ -373,7 +373,7 @@ export function AiSection({ inc }: { inc: IncidentDetail }) {
           <div className="space-y-2">
             {degraded.length > 0 && (
               <p className="flex items-start gap-2 rounded-xl bg-sun-50 px-3 py-2 text-sm text-sun-800 ring-1 ring-sun-200">
-                <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" /> A model path was down, so TWOLEAF fell back: {degraded.join('; ')}.
+                <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" /> A model path was down, so TWOLEAF fell back: {degraded.map(modelFallbackLabel).join('; ')}.
               </p>
             )}
             {injections.length > 0 && (

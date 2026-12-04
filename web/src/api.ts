@@ -147,6 +147,10 @@ export function formatSourceName(key: string): string {
   return SOURCE_LABELS[key] ?? key.replace(/_/g, ' ')
 }
 
+export function modelFallbackLabel(detail: string): string {
+  return detail.replace(/\bclaude(?=:)/g, 'API')
+}
+
 const ACTION_LABELS: Record<string, string> = {
   open_revert_pr: 'revert PR',
   roll_back: 'rollback',

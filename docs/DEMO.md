@@ -54,10 +54,10 @@
 
 ## Q&A · "How did you train your model?"
 
-> **Check 5 minutes before going on stage:** replay any scenario and open the incident: the log and commit readings must show source **`twoleaf_lm`** (our model on the rented GPU). If they show `ollama` or `rules`, the GPU or the venue internet is down: the demo still works, but do not claim our model answered.
+> **Check 5 minutes before going on stage.** Replay any scenario and open the incident. Check the source shown for the log and commit readings. `twoleaf_lm` identifies our model, and `ollama` or `rules` identifies the fallback that answered.
 
 **30-second answer.**
-*"We did not train a model from scratch. We fine-tuned the open Qwen3.5-9B (Apache-2.0) with LoRA for two narrow jobs: read one log line and name the failure mode, and read one config commit and say whether it is an emergency mitigation or routine. We generated 6,968 synthetic examples, and training took 15 minutes 42 seconds on one rented GPU. After training we wrote a test set by hand in formats the training data never contains: our model reads 95.6% of logs and 100% of commits correctly, against 93.3% and 81% for the untuned base model."*
+*"We fine-tuned Qwen3.5-9B (Apache-2.0) with LoRA to classify log failure modes and distinguish emergency mitigation commits from routine changes. We generated 6,968 synthetic examples. Training took 15 minutes 42 seconds. On a separate hand-written test set, our model classified 95.6% of logs and 100% of commits correctly, compared with 93.3% and 81% for the untuned base model."*
 
 **If they dig deeper.**
 - **Why train at all:** the base 9B model called Envoy's `UO` flag a "timeout". It means upstream overflow (the connection pool is full), and the whole scenario A diagnosis rests on reading that flag correctly.
@@ -69,7 +69,7 @@
 **Likely follow-ups.**
 | Question | Answer |
 |---|---|
-| "Why not just call Claude or GPT?" | A small model of our own reads each line in about 0.3 s and we control every version. Claude does the deeper incident analysis, and both are checked by the same code. |
+| "Why use two models?" | Our small model reads each line in about 0.3 s, and we control every version. The API handles incident analysis. Code checks both outputs. |
 | "How do you know it is not overfitting?" | The hand-written set was made after training, with formats and service names that never appear in the training data. |
 | "What if the GPU goes down?" | The circuit breaker opens, the task falls to Ollama and then rules, and the incident records it. Nothing crashes. |
 

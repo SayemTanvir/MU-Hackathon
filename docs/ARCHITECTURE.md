@@ -8,8 +8,8 @@ flowchart LR
   agent["Automation / scripts<br/>(role: automation)"]
   tw["TWOLEAF<br/>SLO-aware incident commander"]
   tel["Mesh telemetry<br/>(statement fixtures or uploaded files:<br/>requests, metrics, logs, spans, config revisions)"]
-  lm["TWOLEAF-LM<br/>(our LoRA on vLLM, GPU)"]
-  claude["Claude<br/>(Anthropic API)"]
+  lm["TWOLEAF-LM<br/>(our LoRA served by vLLM)"]
+  analyst_api["API"]
   ollama["Ollama on the laptop<br/>(offline fallback)"]
   mesh["Mesh + GitOps target<br/>(simulated: live copy, revert PRs)"]
   obs["Prometheus / Grafana<br/>(scrape /metrics)"]
@@ -18,7 +18,7 @@ flowchart LR
   agent -- "REST: request execution" --> tw
   tel -- "replay / upload" --> tw
   tw -- "read log lines, commits" --> lm
-  tw -- "incident analysis, next action" --> claude
+  tw -- "incident analysis, next action" --> analyst_api
   tw -. "when the GPU is unreachable" .-> ollama
   tw -- "apply / verify (simulated)" --> mesh
   obs -- "scrape" --> tw
@@ -34,7 +34,7 @@ flowchart TB
   api2["API instance 2 :8002<br/>FastAPI"]
   worker["Worker (one)<br/>claims outbox jobs: analyze, execute, verify<br/>heartbeat thread"]
   db[("SQLite (WAL) var/twoleaf.db<br/>events · incident projection · outbox<br/>idempotency keys · settings · observations")]
-  ai["Reasoning chain<br/>TWOLEAF-LM → Ollama → rules<br/>Claude → base → rules"]
+  ai["Reasoning chain<br/>TWOLEAF-LM → Ollama → rules<br/>API → base → rules"]
   prom["Prometheus · Grafana · Loki · Tempo · OTel Collector<br/>(Docker)"]
 
   ui --> lb --> api1 & api2
@@ -101,8 +101,8 @@ plan comes from the recovery ladder and every step passes the safety chain.
 
 **Context.** Reading thousands of proxy log lines must be fast, cheap and private; explaining an incident benefits from a
 stronger model. The base 9B model misread `UO` as a timeout before training.
-**Decision.** TWOLEAF-LM (Qwen3.5-9B + QLoRA, trained on our own synthetic data) reads log lines and commits. Claude
-writes the incident analysis and proposes the next action. Each task has an ordered chain with circuit breakers and a
+**Decision.** TWOLEAF-LM (Qwen3.5-9B + QLoRA, trained on our own synthetic data) reads log lines and commits. The API
+provides incident analysis and proposes the next action. Each task has an ordered chain with circuit breakers and a
 deterministic rules floor; every answer says which backend produced it and why others were skipped.
 **Consequences.** On held-out phrasings TWOLEAF-LM reads 97.0% of log lines correctly against 88.4% for the base model and
 49.2% for the rules (MODEL_CARD.md). If the GPU or the API is down, TWOLEAF still works and says it is degraded.

@@ -1,10 +1,10 @@
 """Reasoning adapter: a chain of model backends with circuit breakers, output checks and a rules floor.
 
 Backends (config/agent.yaml decides the order per task):
-  twoleaf_lm  our LoRA (TWOLEAF-LM) served by vLLM on the GPU, reached through the SSH tunnel
+  twoleaf_lm  our LoRA (TWOLEAF-LM) served by vLLM
   base_lm     the same vLLM server, base Qwen3.5-9B (no LoRA)
   ollama      qwen3.5:4b on this Mac (offline fallback)
-  claude      a hosted Claude model through the Anthropic API (incident analysis and planning)
+  claude      API for incident analysis and planning
   rules       deterministic, always available, labelled as such
   fault       replays fixtures/agentic/llm-faults.json (scenario R)
 A backend that fails or whose answer fails the check is skipped; the result says which backend answered
@@ -116,7 +116,7 @@ class ReasoningChain:
 
     def _claude(self, system: str, user: str, max_tokens: int = 1500) -> str:
         if not (self.claude_url and self.claude_key):
-            raise RuntimeError("no Anthropic API settings in .env")
+            raise RuntimeError("analysis API endpoint or key is missing in .env")
         import anthropic
 
         client = anthropic.Anthropic(api_key=self.claude_key, base_url=self.claude_url, timeout=self.timeout * 3)

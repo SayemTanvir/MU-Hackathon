@@ -109,12 +109,12 @@ The model proposes; code decides. Every AI answer is checked before use and has 
 
 | Task | Backends in order | Checked by |
 |---|---|---|
-| Read a proxy log line → failure mode | **TWOLEAF-LM** (our LoRA, vLLM on a GPU) → Ollama `qwen3.5:4b` → rules | cited text must be in the line, allowed values only, must not contradict a high-confidence flag, injected text is never evidence |
+| Read a proxy log line → failure mode | **TWOLEAF-LM** (our LoRA served by vLLM) → Ollama `qwen3.5:4b` → rules | cited text must be in the line, allowed values only, must not contradict a high-confidence flag, injected text is never evidence |
 | Read a commit → intent (mitigation / routine / ambiguous) + injection flag | TWOLEAF-LM → Ollama → rules | same, plus the declared emergency pattern forces "mitigation" |
-| Incident analysis and next-action proposal | **Claude** (Anthropic API) → Qwen base → rules | agent guardrails: JSON, evidence IDs must exist, tool allowlist, cannot change autonomy or approvals, no numeric probabilities, step/identical-plan/wall-clock budgets |
+| Incident analysis and next-action proposal | **API** → Qwen base → rules | agent guardrails: JSON, evidence IDs must exist, tool allowlist, cannot change autonomy or approvals, no numeric probabilities, step/identical-plan/wall-clock budgets |
 
 **TWOLEAF-LM** is `Qwen/Qwen3.5-9B` with a LoRA adapter (bf16, rank 32) trained on 6,968 synthetic examples for 2
-epochs (16 minutes on one GPU). This is version 4; versions 1–3 stay served beside it for comparison. The honest test
+epochs (about 16 minutes). This is version 4; versions 1–3 stay served beside it for comparison. The honest test
 is a third held-out set written by hand after training, in log and commit formats no training template produces:
 
 | Hand-written held-out set | TWOLEAF-LM v4 | v1 | base model | rules |
@@ -152,9 +152,9 @@ User-level engineering and design skills used during development: `ui-ux-pro-max
 
 ## External dependencies
 
-- Python: FastAPI, Uvicorn, Pydantic, httpx, PyYAML, Anthropic SDK, OpenTelemetry SDK (see `pyproject.toml`, locked in `uv.lock`).
+- Python: FastAPI, Uvicorn, Pydantic, httpx, PyYAML, the API client SDK, and the OpenTelemetry SDK. See `pyproject.toml` and `uv.lock`.
 - Web: React 19, Vite, Tailwind CSS 4 (see `web/package.json`).
-- Optional services: vLLM serving TWOLEAF-LM on a rented GPU, Ollama on the laptop, an Anthropic-format API for Claude,
+- Optional services include vLLM serving TWOLEAF-LM, Ollama on the laptop, an API for incident analysis, and
   Docker images for HAProxy, Prometheus, Grafana, Loki, Tempo and the OpenTelemetry Collector. None is required: with no AI
   configured TWOLEAF runs on the rules and labels every answer as such.
 
@@ -171,6 +171,6 @@ User-level engineering and design skills used during development: `ui-ux-pro-max
 - Telemetry comes from the statement's fixture files or an uploaded file, read through two independent copies (database and disk); there is no live Prometheus/Loki path for incident analysis yet.
 - The verification hold is 3 seconds in the demo (`TWOLEAF_VERIFY_DELAY`) instead of the policy's 5 minutes, because the post-fix traffic is a replay.
 - TWOLEAF-LM was trained on synthetic data generated from templates; the hand-written held-out set uses formats the templates never produce, but real proxy logs may differ more.
-- The Claude proxy we use adds a hidden prompt of about 2k tokens per call; analysis takes 5–15 s and runs in the worker, not in the request.
+- The API proxy adds about 2,000 input tokens per call. Analysis takes 5–15 seconds and runs in the worker.
 - The Notification port is not built. TWOLEAF's own rolling release (`scripts/rolling_release.py`) is a script run by an operator, not an action the R5 safety chain proposes.
 - SQLite with one writer at a time is enough for two API instances and one worker; a larger deployment would move the store to Postgres.

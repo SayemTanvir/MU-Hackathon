@@ -26,7 +26,7 @@ the comparison below can be rerun against the live server.
 | Adapter | rank 16, alpha 16 | **rank 32**, alpha 32; attention and MLP projections, dropout 0 |
 | Data | 3,500 synthetic chat examples | **6,968** examples: two more template families (heldout2 wordings) and more commit styles, `make_dataset.py` seed 7 |
 | Schedule | 2 epochs, effective batch 16, lr 2e-4 | 2 epochs, packed to 746 rows, batch 2, lr 2e-4, 5% warm-up |
-| Hardware and time | one GPU, 13 min 52 s | same GPU, 15 min 42 s |
+| Training time | 13 min 52 s | 15 min 42 s |
 | Final training loss | 0.0069 | 0.0052 |
 
 Both mask the loss to the JSON answer (the prompt and the empty think block are not trained on). Prompt injections are

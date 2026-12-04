@@ -203,7 +203,7 @@ export function SourceBadge({ source }: { source?: string | null }) {
   if (!source) return null
   const labels: Record<string, string> = {
     twoleaf_lm: 'TWOLEAF-LM',
-    claude: 'Claude API',
+    claude: 'API',
     base_lm: 'Qwen base',
     ollama: 'Ollama local',
     rules: 'Rules',
