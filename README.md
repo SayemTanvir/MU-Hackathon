@@ -46,7 +46,7 @@ uv run python scripts/analyze.py --file path/to/your-fixture.json
 
 Evidence pack (every scenario, idempotency, fail-closed, failover, worker stop, alerts, latency): `uv run python scripts/evidence.py` → `docs/EVIDENCE.md`.
 
-Tests and lint: `uv run pytest -q` (68 tests) · `uv run ruff check .` · `cd web && npm run build`.
+Tests and lint: `uv run pytest -q` (70 tests) · `uv run ruff check .` · `cd web && npm run build`.
 
 ### Data: seed, reset, persistence
 
