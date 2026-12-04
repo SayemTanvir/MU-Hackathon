@@ -348,7 +348,11 @@ def report(r: dict, raw: Path) -> str:
           "|---|---|---|---|---|"]
     for f in sorted((ROOT / "docs/evidence").glob("release-*.json"))[-4:]:
         rel = json.loads(f.read_text())
-        steps = ", ".join(f"{x['instance']} {x['ready_after_s']} / {x['in_rotation_after_s']}" for x in rel["steps"])
+        steps = ", ".join(
+            f"{x['instance']} {x['ready_after_s']} / {x['in_rotation_after_s']}"
+            if "ready_after_s" in x else f"{x['instance']} ({x.get('old_exited_after_s', 0)}s)"
+            for x in rel["steps"]
+        )
         L.append(f"| {rel['started']} | `{rel['ref']}` = {rel['version']} | {steps} | {rel['probe']['ok']} | "
                  f"{rel['probe']['failed']} |")
     L += ["", "## 6. Alerts: definitions and firing / clearing (measured)", ""]
