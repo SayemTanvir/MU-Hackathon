@@ -17,6 +17,7 @@ export type ScenarioItem = {
   scenario: string
   reading: string
   file: string
+  title?: string | null
 }
 
 export type Indicator = {
@@ -360,6 +361,7 @@ export type IncidentDetail = {
   plan_version: number
   approvals: Record<string, { by: string; at: string; comment?: string | null }>
   actions: Record<string, { status: string; key?: string; by?: string; note?: string; before?: unknown; after?: unknown; git?: GitReceipt }>
+  postmortem?: { by: string; at: string; commit: string | null; path?: string; already?: boolean } | null
   attempts: number
   verification: WorkerVerification | null
   closure: {
@@ -376,7 +378,12 @@ export type IncidentDetail = {
       summary?: string
       action?: string
       target?: string
+      field?: string
+      to_value?: string
       confidence?: string
+      attribution_agrees?: boolean
+      evidence?: string[]
+      owner?: string
     } | null
     steps?: number
     adapter?: string
@@ -447,8 +454,57 @@ export type GitReceipt = {
   commit: string
   files: string[]
   diff?: string
+  message?: string
+  author?: string
+  approver?: string | null
   merge?: string
   pr?: number | null
   ci?: string
   already?: boolean
 }
+
+/** One stage of an analysis, reported by the worker as it is reached (GET /jobs/{id}). */
+export type JobStage = { stage: string; detail: string; source?: string | null; state?: string; attempt?: number; at?: number }
+
+export type Job = {
+  id: number
+  kind: string
+  status: 'pending' | 'claimed' | 'done' | 'failed'
+  attempts: number
+  ahead: number
+  note: string | null
+  incident: string | null
+  progress: JobStage[]
+}
+
+export type GitCommitInfo = {
+  sha: string
+  parents: string[]
+  author: string
+  email: string
+  at: string
+  subject: string
+  body: string
+  files: string[]
+  diff?: string
+}
+
+export type GitHistory = { repo: string | null; commits: GitCommitInfo[]; branches: string[] }
+
+/** A dry run: the step applied to a copy of the mesh, measured on the stored traffic. */
+export type FixPreview = {
+  action_id: string
+  kind: string
+  target: string | null
+  cause_removed: boolean
+  symptom_resolved: boolean
+  before: { rate: number; burn_rate: number }
+  after: { rate: number; burn_rate: number; errors?: number; total?: number }
+  confined?: { what: string; before: number; after: number } | null
+  summary: string
+  method?: string
+  values_before?: Record<string, unknown>
+  values_after?: Record<string, unknown>
+}
+
+export type Postmortem = { incident: string; markdown: string; committed: IncidentDetail['postmortem'] }

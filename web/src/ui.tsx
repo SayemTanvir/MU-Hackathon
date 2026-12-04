@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import {
   AlertIcon,
   BudIndicator,
@@ -349,4 +349,39 @@ export function More({ label, children }: { label: string; children: ReactNode }
 
 export function SkeletonBlock({ className = 'h-24 w-full' }: { className?: string }) {
   return <div className={`animate-pulse rounded-xl bg-wash ${className}`} aria-hidden="true" />
+}
+
+/** style={stagger(n)}: the n-th item of a list enters n steps after the first (see .animate-rise-in). */
+export const stagger = (i: number) => ({ '--i': i }) as CSSProperties
+
+/** Long text cut to a few lines, with "more" to read the rest. */
+export function Clamp({ text, lines = 2, className = '' }: { text: string; lines?: 2 | 3 | 4; className?: string }) {
+  const [open, setOpen] = useState(false)
+  const long = text.length > lines * 90
+  const cut = { 2: 'line-clamp-2', 3: 'line-clamp-3', 4: 'line-clamp-4' }[lines]
+  return (
+    <div className={className}>
+      <p className={open || !long ? '' : cut}>{text}</p>
+      {long && (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="mt-0.5 cursor-pointer text-xs font-semibold text-leaf-700 hover:text-leaf-800"
+        >
+          {open ? 'Less' : 'More'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** A small spinning ring for work in progress. */
+export function Spinner({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-block animate-spin-slow rounded-full border-2 border-current border-t-transparent ${className}`}
+    />
+  )
 }

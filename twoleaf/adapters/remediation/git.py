@@ -186,8 +186,9 @@ class GitRemediation(SimulatedRemediation):
             if rec.strip():
                 sha, parents, name, email, at, subject, body = rec.strip("\n").split("\x1f")
                 files = self.git(repo, "show", "--name-only", "--format=", sha).split()
+                diff = self.git(repo, "show", "--format=", "--first-parent", sha)[:4000]  # a merge: what it brought in
                 commits.append({"sha": sha, "parents": parents.split(), "author": name, "email": email, "at": at,
-                                "subject": subject, "body": body.strip(), "files": files})
+                                "subject": subject, "body": body.strip(), "files": files, "diff": diff})
         branches = self.git(repo, "branch", "--format=%(refname:short)").split()
         return {"repo": str(repo), "commits": commits, "branches": branches}
 

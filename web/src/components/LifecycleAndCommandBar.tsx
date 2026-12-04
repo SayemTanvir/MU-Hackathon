@@ -1,9 +1,8 @@
 import { Fragment, useState } from 'react'
 import { actionLabel, canRole, guardLabel, num, pct, plainReason, rolesFor } from '../api'
-import { BudIndicator, CheckIcon, InfoIcon } from '../Icons'
+import { BudIndicator, CheckIcon, EyeIcon, InfoIcon } from '../Icons'
 import type { GitReceipt, IncidentDetail, Operator, PlanStep } from '../types'
-import { Button } from '../ui'
-import { buildWhatIsHappeningSentence } from './ObserveSection'
+import { Button, Clamp } from '../ui'
 import { firstBlockingGuard } from './PlanAndVerifySection'
 
 const MAIN_FLOW = [
@@ -59,9 +58,10 @@ export function LifecycleTrack({ state }: { state: string }) {
             return (
               <li key={step.id} className="flex items-center gap-1">
                 <span
+                  key={isCurrent ? `${step.id}-now` : step.id}
                   aria-current={isCurrent ? 'step' : undefined}
                   title={STATE_HELP[step.id]}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs transition-colors duration-200 ${cls}`}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs transition-colors duration-200 ${cls} ${isCurrent ? 'animate-pop-in' : ''}`}
                 >
                   {isPast && <CheckIcon className="h-3 w-3 text-leaf-600" />}
                   {step.label}
@@ -87,10 +87,10 @@ export function LifecycleTrack({ state }: { state: string }) {
               : 'bg-white text-muted ring-1 ring-line'
             return (
               <span
-                key={branch.id}
+                key={isCurrent ? `${branch.id}-now` : branch.id}
                 aria-current={isCurrent ? 'step' : undefined}
                 title={STATE_HELP[branch.id]}
-                className={`rounded-md px-2 py-1 text-xs transition-colors duration-150 ${cls}`}
+                className={`rounded-md px-2 py-1 text-xs transition-colors duration-150 ${cls} ${isCurrent ? 'animate-pop-in' : ''}`}
               >
                 {branch.label}
               </span>
@@ -99,7 +99,7 @@ export function LifecycleTrack({ state }: { state: string }) {
         </div>
       </div>
       {current && STATE_HELP[state] && (
-        <p className="mt-2.5 flex items-start gap-2 border-t border-divider pt-2.5 text-sm text-soft">
+        <p key={state} className="animate-rise-in mt-2.5 flex items-start gap-2 border-t border-divider pt-2.5 text-sm text-soft">
           <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-mist-600" />
           <span>
             <strong className="font-semibold text-ink">{current.label}:</strong> {STATE_HELP[state]}
@@ -126,6 +126,7 @@ export function NextActionBar({
   onAct,
   busy,
   killSwitch,
+  onPreview,
 }: {
   inc: IncidentDetail
   op: Operator
@@ -134,6 +135,7 @@ export function NextActionBar({
   onAct: (path: string, method: string, body?: object) => Promise<unknown>
   busy: boolean
   killSwitch: boolean
+  onPreview?: () => void // opens the dry run of the proposed fix
 }) {
   const an = inc.analysis
   const cause = an.attribution.cause
@@ -270,6 +272,14 @@ export function NextActionBar({
         proposalText = `Cause was reverted, but retries sustain overload — TWOLEAF proposes shed load on ${primaryStep.target ?? 'upstream'} instead of reverting again.`
       }
       secondaryBtns = [rejectBtn(primaryStep)]
+      if (onPreview)
+        secondaryBtns.push({
+          label: 'Preview (dry run)',
+          kind: 'secondary',
+          disabled: false,
+          title: `Measure what the ${verb} would do on a copy of the mesh with the stored traffic. Nothing is changed.`,
+          onClick: onPreview,
+        })
       // L0/L1 never run an action, whatever guard the chain happens to stop at first (human recency comes before
       // autonomy), so the level is the thing to change, not the approval
       const lowLevel = inc.autonomy_effective === 'L0' || inc.autonomy_effective === 'L1'
@@ -418,14 +428,15 @@ export function NextActionBar({
     }
   }
 
-  const done = ['EXECUTING', 'VERIFYING', 'RESOLVED'].includes(inc.state)
-  const fixStep = done ? (inc.plan.find((s) => inc.actions[s.id]?.status === 'applied') ?? primaryStep) : primaryStep
-  const facts: [string, string][] = [
-    [inc.state === 'RESOLVED' ? 'What was wrong' : 'What is wrong', buildWhatIsHappeningSentence(inc)],
-    ['Cause', causeText(inc)],
-  ]
-  if (inc.state === 'ESCALATED') facts.push(['Changed so far', changedSoFar(inc)], ['Next', nextForEngineer(inc)])
-  else if (fixStep && inc.state !== 'NEEDS_REVIEW') facts.push([done ? 'The fix' : 'Proposed fix', stepText(fixStep)])
+  // the boxes below carry the issue, the cause and the fix; a hand-over also says what ran and who takes it
+  const facts: [string, string][] =
+    inc.state === 'ESCALATED'
+      ? [
+          ['Cause', causeText(inc)],
+          ['Changed so far', changedSoFar(inc)],
+          ['Next', nextForEngineer(inc)],
+        ]
+      : []
   const statusCls = bud === 'open' ? 'text-leaf-600' : bud === 'alert' ? 'text-clay-600' : 'text-sun-600'
 
   return (
@@ -442,9 +453,7 @@ export function NextActionBar({
         <div className="min-w-0">
           <div className={`text-xs font-semibold uppercase tracking-wide ${statusCls}`}>{status}</div>
           <div className="mt-0.5 text-[15px] font-semibold leading-snug text-ink">{proposalText}</div>
-          {stopText && (
-            <p className="mt-1 max-w-[72ch] text-sm leading-relaxed text-soft">{stopText}</p>
-          )}
+          {stopText && <Clamp text={stopText} className="mt-1 max-w-[72ch] text-sm leading-relaxed text-soft" />}
         </div>
       </div>
 
@@ -469,24 +478,27 @@ export function NextActionBar({
               key={b.label}
               kind={b.kind}
               disabled={b.disabled}
-              loading={busy}
+              loading={busy && b.onClick !== onPreview}
               title={b.title}
               onClick={b.onClick}
             >
+              {b.onClick === onPreview && <EyeIcon className="h-4 w-4" />}
               {b.label}
             </Button>
           ))}
         </div>
       )}
       </div>
-      <dl className="grid gap-x-6 gap-y-1 border-t border-black/5 bg-white px-5 py-4 text-sm sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-y-2.5">
-        {facts.map(([k, v]) => (
-          <Fragment key={k}>
-            <dt className="pt-1.5 text-xs font-medium text-muted first:pt-0 sm:pt-0.5">{k}</dt>
-            <dd className="leading-relaxed text-body">{v}</dd>
-          </Fragment>
-        ))}
-      </dl>
+      {facts.length > 0 && (
+        <dl className="grid gap-x-6 gap-y-1 border-t border-black/5 bg-white px-5 py-4 text-sm sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-y-2.5">
+          {facts.map(([k, v]) => (
+            <Fragment key={k}>
+              <dt className="pt-1.5 text-xs font-medium text-muted first:pt-0 sm:pt-0.5">{k}</dt>
+              <dd className="leading-relaxed text-body">{v}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      )}
     </div>
   )
 }
@@ -522,15 +534,6 @@ function causeText(inc: IncidentDetail): string {
   return `${short(c.field)} on ${c.object} was changed from ${c.previous_value ?? '?'} to ${c.current_value ?? '?'}${
     c.author ? ` by ${c.author}` : ''
   }${commit}.${tail}`
-}
-
-/** A plan step as an instruction: what it sets, where. */
-function stepText(s: PlanStep): string {
-  const f = s.params?.fields?.[0]
-  const more = (s.params?.fields?.length ?? 0) > 1 ? ` (and ${(s.params?.fields?.length ?? 1) - 1} more field)` : ''
-  if (f) return `${cap(actionLabel(s.kind))}: set ${short(f.field)} on ${s.target} back from ${f.from} to ${f.to}${more}.`
-  if (s.params?.do) return `${cap(actionLabel(s.kind))}${s.target ? ` on ${s.target}` : ''}: ${sentence(s.params.do)}`
-  return `${cap(actionLabel(s.kind))}${s.target ? ` on ${s.target}` : ''}.`
 }
 
 function handoffTo(inc: IncidentDetail): string {

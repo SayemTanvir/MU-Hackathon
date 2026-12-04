@@ -461,3 +461,5 @@ def test_the_postmortem_is_written_from_the_record_and_committed_next_to_the_fix
     log = client.get(f"/incidents/{iid}/git").json()
     assert log["commits"][0]["sha"] == out["commit"] and out["path"] in log["commits"][0]["files"]
     assert log["commits"][0]["author"] == ONCALL["actor"]
+    fix = next(c for c in log["commits"] if c["sha"] == inc["actions"]["ACT-1"]["git"]["commit"])
+    assert f'+"{cause["field"]}":"{cause["previous_value"]}"' in fix["diff"].replace(" ", "")  # each commit's change

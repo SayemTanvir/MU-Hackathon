@@ -23,11 +23,12 @@ import {
   UploadIcon,
   XIcon,
 } from './Icons'
+import { AnalysisView, type Analysis } from './components/AnalysisView'
 import GardenHealth from './components/GardenHealth'
 import Incident from './Incident'
 import { Tour } from './Tour'
-import type { ApiResult, IncidentSummary, Operator, ScenarioItem, SystemStatus } from './types'
-import { Button, SeverityBadge, StateBadge } from './ui'
+import type { ApiResult, IncidentSummary, Job, Operator, ScenarioItem, SystemStatus } from './types'
+import { Button, SeverityBadge, Spinner, StateBadge, stagger } from './ui'
 
 const ROLES = [
   { id: 'sre-oncall', label: 'sre-oncall (full control)' },
@@ -55,9 +56,29 @@ type QueueFilter = 'all' | 'sev1' | 'action' | 'resolved'
 
 const TOUR_DONE = 'twoleaf.tour.done'
 
-type Job = { status: 'pending' | 'claimed' | 'done' | 'failed'; attempts: number; ahead: number; note: string | null; incident: string | null }
 type Notice = { tone: 'progress' | 'ok' | 'error'; text: string; open?: string }
 const FOLLOW_LIMIT_S = 180 // a queued analysis still not finished after this long is reported, not waited on forever
+
+const STATE_WORDS: Record<string, string> = {
+  DETECTED: 'detected',
+  ATTRIBUTING: 'finding the cause',
+  ATTRIBUTED: 'cause named',
+  PLANNING: 'planning',
+  AWAITING_APPROVAL: 'awaiting approval',
+  EXECUTING: 'fixing now',
+  VERIFYING: 'checking the fix',
+  RESOLVED: 'resolved',
+  NEEDS_REVIEW: 'needs your answer',
+  ESCALATED: 'with an engineer',
+}
+const stateDot = (state: string) =>
+  state === 'RESOLVED'
+    ? 'bg-leaf-500'
+    : state === 'ESCALATED'
+      ? 'bg-clay-500'
+      : ['AWAITING_APPROVAL', 'NEEDS_REVIEW'].includes(state)
+        ? 'bg-sun-500'
+        : 'bg-mist-600'
 
 export default function App() {
   const [op, setOp] = useState<Operator>(loadOperator)
@@ -76,6 +97,16 @@ export default function App() {
   const [fault, setFault] = useState(false)
   const [replayingKey, setReplayingKey] = useState<string | null>(null) // the replay being sent right now
   const [replayNotice, setReplayNotice] = useState<Notice | null>(null)
+  // the analysis being followed, shown in the main area while it runs, then its incident opens
+  const [analysis, setAnalysis] = useState<Analysis | null>(null)
+  const [analysisShown, setAnalysisShown] = useState(false)
+  const shownRef = useRef(false)
+  const showAnalysis = (v: boolean) => {
+    shownRef.current = v
+    setAnalysisShown(v)
+  }
+  const lastRun = useRef<(() => Promise<boolean>) | null>(null) // "Try again" repeats it
+  const [confirmKey, setConfirmKey] = useState<string | null>(null) // the scenario whose incident is already there
   const following = useRef(0) // the job the notice follows; a newer replay takes over the notice
   const selectedRef = useRef(selected) // read by the job follower: did the user open something meanwhile?
   useEffect(() => {
@@ -149,7 +180,11 @@ export default function App() {
   }, [selected])
 
   useEffect(() => {
-    const onHash = () => setSelected(location.hash.slice(1) || null)
+    const onHash = () => {
+      setSelected(location.hash.slice(1) || null)
+      shownRef.current = false
+      setAnalysisShown(false)
+    }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
@@ -160,11 +195,6 @@ export default function App() {
     set.add('advanced-variants')
     return Array.from(set)
   }, [scenarios])
-
-  const scenarioIds = useMemo(
-    () => [...new Set(scenarios.filter((s) => s.reading === reading).map((s) => s.scenario))],
-    [scenarios, reading],
-  )
 
   // Self-triaging queue: sorted by severity (SEV-1 -> SEV-2 -> SEV-3 -> none), then newest updated_at
   const sortedIncidents = useMemo(() => {
@@ -185,36 +215,40 @@ export default function App() {
     })
   }, [incidents, filter])
 
-  // Analysis runs in the worker and takes from a second to half a minute (the AI is called): follow the job the
-  // server returned until it is done, then open its incident, unless the user has opened something else meanwhile.
+  // Analysis runs in the worker and takes from a second to half a minute (the AI is called). The job is followed
+  // here: its stages feed the analysis view, which opens the incident when it is done. If the user went elsewhere
+  // meanwhile, a notice says it is ready instead.
   const followJob = async (job: number, label: string) => {
     const me = ++following.current
-    const from = selectedRef.current
     const t0 = Date.now()
+    const track = (patch: Partial<Analysis>) => setAnalysis((a) => (a && me === following.current ? { ...a, ...patch } : a))
     while (me === following.current) {
       const r = await api<Job>(`/jobs/${job}`, 'GET', undefined, true)
       if (me !== following.current) return
       const secs = Math.round((Date.now() - t0) / 1000)
       const j = r.ok ? r.body : null
+      if (j) track({ status: j.status, ahead: j.ahead, attempts: j.attempts, stages: j.progress ?? [], incident: j.incident, note: j.note })
       if (j?.status === 'done') {
         await refresh()
-        if (!j.incident) {
+        if (shownRef.current) {
+          setReplayNotice(null) // the analysis view shows the result and opens the incident
+        } else if (!j.incident) {
           setReplayNotice({ tone: 'ok', text: `${label} analysed: users are not failing, so no incident was opened.` })
-        } else if (selectedRef.current === from) {
-          setSelected(j.incident)
-          setMobileRailOpen(false)
-          setReplayNotice({ tone: 'ok', text: `${label} analysed: ${j.incident} is open.` })
         } else {
           setReplayNotice({ tone: 'ok', text: `${label} analysed: ${j.incident} is ready.`, open: j.incident })
         }
         return
       }
       if (j?.status === 'failed') {
-        setReplayNotice({ tone: 'error', text: `${label} could not be analysed: ${j.note || 'the worker gave up'}. The timeline of the incident, if any, has the details.` })
+        const text = `${label} could not be analysed: ${j.note || 'the worker gave up'}.`
+        track({ note: text })
+        setReplayNotice({ tone: 'error', text })
         return
       }
       if (secs > FOLLOW_LIMIT_S) {
-        setReplayNotice({ tone: 'error', text: `${label} is still queued after ${FOLLOW_LIMIT_S / 60} min: the worker may be stopped. It will open in the list when it finishes.` })
+        const text = `${label} is still queued after ${FOLLOW_LIMIT_S / 60} min: the worker may be stopped. It will open in the list when it finishes.`
+        track({ status: 'stalled', note: text })
+        setReplayNotice({ tone: 'error', text })
         return
       }
       const where = !j
@@ -227,22 +261,47 @@ export default function App() {
               ? `queued behind ${j.ahead} other job${j.ahead === 1 ? '' : 's'}`
               : 'waiting for the worker'
       setReplayNotice({ tone: 'progress', text: `${label}: ${where}… ${secs} s` })
-      await new Promise((done) => setTimeout(done, 1000))
+      await new Promise((done) => setTimeout(done, 700))
     }
+  }
+
+  // open an incident (or Garden health): the analysis view steps aside
+  const go = (id: string | null) => {
+    setSelected(id)
+    showAnalysis(false)
+    setMobileRailOpen(false)
+    setConfirmKey(null)
+  }
+
+  const startAnalysis = (key: string, scenario: string, title: string | null | undefined, readingLabel: string) => {
+    following.current++ // stop following an older replay: this one takes the view and the notice
+    setAnalysis({ key, scenario, title, readingLabel, status: 'sending', ahead: 0, attempts: 0, stages: [], incident: null, note: null, t0: Date.now() })
+    showAnalysis(true)
+    setMobileRailOpen(false)
+    setConfirmKey(null)
+    window.scrollTo({ top: 0 })
+  }
+
+  const failAnalysis = (text: string) => {
+    setAnalysis((a) => (a ? { ...a, status: 'failed', note: text } : a))
+    setReplayNotice({ tone: 'error', text })
   }
 
   const replay = async (scenarioName: string, readingOverride?: string): Promise<boolean> => {
     const clean = scenarioName.trim()
     if (!clean || replayingKey) return false
     const targetReading = readingOverride ?? reading
-    const label = `${clean} (${READING_LABELS[targetReading] ?? targetReading})`
+    const readingLabel = READING_LABELS[targetReading] ?? targetReading
+    const label = `${clean} (${readingLabel})`
+    const title = scenarios.find((s) => s.scenario === clean && s.reading === targetReading)?.title
+    lastRun.current = () => replay(clean, targetReading)
     setReplayingKey(clean)
-    following.current++ // stop following an older replay: this one takes the notice
+    startAnalysis(`${clean}.${targetReading}`, clean, title, readingLabel)
     setReplayNotice({ tone: 'progress', text: `${label}: sending…` })
     const r = await api<{ job: number }>(`/replay/${encodeURIComponent(clean)}?reading=${encodeURIComponent(targetReading)}${fault ? '&agent=fault' : ''}`, 'POST')
     setReplayingKey(null)
     if (!r.ok) {
-      setReplayNotice({ tone: 'error', text: describeApiError(r.body).headline })
+      failAnalysis(describeApiError(r.body).headline)
       return false
     }
     void followJob(r.body.job, label)
@@ -257,15 +316,39 @@ export default function App() {
       setReplayNotice({ tone: 'error', text: `${file.name} is not valid JSON.` })
       return
     }
-    following.current++
+    lastRun.current = async () => {
+      await uploadFixture(file)
+      return true
+    }
+    startAnalysis(file.name, file.name, file.name, 'uploaded telemetry')
     setReplayNotice({ tone: 'progress', text: `${file.name}: sending…` })
     const r = await api<{ job: number }>('/observations', 'POST', parsed)
     if (!r.ok) {
-      setReplayNotice({ tone: 'error', text: describeApiError(r.body).headline })
+      failAnalysis(describeApiError(r.body).headline)
       return
     }
     void followJob(r.body.job, file.name)
   }
+
+  // the incident a scenario already has: the open one, else the newest resolved one
+  const incidentFor = (key: string) => {
+    const mine = incidents.filter((i) => i.scenario_key === key)
+    return (
+      mine.find((i) => i.state !== 'RESOLVED') ??
+      [...mine].sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))[0] ??
+      null
+    )
+  }
+  const pickScenario = (s: ScenarioItem) => {
+    const key = `${s.scenario}.${s.reading}`
+    if (incidentFor(key)) setConfirmKey((k) => (k === key ? null : key)) // ask: open it, or analyse again?
+    else void replay(s.scenario, s.reading)
+  }
+  const scenarioItems = useMemo(() => {
+    const seen = new Set<string>()
+    return scenarios.filter((s) => s.reading === reading && !seen.has(s.scenario) && !!seen.add(s.scenario))
+  }, [scenarios, reading])
+  const analysing = !!analysis && ['sending', 'pending', 'claimed'].includes(analysis.status)
 
   const setAutonomy = async (level: string) => {
     setStatus((s) => (s ? { ...s, autonomy: level } : s)) // show the choice now, the server confirms below
@@ -279,7 +362,7 @@ export default function App() {
     if (!selected) {
       const pick = incidents.find((i) => i.state !== 'RESOLVED') ?? incidents[0]
       if (!pick) return
-      setSelected(pick.id)
+      go(pick.id)
     }
     setTour(true)
   }
@@ -333,45 +416,57 @@ export default function App() {
       )}
 
       {showTour && <Tour onClose={endTour} />}
-      {replayNotice && (
-        <div
-          role={replayNotice.tone === 'error' ? 'alert' : 'status'}
-          className={`fixed bottom-4 left-1/2 z-50 flex w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 items-start gap-2.5 rounded-xl px-3.5 py-2.5 text-sm shadow-pop ring-1 ${
-            replayNotice.tone === 'error' ? 'bg-clay-50 text-clay-800 ring-clay-200' : 'bg-white text-body ring-line'
-          }`}
-        >
-          {replayNotice.tone === 'progress' ? (
-            <span className="mt-1.5 h-2 w-2 shrink-0 animate-pulse rounded-full bg-mist-600" aria-hidden="true" />
-          ) : replayNotice.tone === 'ok' ? (
-            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-leaf-600" aria-hidden="true" />
-          ) : (
-            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-clay-600" />
-          )}
-          <span className="min-w-0 flex-1">{replayNotice.text}</span>
-          {replayNotice.open && (
-            <button
-              type="button"
-              onClick={() => {
-                setSelected(replayNotice.open!)
-                setReplayNotice(null)
-              }}
-              className="shrink-0 cursor-pointer rounded-lg px-2 py-0.5 text-sm font-semibold text-leaf-700 hover:bg-wash"
-            >
-              Open
-            </button>
-          )}
-          {replayNotice.tone !== 'progress' && (
-            <button
-              type="button"
-              onClick={() => setReplayNotice(null)}
-              aria-label="Dismiss"
-              className="-mr-1 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-wash hover:text-ink"
-            >
-              <XIcon className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      )}
+      {/* notices sit in one place at the bottom: replay progress here, an incident's action results join it */}
+      <div id="toast-host" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4">
+        {replayNotice && !analysisShown && (
+          <div
+            role={replayNotice.tone === 'error' ? 'alert' : 'status'}
+            className={`pointer-events-auto animate-rise-in flex w-[min(30rem,100%)] items-start gap-2.5 rounded-xl px-3.5 py-2.5 text-sm shadow-pop ring-1 ${
+              replayNotice.tone === 'error' ? 'bg-clay-50 text-clay-800 ring-clay-200' : 'bg-white text-body ring-line'
+            }`}
+          >
+            {replayNotice.tone === 'progress' ? (
+              <Spinner className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mist-600" />
+            ) : replayNotice.tone === 'ok' ? (
+              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-leaf-600" aria-hidden="true" />
+            ) : (
+              <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-clay-600" />
+            )}
+            <span className="min-w-0 flex-1">{replayNotice.text}</span>
+            {replayNotice.tone === 'progress' && analysis && (
+              <button
+                type="button"
+                onClick={() => showAnalysis(true)}
+                className="shrink-0 cursor-pointer rounded-lg px-2 py-0.5 text-sm font-semibold text-leaf-700 hover:bg-wash"
+              >
+                Watch
+              </button>
+            )}
+            {replayNotice.open && (
+              <button
+                type="button"
+                onClick={() => {
+                  go(replayNotice.open!)
+                  setReplayNotice(null)
+                }}
+                className="shrink-0 cursor-pointer rounded-lg px-2 py-0.5 text-sm font-semibold text-leaf-700 hover:bg-wash"
+              >
+                Open
+              </button>
+            )}
+            {replayNotice.tone !== 'progress' && (
+              <button
+                type="button"
+                onClick={() => setReplayNotice(null)}
+                aria-label="Dismiss"
+                className="-mr-1 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-wash hover:text-ink"
+              >
+                <XIcon className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Top Command Bar */}
       <header className="z-30 sm:sticky sm:top-0 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-white/95 px-4 py-2.5 backdrop-blur-sm">
@@ -386,7 +481,7 @@ export default function App() {
           </button>
           <button
             type="button"
-            onClick={() => setSelected(null)}
+            onClick={() => go(null)}
             className="flex items-center gap-2.5 text-left focus-visible:rounded-lg"
           >
             <TwoleafLogo className="h-8 w-8 shrink-0" />
@@ -557,20 +652,71 @@ export default function App() {
                   </select>
                 </div>
 
-                {scenarioIds.length > 0 ? (
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {scenarioIds.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        disabled={!!replayingKey}
-                        onClick={() => replay(s)}
-                        className="min-h-[36px] rounded-lg bg-wash px-2 font-mono text-xs font-medium text-body ring-1 ring-line-strong transition-colors hover:bg-line hover:text-ink disabled:opacity-50"
-                      >
-                        {replayingKey === s ? '…' : s}
-                      </button>
-                    ))}
-                  </div>
+                {scenarioItems.length > 0 ? (
+                  <ul className="-mx-1.5 max-h-[min(44vh,24rem)] space-y-0.5 overflow-y-auto px-1.5 py-0.5" aria-label="Scenarios">
+                    {scenarioItems.map((s, i) => {
+                      const key = `${s.scenario}.${s.reading}`
+                      const inc = incidentFor(key)
+                      const here = analysing && analysis?.key === key
+                      const short = s.scenario.length <= 3
+                      const asking = confirmKey === key && !!inc
+                      return (
+                        <li key={key} style={stagger(Math.min(i, 12))} className="animate-rise-in">
+                          <button
+                            type="button"
+                            disabled={!!replayingKey}
+                            onClick={() => pickScenario(s)}
+                            aria-expanded={inc ? asking : undefined}
+                            title={inc ? `${inc.id} already exists for this scenario: choose to open it or analyse again` : 'Replay this scenario: TWOLEAF analyses it and opens an incident'}
+                            className={`group flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors duration-150 hover:bg-wash disabled:cursor-wait disabled:opacity-60 ${
+                              asking || here ? 'bg-wash ring-1 ring-line-strong' : ''
+                            }`}
+                          >
+                            <span
+                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ring-1 transition-colors duration-150 ${
+                                here ? 'bg-mist-50 text-mist-700 ring-mist-200' : 'bg-white text-leaf-700 ring-line-strong group-hover:ring-leaf-400'
+                              }`}
+                            >
+                              {here ? <Spinner className="h-3.5 w-3.5" /> : short ? s.scenario : i + 1}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[13px] font-medium leading-5 text-ink">{s.title ?? s.scenario}</span>
+                              <span className="flex items-center gap-1.5 truncate text-xs text-muted">
+                                {inc && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${stateDot(inc.state)}`} aria-hidden="true" />}
+                                <span className="truncate">
+                                  {!short && `${s.scenario} · `}
+                                  {here ? 'analysing now…' : inc ? `${inc.id} · ${STATE_WORDS[inc.state] ?? inc.state.toLowerCase()}` : 'not replayed yet'}
+                                </span>
+                              </span>
+                            </span>
+                          </button>
+                          {asking && inc && (
+                            <div className="animate-rise-in mx-1 mb-1.5 mt-1 rounded-xl bg-white p-3 text-xs leading-relaxed text-body shadow-card ring-1 ring-line-strong">
+                              {inc.state !== 'RESOLVED' ? (
+                                <p>
+                                  <strong className="font-semibold text-ink">{inc.id}</strong> already handles this scenario ({STATE_WORDS[inc.state] ?? inc.state}).
+                                  Analysing again re-reads the same telemetry and refreshes {inc.id}: it never opens a second incident.
+                                </p>
+                              ) : (
+                                <p>
+                                  This scenario was resolved as <strong className="font-semibold text-ink">{inc.id}</strong>. Replaying it opens a
+                                  new incident from the same telemetry.
+                                </p>
+                              )}
+                              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                                <Button size="sm" kind="primary" onClick={() => go(inc.id)}>
+                                  Open {inc.id}
+                                </Button>
+                                <Button size="sm" kind="secondary" onClick={() => void replay(s.scenario, s.reading)}>
+                                  {inc.state !== 'RESOLVED' ? 'Analyse again' : 'Replay as new'}
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
                 ) : (
                   <p className="text-xs text-muted">
                     Enter any fixture name in <span className="font-mono text-body">{reading}</span> below to replay it.
@@ -701,10 +847,7 @@ export default function App() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => {
-                      setSelected(item.id)
-                      setMobileRailOpen(false)
-                    }}
+                    onClick={() => go(item.id)}
                     className={`block w-full border-b border-line px-4 py-3 text-left transition-colors ${
                       isSelected ? 'bg-wash' : 'hover:bg-wash'
                     }`}
@@ -737,7 +880,15 @@ export default function App() {
 
         {/* Main Incident Command Canvas */}
         <main className="min-w-0 flex-1 pb-12">
-          {selected ? (
+          {analysis && analysisShown ? (
+            <AnalysisView
+              key={analysis.t0}
+              a={analysis}
+              onOpen={(id) => go(id)}
+              onBack={() => showAnalysis(false)}
+              onRetry={() => void lastRun.current?.()}
+            />
+          ) : selected ? (
             <Incident
               key={selected}
               id={selected}
@@ -747,7 +898,7 @@ export default function App() {
               platformAutonomy={status?.autonomy ?? 'L2'}
             />
           ) : (
-            <GardenHealth op={op} status={status} scenarios={scenarios} onOpen={(id) => setSelected(id)} onQuickReplay={replay} onTour={startTour} />
+            <GardenHealth op={op} status={status} scenarios={scenarios} onOpen={(id) => go(id)} onQuickReplay={replay} onTour={startTour} />
           )}
         </main>
 

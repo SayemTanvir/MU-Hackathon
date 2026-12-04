@@ -13,26 +13,31 @@ const STEPS: Step[] = [
   {
     target: 'summary',
     title: 'What to do now',
-    body: 'This card answers four questions in plain words: what is wrong, why, what fixes it and who acts next. If it shows a button, that is the one thing to press. Everything below it is the proof.',
+    body: 'Where the incident stands, in one sentence, and the one button to press next. Before approving a fix you can preview it: a dry run measures what it would do without changing anything.',
   },
   {
     target: 'observe',
-    title: '1 · What is happening',
-    body: 'How many users are failing right now, counted from the stored traffic and compared with the goal. This is what users feel, not a server metric.',
+    title: '1 · The issue',
+    body: 'How many users are failing right now, counted from the stored traffic and compared with the goal. Each box opens into its proof with a click.',
   },
   {
     target: 'why',
-    title: '2 · Why it happened',
+    title: '2 · The cause',
     body: 'TWOLEAF matches the failure against recorded changes (Git commits, GitOps, Kubernetes and feature flags) and names the one that explains it, with who made it and when. Changes that do not fit are listed as ruled out. When the evidence is not clear, it asks you instead of guessing.',
   },
   {
+    target: 'ai',
+    title: '3 · What the AI did',
+    body: 'Models read the error logs and commit messages, and an agent cross-checks the cause against the evidence. Open the box to see what they read, what they concluded and which model answered. They only propose.',
+  },
+  {
     target: 'plan',
-    title: '3 · The fix',
+    title: '4 · The fix',
     body: 'The smallest safe step comes first. The AI only proposes it: 8 safety checks in code decide whether it may run, for example "a person changed this a minute ago", "a controller is already fixing it" or "too many users would be affected".',
   },
   {
     target: 'verify',
-    title: '4 · Did the fix work?',
+    title: '5 · Did the fix work?',
     body: 'After a fix, TWOLEAF checks two things separately: the cause is gone, and users have recovered. The incident can only close when both are true.',
   },
   {

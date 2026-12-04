@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { api, canRole, describeApiError, fmtTime, rolesFor, usePoll } from './api'
 import { AttributionSection } from './components/AttributionSection'
 import { DetailsSection } from './components/DetailsSection'
+import { GitTimeline, PostmortemCard } from './components/GitTimeline'
 import { LifecycleTrack, NextActionBar } from './components/LifecycleAndCommandBar'
 import { ObserveSection } from './components/ObserveSection'
 import { RecoveryPlanSection, VerificationSection } from './components/PlanAndVerifySection'
+import { AiSection, BlastMap, FixPreviewCard, FixProgress, primaryStep, ranStep, StoryTiles, type TileId } from './components/Story'
 import { AlertIcon, CheckIcon, XIcon } from './Icons'
 import type { ApiResult, IncidentDetail, Operator, PlanStep } from './types'
-import { SeverityBadge, SkeletonBlock, StateBadge } from './ui'
+import { SeverityBadge, SkeletonBlock, StateBadge, stagger } from './ui'
 
 export default function Incident({
   id,
@@ -29,6 +32,8 @@ export default function Incident({
   const [busy, setBusy] = useState(false)
   const [keys, setKeys] = useState<Record<string, string>>({})
   const [closeNote, setCloseNote] = useState('')
+  const [tile, setTile] = useState<TileId | null>(null) // the box opened into its proof
+  const [previewFor, setPreviewFor] = useState<string | null>(null) // "Preview" pressed: run that dry run once
 
   const seq = useRef(0) // only the newest load is shown: a late answer (or one for the last incident) is dropped
   const load = useCallback(async () => {
@@ -47,7 +52,19 @@ export default function Incident({
     }
   }, [id])
 
-  usePoll(load, 2000)
+  // while a fix runs, look more often: the steps (queued, applied, measured) appear as they happen
+  const fast = inc?.state === 'EXECUTING' || (inc?.state === 'VERIFYING' && !inc?.verification)
+  usePoll(load, fast ? 800 : 2000)
+
+  // an opened box brings its proof into view (below the fold on a phone)
+  useEffect(() => {
+    if (!tile) return
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const t = requestAnimationFrame(() =>
+      document.getElementById(`panel-${tile}`)?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' }),
+    )
+    return () => cancelAnimationFrame(t)
+  }, [tile])
 
   // a platform switch (autonomy, kill switch) changes what this plan allows: show it now, not on the next poll
   useEffect(() => {
@@ -110,10 +127,32 @@ export default function Incident({
   const keyFor = (s: PlanStep) => keys[s.id] ?? `${inc.id}-${s.id}-v${inc.plan_version}`
   const canSetAutonomy = canRole(op.role, 'set_autonomy')
 
+  const ran = ranStep(inc)
+  const next = ['AWAITING_APPROVAL', 'PLANNING'].includes(inc.state) && !ran ? primaryStep(inc) : null
+  const toggle = (id: TileId) => setTile((t) => (t === id ? null : id))
+  const preview = (stepId: string) => {
+    setPreviewFor(stepId)
+    setTile('plan')
+  }
+  const panel =
+    tile === 'observe' ? (
+      <ObserveSection inc={inc} />
+    ) : tile === 'why' ? (
+      <AttributionSection inc={inc} op={op} onAct={act} busy={busy} />
+    ) : tile === 'ai' ? (
+      <AiSection inc={inc} />
+    ) : tile === 'plan' ? (
+      <div className="space-y-4">
+        {next && <FixPreviewCard key={next.id} inc={inc} step={next} auto={previewFor === next.id} />}
+        <RecoveryPlanSection inc={inc} op={op} keys={keys} setKeys={setKeys} onAct={act} busy={busy} />
+        <VerificationSection inc={inc} op={op} closeNote={closeNote} setCloseNote={setCloseNote} onAct={act} busy={busy} />
+      </div>
+    ) : null
+
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-5 sm:p-6">
+    <div className="mx-auto max-w-5xl space-y-4 p-4 sm:space-y-5 sm:p-6">
       {/* Incident Header */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <header style={stagger(0)} className="animate-rise-in flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span title={an.severity?.reason}>
@@ -127,7 +166,6 @@ export default function Incident({
           </div>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink">{inc.title}</h1>
         </div>
-
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <label
             className="flex items-center gap-2 rounded-lg bg-white px-3 py-1.5 text-soft ring-1 ring-line"
@@ -163,50 +201,41 @@ export default function Incident({
         </div>
       </header>
 
-      {/* Visible Lifecycle Path */}
-      <LifecycleTrack state={inc.state} />
+      <div style={stagger(1)} className="animate-rise-in">
+        <LifecycleTrack state={inc.state} />
+      </div>
 
-      {/* One Obvious Next Action Bar */}
-      <NextActionBar
-        inc={inc}
-        op={op}
-        keyFor={keyFor}
-        closeNote={closeNote}
-        onAct={act}
-        busy={busy}
-        killSwitch={killSwitch}
-      />
+      {/* the one thing to do now */}
+      <div style={stagger(2)} className="animate-rise-in">
+        <NextActionBar
+          inc={inc}
+          op={op}
+          keyFor={keyFor}
+          closeNote={closeNote}
+          onAct={act}
+          busy={busy}
+          killSwitch={killSwitch}
+          onPreview={next ? () => preview(next.id) : undefined}
+        />
+      </div>
 
-      {/* Action feedback toast/banner (plain words, never raw JSON dump) */}
-      {last && <ActionFeedback r={last} onClose={() => setLast(null)} />}
+      {/* a running fix, step by step */}
+      <FixProgress inc={inc} onGit={() => document.getElementById('git-timeline')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
 
-      {/* 1. What is happening */}
-      <ObserveSection inc={inc} />
+      {/* action results join the replay notices at the bottom of the screen */}
+      {last && document.getElementById('toast-host') && createPortal(<ActionFeedback r={last} onClose={() => setLast(null)} />, document.getElementById('toast-host')!)}
 
-      {/* 2. Why it happened + Discriminator + Sources + Quarantine + Ruled Out + Blast Radius */}
-      <AttributionSection inc={inc} op={op} onAct={act} busy={busy} />
+      <div style={stagger(3)} className="animate-rise-in">
+        <BlastMap inc={inc} />
+      </div>
 
-      {/* 3. What TWOLEAF proposes & 8-Guard Safety Chain */}
-      <RecoveryPlanSection
-        inc={inc}
-        op={op}
-        keys={keys}
-        setKeys={setKeys}
-        onAct={act}
-        busy={busy}
-      />
+      {/* four boxes with what matters; each opens into its proof */}
+      <StoryTiles inc={inc} open={tile} onToggle={toggle} panel={panel} />
 
-      {/* 4. Verification (Cause removed vs Symptom resolved) & Closure */}
-      <VerificationSection
-        inc={inc}
-        op={op}
-        closeNote={closeNote}
-        setCloseNote={setCloseNote}
-        onAct={act}
-        busy={busy}
-      />
+      <GitTimeline inc={inc} />
+      <PostmortemCard inc={inc} op={op} onDone={() => void load()} />
 
-      {/* 5. Details on Demand: Evidence & Queries, AI Trajectory, Readable Timeline */}
+      {/* Details on demand: evidence and queries, the AI trajectory, the readable timeline */}
       <div data-tour="details" className="space-y-4">
         <DetailsSection
           inc={inc}
@@ -257,11 +286,9 @@ function ActionFeedback({ r, onClose }: { r: ApiResult & { note?: string }; onCl
 
   return (
     <div
-      role="status"
-      className={`animate-state-settle rounded-xl border px-4 py-3 text-sm ${
-        r.ok
-          ? 'border-leaf-200 bg-leaf-50 text-leaf-800'
-          : 'border-clay-200 bg-clay-50 text-clay-800'
+      role={r.ok ? 'status' : 'alert'}
+      className={`pointer-events-auto animate-rise-in w-[min(32rem,100%)] rounded-xl px-4 py-3 text-sm shadow-pop ring-1 ${
+        r.ok ? 'bg-white text-leaf-800 ring-leaf-200' : 'bg-clay-50 text-clay-800 ring-clay-200'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -280,7 +307,7 @@ function ActionFeedback({ r, onClose }: { r: ApiResult & { note?: string }; onCl
                   </span>
                 ) : b.status === 'queued' ? (
                   <span>
-                    <strong>Action queued for the worker</strong> (job #{b.job}). TWOLEAF will apply the change and replay telemetry to verify recovery.
+                    <strong>Fix queued</strong> (job #{b.job}). Follow it on the page: applied, committed to Git where the change was made in Git, then measured on the stored traffic.
                   </span>
                 ) : (
                   <span>{r.note ?? <><strong>Done.</strong> {r.method} {r.path}</>}</span>
