@@ -1,5 +1,6 @@
 """Composition root: reads config/*.yaml and .env, builds the adapters and hands them to the core service."""
 
+import copy
 import os
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -30,10 +31,18 @@ def load_env(path: Path = ROOT / ".env") -> None:
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
+_CONFIG_NAMES = ("slo", "policy", "agent", "mechanisms")
+_config_cache: dict = {}
+
+
 def read_config() -> dict:
-    c = {name: yaml.safe_load((ROOT / f"config/{name}.yaml").read_text())
-         for name in ("slo", "policy", "agent", "mechanisms")}
-    return c
+    """The four config files, parsed again only when one of them changes on disk (edits still apply live).
+    Parsing on every call cost ~6 ms per incident and made GET /incidents take seconds under load."""
+    stamp = tuple((ROOT / f"config/{n}.yaml").stat().st_mtime_ns for n in _CONFIG_NAMES)
+    if _config_cache.get("stamp") != stamp:
+        _config_cache.update(stamp=stamp, cfg={n: yaml.safe_load((ROOT / f"config/{n}.yaml").read_text())
+                                               for n in _CONFIG_NAMES})
+    return copy.deepcopy(_config_cache["cfg"])  # callers may adjust their copy
 
 
 class SystemClock:

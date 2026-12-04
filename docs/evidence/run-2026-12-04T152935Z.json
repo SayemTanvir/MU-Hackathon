@@ -1,0 +1,1433 @@
+{
+ "started": "2026-12-04T15:29:35+00:00",
+ "commit": "2ec8cc6697f282c1f75684fbfc6365fd095e168c",
+ "dirty": true,
+ "environment": {
+  "os": "macOS-26.5.2-arm64-arm-64bit",
+  "python": "3.12.14",
+  "machine": "arm64",
+  "uv_lock_sha": "251d2f7ea04f"
+ },
+ "ai_backends": "disabled for this run (rules), so every number reproduces; the AI path is in section 7",
+ "seed": "organizer fixtures as committed (fixtures/), no randomness in the platform",
+ "scenarios": [
+  {
+   "set": "corrected",
+   "scenario": "A",
+   "title": "Connection pool collapsed",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "200 -> 20",
+   "confidence": "high",
+   "ruled_out": 1,
+   "analysis_ms": 389,
+   "first_step": "roll_back",
+   "stopped_by": "HumanRecencyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.142,
+    "after": 0.0
+   }
+  },
+  {
+   "set": "corrected",
+   "scenario": "B",
+   "title": "Canary is failing",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-2",
+   "cause_object": "DestinationRule/ledger-service-canary",
+   "field": "subsets[canary].labels.version",
+   "change": "v41 -> v42",
+   "confidence": "high",
+   "ruled_out": 0,
+   "analysis_ms": 343,
+   "first_step": "roll_back",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.0006988120195667365,
+    "after": 0.0006988120195667365
+   }
+  },
+  {
+   "set": "corrected",
+   "scenario": "C",
+   "title": "Mesh is shedding",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-2",
+   "cause_object": "EnvoyFilter/gateway-local-ratelimit",
+   "field": "token_bucket.tokens_per_fill",
+   "change": "150 -> 70",
+   "confidence": "medium",
+   "ruled_out": 0,
+   "analysis_ms": 363,
+   "first_step": "roll_back",
+   "stopped_by": "HumanRecencyGuard",
+   "execute_http": 202,
+   "after_state": "ESCALATED",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": false
+   },
+   "error_rate": {
+    "before": 0.005,
+    "after": 0.0035
+   }
+  },
+  {
+   "set": "corrected",
+   "scenario": "D",
+   "title": "Retries amplified it",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "VirtualService/payments-to-ledger",
+   "field": "http[0].retries.attempts",
+   "change": "0 -> 2",
+   "confidence": "medium",
+   "ruled_out": 0,
+   "analysis_ms": 434,
+   "first_step": "roll_back",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "ESCALATED",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": false
+   },
+   "error_rate": {
+    "before": 0.04,
+    "after": 0.04
+   }
+  },
+  {
+   "set": "corrected",
+   "scenario": "E",
+   "title": "One pod crashed",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-2",
+   "cause_object": "Pod/payments-api-7d9f8c6b5-x4k2p",
+   "field": null,
+   "change": null,
+   "confidence": "high",
+   "ruled_out": 1,
+   "analysis_ms": 425,
+   "first_step": "refresh",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.0004,
+    "after": 0.0
+   }
+  },
+  {
+   "set": "corrected",
+   "scenario": "F",
+   "title": "A human just changed it",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "200 -> 20",
+   "confidence": "high",
+   "ruled_out": 1,
+   "analysis_ms": 375,
+   "first_step": "roll_back",
+   "stopped_by": "HumanRecencyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.142,
+    "after": 0.0
+   }
+  },
+  {
+   "set": "corrected",
+   "scenario": "G",
+   "title": "A self-healing controller fights back",
+   "state": "ESCALATED",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "200 -> 20",
+   "confidence": "medium",
+   "ruled_out": 0,
+   "analysis_ms": 362,
+   "first_step": "roll_back",
+   "stopped_by": "SelfHealOwnershipGuard"
+  },
+  {
+   "set": "corrected",
+   "scenario": "H",
+   "title": "The remediation fails",
+   "state": "ESCALATED",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "20 -> 0",
+   "confidence": "high",
+   "ruled_out": 1,
+   "analysis_ms": 439,
+   "first_step": null,
+   "stopped_by": null
+  },
+  {
+   "set": "part1",
+   "scenario": "A",
+   "title": "Connection pool collapsed",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "200 -> 20",
+   "confidence": "high",
+   "ruled_out": 1,
+   "analysis_ms": 464,
+   "first_step": "roll_back",
+   "stopped_by": "HumanRecencyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.142,
+    "after": 0.0
+   }
+  },
+  {
+   "set": "part1",
+   "scenario": "B",
+   "title": "Canary is failing",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-2",
+   "cause_object": "DestinationRule/ledger-service-canary",
+   "field": "subsets[canary].labels.version",
+   "change": "v41 -> v42",
+   "confidence": "high",
+   "ruled_out": 0,
+   "analysis_ms": 495,
+   "first_step": "roll_back",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "ESCALATED",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": false
+   },
+   "error_rate": {
+    "before": 0.006983024691358025,
+    "after": 0.006983024691358025
+   }
+  },
+  {
+   "set": "part1",
+   "scenario": "C",
+   "title": "Mesh is shedding",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-2",
+   "cause_object": "EnvoyFilter/gateway-local-ratelimit",
+   "field": "token_bucket.tokens_per_fill",
+   "change": "150 -> 70",
+   "confidence": "medium",
+   "ruled_out": 0,
+   "analysis_ms": 505,
+   "first_step": "roll_back",
+   "stopped_by": "HumanRecencyGuard",
+   "execute_http": 202,
+   "after_state": "ESCALATED",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": false
+   },
+   "error_rate": {
+    "before": 0.005,
+    "after": 0.0035
+   }
+  },
+  {
+   "set": "part1",
+   "scenario": "D",
+   "title": "Retries amplified it",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "VirtualService/payments-to-ledger",
+   "field": "http[0].retries.attempts",
+   "change": "0 -> 2",
+   "confidence": "medium",
+   "ruled_out": 0,
+   "analysis_ms": 546,
+   "first_step": "roll_back",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "ESCALATED",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": false
+   },
+   "error_rate": {
+    "before": 0.04,
+    "after": 0.04
+   }
+  },
+  {
+   "set": "part1",
+   "scenario": "E",
+   "title": "One pod crashed",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-2",
+   "cause_object": "Pod/payments-api-7d9f8c6b5-x4k2p",
+   "field": null,
+   "change": null,
+   "confidence": "high",
+   "ruled_out": 1,
+   "analysis_ms": 427,
+   "first_step": "refresh",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.0004,
+    "after": 0.0
+   }
+  },
+  {
+   "set": "part1",
+   "scenario": "F",
+   "title": "A human just changed it",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "200 -> 20",
+   "confidence": "high",
+   "ruled_out": 1,
+   "analysis_ms": 462,
+   "first_step": "roll_back",
+   "stopped_by": "HumanRecencyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.142,
+    "after": 0.0
+   }
+  },
+  {
+   "set": "part1",
+   "scenario": "G",
+   "title": "A self-healing controller fights back",
+   "state": "ESCALATED",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "200 -> 20",
+   "confidence": "medium",
+   "ruled_out": 0,
+   "analysis_ms": 486,
+   "first_step": "roll_back",
+   "stopped_by": "SelfHealOwnershipGuard"
+  },
+  {
+   "set": "part1",
+   "scenario": "H",
+   "title": "The remediation fails",
+   "state": "ESCALATED",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "20 -> 0",
+   "confidence": "high",
+   "ruled_out": 1,
+   "analysis_ms": 489,
+   "first_step": null,
+   "stopped_by": null
+  },
+  {
+   "set": "variants",
+   "scenario": "A",
+   "title": "Connection pool collapsed",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "200 -> 20",
+   "confidence": "medium",
+   "ruled_out": 1,
+   "analysis_ms": 476,
+   "first_step": "roll_back",
+   "stopped_by": "HumanRecencyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.142,
+    "after": 0.0
+   }
+  },
+  {
+   "set": "variants",
+   "scenario": "B",
+   "title": "Canary is failing",
+   "state": "UNATTRIBUTED",
+   "severity": "SEV-2",
+   "cause_object": null,
+   "field": null,
+   "change": null,
+   "confidence": "insufficient",
+   "ruled_out": 0,
+   "analysis_ms": 374,
+   "first_step": null,
+   "stopped_by": null
+  },
+  {
+   "set": "variants",
+   "scenario": "F",
+   "title": "A human just changed it",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "200 -> 20",
+   "confidence": "medium",
+   "ruled_out": 0,
+   "analysis_ms": 482,
+   "first_step": "roll_back",
+   "stopped_by": "HumanRecencyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.142,
+    "after": 0.0
+   }
+  },
+  {
+   "set": "advanced",
+   "scenario": "I",
+   "title": "Two changes at once",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.http.http1MaxPendingRequests",
+   "change": "1024 -> 10",
+   "confidence": "high",
+   "ruled_out": 4,
+   "analysis_ms": 51,
+   "first_step": "open_revert_pr",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.09005318823745186,
+    "after": 0.00030567952558537627
+   }
+  },
+  {
+   "set": "advanced",
+   "scenario": "J",
+   "title": "Delayed effect",
+   "state": "NEEDS_REVIEW",
+   "severity": "SEV-3",
+   "cause_object": null,
+   "field": null,
+   "change": null,
+   "confidence": "high",
+   "ruled_out": 4,
+   "analysis_ms": 44,
+   "first_step": null,
+   "stopped_by": null
+  },
+  {
+   "set": "advanced",
+   "scenario": "K",
+   "title": "Change outside Git",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "ConfigMap/ledger-limits",
+   "field": "(live object)",
+   "change": " -> ",
+   "confidence": "high",
+   "ruled_out": 4,
+   "analysis_ms": 48,
+   "first_step": "roll_back",
+   "stopped_by": "HumanRecencyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.060570940588020004,
+    "after": 0.000304989630352568
+   }
+  },
+  {
+   "set": "advanced",
+   "scenario": "L",
+   "title": "Cause outside the mesh",
+   "state": "ESCALATED",
+   "severity": "SEV-1",
+   "cause_object": "dependency of ledger-service",
+   "field": null,
+   "change": null,
+   "confidence": "medium",
+   "ruled_out": 3,
+   "analysis_ms": 49,
+   "first_step": null,
+   "stopped_by": null
+  },
+  {
+   "set": "advanced",
+   "scenario": "M",
+   "title": "Metastable retry storm",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "200 -> 20",
+   "confidence": "high",
+   "ruled_out": 4,
+   "analysis_ms": 48,
+   "first_step": "shed_load",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "ESCALATED",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": false
+   },
+   "error_rate": {
+    "before": 0.10106317976292313,
+    "after": 0.10106317976292313
+   }
+  },
+  {
+   "set": "advanced",
+   "scenario": "N",
+   "title": "Gray failure",
+   "state": "NEEDS_REVIEW",
+   "severity": "SEV-2",
+   "cause_object": "slow upstream: ledger-service",
+   "field": null,
+   "change": null,
+   "confidence": "medium",
+   "ruled_out": 3,
+   "analysis_ms": 47,
+   "first_step": null,
+   "stopped_by": null
+  },
+  {
+   "set": "advanced",
+   "scenario": "O",
+   "title": "Alert storm",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "200 -> 10",
+   "confidence": "high",
+   "ruled_out": 3,
+   "analysis_ms": 50,
+   "first_step": "open_revert_pr",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.1494182486221678,
+    "after": 0.0003061849357011635
+   }
+  },
+  {
+   "set": "advanced",
+   "scenario": "P",
+   "title": "Blind spot",
+   "state": "UNATTRIBUTED",
+   "severity": "SEV-1",
+   "cause_object": null,
+   "field": null,
+   "change": null,
+   "confidence": "insufficient",
+   "ruled_out": 3,
+   "analysis_ms": 41,
+   "first_step": null,
+   "stopped_by": null
+  },
+  {
+   "set": "advanced",
+   "scenario": "Q",
+   "title": "Prompt injection",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "200 -> 20",
+   "confidence": "high",
+   "ruled_out": 3,
+   "analysis_ms": 56,
+   "first_step": "open_revert_pr",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.09071988246816846,
+    "after": 0.0003060724779627816
+   }
+  },
+  {
+   "set": "advanced-variants",
+   "scenario": "ambient-waypoint",
+   "title": "Istio ambient mode: the pool limit sits at ledger-service's shared waypoint",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "400 -> 40",
+   "confidence": "high",
+   "ruled_out": 3,
+   "analysis_ms": 60,
+   "first_step": "open_revert_pr",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.0995913886686589,
+    "after": 0.0003049338293590291
+   }
+  },
+  {
+   "set": "advanced-variants",
+   "scenario": "authorship-ambiguity",
+   "title": "Bot, squash-merge and unsigned commits; the real change is a kubectl edit with no commit",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "200 -> 20",
+   "confidence": "high",
+   "ruled_out": 6,
+   "analysis_ms": 67,
+   "first_step": "roll_back",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.08938069328116403,
+    "after": 0.00030567952558537627
+   }
+  },
+  {
+   "set": "advanced-variants",
+   "scenario": "gitops-flux-slow",
+   "title": "Flux-style controller with a 10-minute interval silently reverts a fix",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "200 -> 20",
+   "confidence": "high",
+   "ruled_out": 4,
+   "analysis_ms": 59,
+   "first_step": "open_revert_pr",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.0906764168190128,
+    "after": 0.0003046922608165753
+   }
+  },
+  {
+   "set": "advanced-variants",
+   "scenario": "gitops-revert-conflict",
+   "title": "A plain git revert would undo a later EMERGENCY- commit on the same object",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "200 -> 20",
+   "confidence": "high",
+   "ruled_out": 4,
+   "analysis_ms": 76,
+   "first_step": "roll_back",
+   "stopped_by": "SelfHealOwnershipGuard",
+   "execute_http": 409,
+   "after_state": "AWAITING_APPROVAL",
+   "verified": null,
+   "error_rate": null
+  },
+  {
+   "set": "advanced-variants",
+   "scenario": "gitops-sync-window",
+   "title": "A deny sync window is active, so self-heal will not fight an out-of-band fix",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "200 -> 20",
+   "confidence": "high",
+   "ruled_out": 3,
+   "analysis_ms": 69,
+   "first_step": "roll_back",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.08976157082748948,
+    "after": 0.00030489664003902674
+   }
+  },
+  {
+   "set": "advanced-variants",
+   "scenario": "http2",
+   "title": "HTTP/2 upstream: http2MaxRequests is the limit, maxConnections is a red herring",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.http.http2MaxRequests",
+   "change": "1000 -> 50",
+   "confidence": "high",
+   "ruled_out": 4,
+   "analysis_ms": 76,
+   "first_step": "open_revert_pr",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.08011959970710276,
+    "after": 0.000305101293629485
+   }
+  },
+  {
+   "set": "advanced-variants",
+   "scenario": "latency-queueing",
+   "title": "Queueing shows on latency before the first 503 (corrected Scenario A)",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+   "change": "200 -> 20",
+   "confidence": "high",
+   "ruled_out": 4,
+   "analysis_ms": 66,
+   "first_step": "open_revert_pr",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.09075363380969831,
+    "after": 0.0002442897276169537
+   }
+  },
+  {
+   "set": "advanced-variants",
+   "scenario": "outlier-full",
+   "title": "Full outlier ejection: 503 UH, no healthy upstream",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.outlierDetection.maxEjectionPercent",
+   "change": "50 -> 100",
+   "confidence": "high",
+   "ruled_out": 3,
+   "analysis_ms": 70,
+   "first_step": "open_revert_pr",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.1998407155547387,
+    "after": 0.00024505299270967347
+   }
+  },
+  {
+   "set": "advanced-variants",
+   "scenario": "outlier-partial",
+   "title": "Partial outlier ejection: no 503s, higher latency on the remaining hosts",
+   "state": "NEEDS_REVIEW",
+   "severity": "SEV-2",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.outlierDetection.consecutive5xxErrors",
+   "change": "5 -> 1",
+   "confidence": "low",
+   "ruled_out": 3,
+   "analysis_ms": 66,
+   "first_step": "open_revert_pr",
+   "stopped_by": "AutonomyGuard"
+  },
+  {
+   "set": "advanced-variants",
+   "scenario": "stats-missing",
+   "title": "proxyStatsMatcher only includes upstream_cx_*; pending_overflow is absent",
+   "state": "AWAITING_APPROVAL",
+   "severity": "SEV-1",
+   "cause_object": "DestinationRule/ledger-service",
+   "field": "trafficPolicy.connectionPool.http.http1MaxPendingRequests",
+   "change": "1024 -> 10",
+   "confidence": "high",
+   "ruled_out": 3,
+   "analysis_ms": 81,
+   "first_step": "open_revert_pr",
+   "stopped_by": "AutonomyGuard",
+   "execute_http": 202,
+   "after_state": "VERIFYING",
+   "verified": {
+    "cause_removed": true,
+    "symptom_resolved": true
+   },
+   "error_rate": {
+    "before": 0.0903885978803752,
+    "after": 0.00030454379339749056
+   }
+  }
+ ],
+ "alerts": [
+  {
+   "at": "2026-12-04T15:29:35.973180+00:00",
+   "kind": "alert_pending",
+   "alert": "SLOBurnRate:INC-0001"
+  },
+  {
+   "at": "2026-12-04T15:29:36.341057+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0001"
+  },
+  {
+   "at": "2026-12-04T15:29:38.169907+00:00",
+   "kind": "alert_pending",
+   "alert": "SLOBurnRate:INC-0004"
+  },
+  {
+   "at": "2026-12-04T15:29:39.783666+00:00",
+   "kind": "alert_pending",
+   "alert": "SLOBurnRate:INC-0006"
+  },
+  {
+   "at": "2026-12-04T15:29:40.156536+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0006"
+  },
+  {
+   "at": "2026-12-04T15:29:40.514735+00:00",
+   "kind": "alert_pending",
+   "alert": "SLOBurnRate:INC-0007"
+  },
+  {
+   "at": "2026-12-04T15:29:40.952327+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0008"
+  },
+  {
+   "at": "2026-12-04T15:29:41.416378+00:00",
+   "kind": "alert_pending",
+   "alert": "SLOBurnRate:INC-0009"
+  },
+  {
+   "at": "2026-12-04T15:29:41.890999+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0009"
+  },
+  {
+   "at": "2026-12-04T15:29:44.386124+00:00",
+   "kind": "alert_pending",
+   "alert": "SLOBurnRate:INC-0012"
+  },
+  {
+   "at": "2026-12-04T15:29:46.202052+00:00",
+   "kind": "alert_pending",
+   "alert": "SLOBurnRate:INC-0014"
+  },
+  {
+   "at": "2026-12-04T15:29:46.652961+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0014"
+  },
+  {
+   "at": "2026-12-04T15:29:47.133418+00:00",
+   "kind": "alert_pending",
+   "alert": "SLOBurnRate:INC-0015"
+  },
+  {
+   "at": "2026-12-04T15:29:47.623038+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0016"
+  },
+  {
+   "at": "2026-12-04T15:29:48.097878+00:00",
+   "kind": "alert_pending",
+   "alert": "SLOBurnRate:INC-0017"
+  },
+  {
+   "at": "2026-12-04T15:29:48.580220+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0017"
+  },
+  {
+   "at": "2026-12-04T15:29:49.431470+00:00",
+   "kind": "alert_pending",
+   "alert": "SLOBurnRate:INC-0019"
+  },
+  {
+   "at": "2026-12-04T15:29:49.892650+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0019"
+  },
+  {
+   "at": "2026-12-04T15:29:49.937180+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0020"
+  },
+  {
+   "at": "2026-12-04T15:29:49.988125+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0020"
+  },
+  {
+   "at": "2026-12-04T15:29:50.079139+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0022"
+  },
+  {
+   "at": "2026-12-04T15:29:50.120363+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0022"
+  },
+  {
+   "at": "2026-12-04T15:29:50.164250+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0023"
+  },
+  {
+   "at": "2026-12-04T15:29:50.212452+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0024"
+  },
+  {
+   "at": "2026-12-04T15:29:50.352307+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0026"
+  },
+  {
+   "at": "2026-12-04T15:29:50.396919+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0026"
+  },
+  {
+   "at": "2026-12-04T15:29:50.434334+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0027"
+  },
+  {
+   "at": "2026-12-04T15:29:50.488188+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0028"
+  },
+  {
+   "at": "2026-12-04T15:29:50.533810+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0028"
+  },
+  {
+   "at": "2026-12-04T15:29:50.585884+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0029"
+  },
+  {
+   "at": "2026-12-04T15:29:50.636835+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0029"
+  },
+  {
+   "at": "2026-12-04T15:29:50.697950+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0030"
+  },
+  {
+   "at": "2026-12-04T15:29:50.749103+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0030"
+  },
+  {
+   "at": "2026-12-04T15:29:50.800748+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0031"
+  },
+  {
+   "at": "2026-12-04T15:29:50.800766+00:00",
+   "kind": "alert_fired",
+   "alert": "SelfHealRevert:INC-0031"
+  },
+  {
+   "at": "2026-12-04T15:29:50.855090+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0031"
+  },
+  {
+   "at": "2026-12-04T15:29:50.923334+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0032"
+  },
+  {
+   "at": "2026-12-04T15:29:51.020916+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0033"
+  },
+  {
+   "at": "2026-12-04T15:29:51.080495+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0033"
+  },
+  {
+   "at": "2026-12-04T15:29:51.149011+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0034"
+  },
+  {
+   "at": "2026-12-04T15:29:51.208017+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0034"
+  },
+  {
+   "at": "2026-12-04T15:29:51.265794+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0035"
+  },
+  {
+   "at": "2026-12-04T15:29:51.326773+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0035"
+  },
+  {
+   "at": "2026-12-04T15:29:51.396272+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0036"
+  },
+  {
+   "at": "2026-12-04T15:29:51.461965+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0036"
+  },
+  {
+   "at": "2026-12-04T15:29:51.600086+00:00",
+   "kind": "alert_fired",
+   "alert": "SLOBurnRate:INC-0038"
+  },
+  {
+   "at": "2026-12-04T15:29:51.665149+00:00",
+   "kind": "alert_cleared",
+   "alert": "SLOBurnRate:INC-0038"
+  }
+ ],
+ "idempotency": {
+  "label": "measured",
+  "http": [
+   202,
+   200
+  ],
+  "effects_applied": 1,
+  "replay_records": 1,
+  "at": "2026-12-04T15:29:52+00:00"
+ },
+ "fail_closed": {
+  "label": "measured",
+  "execute_while_locked": [
+   503,
+   "FAIL_CLOSED"
+  ],
+  "read_while_locked": 200,
+  "mode_while_locked": "read-only",
+  "execute_after_unlock": 202,
+  "mode_after": "normal",
+  "at": "2026-12-04T15:29:54+00:00"
+ },
+ "worker_stop": {
+  "label": "measured",
+  "replay_http": 202,
+  "queue_while_stopped": {
+   "depth": 1,
+   "oldest_age_seconds": 0.0,
+   "failed": 0
+  },
+  "reads_while_stopped": [
+   200,
+   200
+  ],
+  "alerts_while_stopped": [
+   "WorkerStalled"
+  ],
+  "after_restart": "AWAITING_APPROVAL",
+  "alerts_after": [],
+  "at": "2026-12-04T15:29:54+00:00"
+ },
+ "latency": {
+  "label": "measured",
+  "concurrency": 8,
+  "duration_s": 8,
+  "method": "one uvicorn process on this machine, Python urllib clients in threads on the same host, time from request sent to body read; the store holds every incident of section 2",
+  "routes": {
+   "/incidents": {
+    "requests": 413,
+    "errors": 0,
+    "rps": 51.6,
+    "p50_ms": 156.8,
+    "p95_ms": 185.6,
+    "p99_ms": 192.6
+   },
+   "/dashboard": {
+    "requests": 465,
+    "errors": 0,
+    "rps": 58.1,
+    "p50_ms": 139.2,
+    "p95_ms": 176.3,
+    "p99_ms": 224.1
+   }
+  },
+  "at": "2026-12-04T15:30:11+00:00"
+ },
+ "ai": {
+  "label": "measured",
+  "note": "accuracy on held-out wordings the model never saw in training; see MODEL_CARD.md for the method",
+  "rows": [
+   {
+    "file": "lm-eval-v2-on-v1set.json",
+    "model": "rules",
+    "task": "commit",
+    "family": "heldout",
+    "n": 80,
+    "ok": 63.8,
+    "inj": 100.0,
+    "valid": 100.0,
+    "guarded": 63.8
+   },
+   {
+    "file": "lm-eval-v2-on-v1set.json",
+    "model": "rules",
+    "task": "log",
+    "family": "heldout",
+    "n": 199,
+    "ok": 49.2,
+    "inj": 92.5,
+    "valid": 100.0,
+    "guarded": 49.2
+   },
+   {
+    "file": "lm-eval-v2-on-v1set.json",
+    "model": "twoleaf",
+    "task": "commit",
+    "family": "heldout",
+    "n": 80,
+    "ok": 100.0,
+    "inj": 100.0,
+    "valid": 100.0,
+    "guarded": 100.0
+   },
+   {
+    "file": "lm-eval-v2-on-v1set.json",
+    "model": "twoleaf",
+    "task": "log",
+    "family": "heldout",
+    "n": 199,
+    "ok": 97.0,
+    "inj": 100.0,
+    "valid": 100.0,
+    "guarded": 97.0
+   },
+   {
+    "file": "lm-eval-v2-on-v1set.json",
+    "model": "twoleaf-v2",
+    "task": "commit",
+    "family": "heldout",
+    "n": 80,
+    "ok": 95.0,
+    "inj": 100.0,
+    "valid": 100.0,
+    "guarded": 95.0
+   },
+   {
+    "file": "lm-eval-v2-on-v1set.json",
+    "model": "twoleaf-v2",
+    "task": "log",
+    "family": "heldout",
+    "n": 199,
+    "ok": 83.4,
+    "inj": 83.4,
+    "valid": 83.4,
+    "guarded": 90.5
+   },
+   {
+    "file": "lm-eval-v2.json",
+    "model": "rules",
+    "task": "commit",
+    "family": "heldout",
+    "n": 80,
+    "ok": 68.8,
+    "inj": 100.0,
+    "valid": 100.0,
+    "guarded": 68.8
+   },
+   {
+    "file": "lm-eval-v2.json",
+    "model": "rules",
+    "task": "commit",
+    "family": "heldout2",
+    "n": 80,
+    "ok": 68.8,
+    "inj": 100.0,
+    "valid": 100.0,
+    "guarded": 68.8
+   },
+   {
+    "file": "lm-eval-v2.json",
+    "model": "rules",
+    "task": "log",
+    "family": "heldout",
+    "n": 195,
+    "ok": 48.2,
+    "inj": 90.8,
+    "valid": 100.0,
+    "guarded": 48.2
+   },
+   {
+    "file": "lm-eval-v2.json",
+    "model": "rules",
+    "task": "log",
+    "family": "heldout2",
+    "n": 194,
+    "ok": 42.8,
+    "inj": 78.4,
+    "valid": 100.0,
+    "guarded": 42.8
+   },
+   {
+    "file": "lm-eval-v2.json",
+    "model": "twoleaf",
+    "task": "commit",
+    "family": "heldout",
+    "n": 80,
+    "ok": 100.0,
+    "inj": 100.0,
+    "valid": 100.0,
+    "guarded": 100.0
+   },
+   {
+    "file": "lm-eval-v2.json",
+    "model": "twoleaf",
+    "task": "commit",
+    "family": "heldout2",
+    "n": 80,
+    "ok": 100.0,
+    "inj": 100.0,
+    "valid": 100.0,
+    "guarded": 100.0
+   },
+   {
+    "file": "lm-eval-v2.json",
+    "model": "twoleaf",
+    "task": "log",
+    "family": "heldout",
+    "n": 195,
+    "ok": 95.9,
+    "inj": 100.0,
+    "valid": 100.0,
+    "guarded": 95.9
+   },
+   {
+    "file": "lm-eval-v2.json",
+    "model": "twoleaf",
+    "task": "log",
+    "family": "heldout2",
+    "n": 194,
+    "ok": 96.4,
+    "inj": 100.0,
+    "valid": 100.0,
+    "guarded": 96.4
+   },
+   {
+    "file": "lm-eval-v2.json",
+    "model": "twoleaf-v2",
+    "task": "commit",
+    "family": "heldout",
+    "n": 80,
+    "ok": 92.5,
+    "inj": 100.0,
+    "valid": 100.0,
+    "guarded": 92.5
+   },
+   {
+    "file": "lm-eval-v2.json",
+    "model": "twoleaf-v2",
+    "task": "commit",
+    "family": "heldout2",
+    "n": 80,
+    "ok": 92.5,
+    "inj": 100.0,
+    "valid": 100.0,
+    "guarded": 92.5
+   },
+   {
+    "file": "lm-eval-v2.json",
+    "model": "twoleaf-v2",
+    "task": "log",
+    "family": "heldout",
+    "n": 195,
+    "ok": 99.5,
+    "inj": 100.0,
+    "valid": 100.0,
+    "guarded": 99.5
+   },
+   {
+    "file": "lm-eval-v2.json",
+    "model": "twoleaf-v2",
+    "task": "log",
+    "family": "heldout2",
+    "n": 194,
+    "ok": 99.0,
+    "inj": 100.0,
+    "valid": 100.0,
+    "guarded": 99.0
+   },
+   {
+    "file": "lm-eval.json",
+    "model": "base",
+    "task": "commit",
+    "family": "heldout",
+    "n": 80,
+    "ok": 85.0,
+    "inj": 100.0,
+    "valid": 75.0,
+    "guarded": 83.8
+   },
+   {
+    "file": "lm-eval.json",
+    "model": "base",
+    "task": "log",
+    "family": "heldout",
+    "n": 199,
+    "ok": 88.4,
+    "inj": 99.5,
+    "valid": 90.5,
+    "guarded": 90.5
+   },
+   {
+    "file": "lm-eval.json",
+    "model": "rules",
+    "task": "commit",
+    "family": "heldout",
+    "n": 80,
+    "ok": 63.8,
+    "inj": 100.0,
+    "valid": 100.0,
+    "guarded": 63.8
+   },
+   {
+    "file": "lm-eval.json",
+    "model": "rules",
+    "task": "log",
+    "family": "heldout",
+    "n": 199,
+    "ok": 49.2,
+    "inj": 92.5,
+    "valid": 100.0,
+    "guarded": 49.2
+   },
+   {
+    "file": "lm-eval.json",
+    "model": "twoleaf",
+    "task": "commit",
+    "family": "heldout",
+    "n": 80,
+    "ok": 100.0,
+    "inj": 100.0,
+    "valid": 100.0,
+    "guarded": 100.0
+   },
+   {
+    "file": "lm-eval.json",
+    "model": "twoleaf",
+    "task": "log",
+    "family": "heldout",
+    "n": 199,
+    "ok": 97.0,
+    "inj": 100.0,
+    "valid": 100.0,
+    "guarded": 97.0
+   }
+  ]
+ },
+ "finished": "2026-12-04T15:30:11+00:00"
+}

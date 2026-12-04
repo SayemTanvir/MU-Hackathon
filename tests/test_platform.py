@@ -93,3 +93,12 @@ def test_dashboard_has_every_14b_field(api):
     assert {"executed", "refused", "replayed", "failed"} <= set(p["actions"])
     assert p["traffic"]["requests_per_s"] > 0 and p["traffic"]["latency_ms"]["p95"] is not None
     assert "twoleaf_http_requests_total" in c.get("/metrics").text
+
+
+def test_config_cache_hands_out_copies_and_rereads_on_change(tmp_path, monkeypatch):
+    from twoleaf.app import config
+    a = config.read_config()
+    a["policy"]["autonomy_default"] = "L9"  # one caller's change must not leak to the next
+    assert config.read_config()["policy"].get("autonomy_default") != "L9"
+    config._config_cache["stamp"] = None  # what an edit on disk does: the next read parses again
+    assert config.read_config() == config.read_config()
