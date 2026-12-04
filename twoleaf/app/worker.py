@@ -24,7 +24,9 @@ def handle(job: dict) -> str:
     service = build()[0]
     p = job["payload"]
     if job["kind"] == "analyze":
-        inc = service.analyze(p["key"], p.get("agent"))
+        attempt = job["attempts"] + 1  # claim() counted it; the row was read before that
+        inc = service.analyze(p["key"], p.get("agent"), progress=lambda st: build()[1].job_progress(
+            job["id"], {**st, "attempt": attempt, "at": time.time()}))
         return f"incident {inc['id']} {inc['state']}" if inc else "no incident"
     if job["kind"] == "execute":
         return str(service.run_action(p)["note"])

@@ -10,6 +10,7 @@ the fix and recomputes the user-visible indicator with the same exclusions, so t
 Every result is labelled "simulated".
 """
 
+import copy
 from collections.abc import Callable
 from dataclasses import replace
 from types import SimpleNamespace
@@ -85,6 +86,18 @@ class SimulatedRemediation:
             note = f"simulated: {step['kind']} recorded; nothing to change on the mesh"
         live["history"].append({"action": step["id"], "kind": step["kind"], "target": target})
         return {"before": before, "after": dict(live["objects"].get(target, {})), "live": live, "note": note}
+
+    def preview(self, incident: dict, step: dict, live: dict) -> dict:
+        """What the step would do, measured on the stored traffic with the fix applied to a copy of the live
+        state: nothing is applied, stored or committed (the base apply, never a subclass that writes to Git)."""
+        out = SimulatedRemediation.apply(self, incident, step, copy.deepcopy(live) if live else None)
+        return {**self.verify(incident, out["live"]), "values_before": out["before"], "values_after": out["after"]}
+
+    def history(self, key: str) -> dict | None:
+        return None  # no Git here
+
+    def publish(self, incident: dict, path: str, text: str, message: str, author: str) -> dict | None:
+        return None
 
     def verify(self, incident: dict, live: dict) -> dict:
         data = self.load_data(incident["scenario_key"])

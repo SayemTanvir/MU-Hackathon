@@ -401,3 +401,63 @@ def test_a_stopped_worker_finishes_the_job_in_hand_and_claims_no_more(client, mo
     assert not t.is_alive()
     assert client.get(f"/jobs/{first}").json()["status"] == "done"
     assert client.get(f"/jobs/{second}").json()["status"] == "pending"
+
+
+def test_an_analysis_reports_each_stage_as_it_is_reached(client):
+    # the page shows these live while the worker runs; each carries the real result of that stage
+    job = client.post("/replay/A").json()["job"]
+    worker.run(once=True)
+    j = client.get(f"/jobs/{job}").json()
+    stages = [p["stage"] for p in j["progress"]]
+    order = ["telemetry", "measure", "cause", "agent", "plan"]
+    seen = [s for s in stages if s in order]
+    assert [s for i, s in enumerate(seen) if i == 0 or seen[i - 1] != s] == order  # in order, a stage may repeat
+    inc = client.get(f"/incidents/{j['incident']}").json()
+    rate = f"{inc['analysis']['observe']['user_visible']['rate']:.2%}"
+    assert rate in next(p["detail"] for p in j["progress"] if p["stage"] == "measure")
+    # replaying the same telemetry while the incident is open refreshes it and says so
+    again = client.post("/replay/A").json()["job"]
+    worker.run(once=True)
+    j2 = client.get(f"/jobs/{again}").json()
+    assert j2["incident"] == j["incident"] and j2["progress"][-1]["stage"] == "updated"
+
+
+def test_every_scenario_is_listed_with_the_title_from_its_fixture_index(client):
+    import json as _json
+
+    from twoleaf.app.config import FIXTURE_SETS
+    index = _json.loads((FIXTURE_SETS["corrected"] / "index.json").read_text())["scenarios"]
+    listed = {s["scenario"]: s["title"] for s in client.get("/scenarios").json()["scenarios"]
+              if s["reading"] == "corrected"}
+    assert listed and all(listed[i["id"]] == i["title"] for i in index if i["id"] in listed)
+
+
+def test_a_preview_measures_the_fix_on_a_copy_and_changes_nothing(client):
+    iid = incident_for(client, "A")["id"]
+    before = client.get(f"/incidents/{iid}").json()
+    p = client.get(f"/incidents/{iid}/actions/ACT-1/preview").json()
+    assert p["simulated"] and p["after"]["rate"] < p["before"]["rate"] and p["cause_removed"]
+    after = client.get(f"/incidents/{iid}").json()
+    assert after["state"] == before["state"] and after["actions"] == before["actions"]
+    assert client.get(f"/incidents/{iid}/git").json()["commits"] == []  # no repository was touched
+    esc = next(s["id"] for s in after["plan"] if s["kind"] == "escalate")
+    assert client.get(f"/incidents/{iid}/actions/{esc}/preview").status_code == 422
+
+
+def test_the_postmortem_is_written_from_the_record_and_committed_next_to_the_fix(client):
+    iid = approved_incident(client)
+    assert client.post(f"/incidents/{iid}/postmortem", json=ONCALL).status_code == 409  # not resolved yet
+    client.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": "ACT-1", "idempotency_key": "pm-1"})
+    worker.run(once=True)
+    client.post(f"/incidents/{iid}/verification", json={**ONCALL, "outcome": "recovered"})
+    assert client.post(f"/incidents/{iid}/closure", json={**ONCALL, "summary": "ok"}).json()["state"] == "RESOLVED"
+    inc = client.get(f"/incidents/{iid}").json()
+    md = client.get(f"/incidents/{iid}/postmortem").json()["markdown"]
+    cause = inc["analysis"]["attribution"]["cause"]
+    for text in (inc["id"], cause["commit"], cause["previous_value"], inc["actions"]["ACT-1"]["git"]["commit"][:7]):
+        assert str(text) in md
+    assert client.post(f"/incidents/{iid}/postmortem", json={"actor": "v", "role": "viewer"}).status_code == 403
+    out = client.post(f"/incidents/{iid}/postmortem", json=ONCALL).json()["committed"]
+    log = client.get(f"/incidents/{iid}/git").json()
+    assert log["commits"][0]["sha"] == out["commit"] and out["path"] in log["commits"][0]["files"]
+    assert log["commits"][0]["author"] == ONCALL["actor"]

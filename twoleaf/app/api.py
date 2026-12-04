@@ -217,15 +217,28 @@ def history(entity_id: str):
 
 
 # ---- ours: replay, agent, autonomy, kill switch ----
+def _titles() -> dict[str, str]:
+    """Each scenario's title from the fixture indexes (the statement's own names), by id."""
+    out: dict[str, str] = {}
+    for f in sorted({folder / "index.json" for folder in FIXTURE_SETS.values()} | {ROOT / "fixtures/index.json"}):
+        if f.exists():
+            d = json.loads(f.read_text())
+            for item in [*(d.get("scenarios") or []), *(d.get("variants") or [])]:
+                if isinstance(item, dict) and item.get("id") and item.get("title"):
+                    out.setdefault(str(item["id"]), str(item["title"]))
+    return out
+
+
 @r.get("/scenarios")
 def scenarios():
-    out = []
+    out, titles = [], _titles()
     for reading, folder in FIXTURE_SETS.items():
         for f in sorted(folder.glob("*.json")):  # Part II variants are named by case, not "scenario-<letter>"
             if f.name == "index.json":
                 continue
             sid = f.name.split(".")[0].removeprefix("scenario-")
-            out.append({"scenario": sid, "reading": reading, "file": str(f.relative_to(ROOT))})
+            out.append({"scenario": sid, "reading": reading, "file": str(f.relative_to(ROOT)),
+                        "title": titles.get(sid)})
     return {"scenarios": out}
 
 
@@ -241,6 +254,28 @@ def replay(scenario: str, reading: str = "corrected", agent: str | None = None):
     key = f"{scenario}.{reading}"
     out = svc().ingest(key, raw, agent=agent)
     return JSONResponse(out, status_code=202)
+
+
+@r.get("/incidents/{incident_id}/actions/{action_id}/preview")
+def preview(incident_id: str, action_id: str):
+    """Dry run: the step applied to a copy of the live state, measured on the stored traffic. Nothing runs."""
+    return svc().preview(incident_id, action_id)
+
+
+@r.get("/incidents/{incident_id}/git")
+def git_history(incident_id: str):
+    """The incident's local Git repository as it is now: commits on every branch, newest first."""
+    return svc().git_history(incident_id)
+
+
+@r.get("/incidents/{incident_id}/postmortem")
+def postmortem_read(incident_id: str):
+    return svc().postmortem(incident_id)
+
+
+@r.post("/incidents/{incident_id}/postmortem")
+def postmortem_publish(incident_id: str, body: dict = Body(...)):
+    return svc().publish_postmortem(incident_id, _body(body))
 
 
 @r.get("/jobs/{job_id}")

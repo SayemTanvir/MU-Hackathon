@@ -11,6 +11,7 @@ from collections.abc import Callable
 
 from twoleaf.core import agent as agent_loop
 from twoleaf.core import lifecycle as L
+from twoleaf.core import postmortem
 from twoleaf.core.analysis import analyze, plan
 from twoleaf.core.errors import (
     ApprovalRequired,
@@ -109,10 +110,15 @@ class IncidentService:
                                "job": job})
         return {"key": key, "job": job, "status": "queued"}
 
-    def analyze(self, key: str, agent_adapter: str | None = None) -> dict | None:
+    def analyze(self, key: str, agent_adapter: str | None = None, progress=None) -> dict | None:
+        """progress(stage) is told each stage as it is reached (the worker shows them on the page, live)."""
+        say = progress or (lambda stage: None)
         if self.store.observation(key) is None and not hasattr(self.telemetry, "fetch"):
             raise NotFound(f"no stored observations for {key}")
         data = self._observations(key)
+        n_req, n_chg = len(data.get("requests") or []), len(data.get("revisions") or [])
+        say({"stage": "telemetry", "detail": f"{n_req:,} requests and {n_chg} recorded changes" if n_req
+             else f"metric series and {n_chg} recorded changes"})
         c = self.cfg()
         existing = next((i for i in self.store.incidents() if i["scenario_key"] == key and i["state"] != L.RESOLVED),
                         None)
@@ -121,15 +127,25 @@ class IncidentService:
         def classify(line):
             out = self.reasoning.classify_log(line)
             ai_notes.append(("log", line, out))
+            n = sum(1 for k, *_ in ai_notes if k == "log")
+            say({"stage": "logs", "detail": f"read {n} log line{'s' * (n != 1)}: {out.get('mode') or 'no failure mode'}",
+                 "source": out.get("source")})
             return out
 
         def judge(change):
             out = self.reasoning.judge_commit(change)
             ai_notes.append(("commit", change.get("message"), out))
+            n = sum(1 for k, *_ in ai_notes if k == "commit")
+            say({"stage": "commits", "detail": f"judged {n} commit message{'s' * (n != 1)}: "
+                                               f"{out.get('intent') or 'unclear'} intent", "source": out.get("source")})
             return out
 
         an = analyze(data, c["slo"], c["policy"], classify, judge, self.autonomy(existing))
         an.pop("evidence_index_full", None)
+        uv = an["observe"]["user_visible"]
+        say({"stage": "measure", "detail": f"{uv['rate']:.2%} of requests fail ({uv['errors']:,.0f} of "
+                                           f"{uv['total']:,.0f}), budget burning {uv['burn_rate']:.1f}x: "
+                                           f"{an['severity']['level']}"})
         if an["severity"]["level"] == "none":
             self.store.set_setting(f"scan:{key}", {"at": self.clock.now().isoformat(), "severity": "none",
                                                    "indicator": an["observe"]["user_visible"]})
@@ -147,6 +163,8 @@ class IncidentService:
                                   {"objective": c["slo"]["objective"], "indicator": an["observe"]["user_visible"],
                                    "severity": an["severity"]})
                 self.store.put(existing)
+                say({"stage": "updated", "detail": f"{existing['id']} already handles this telemetry: refreshed, "
+                                                   "no second incident"})
                 return existing
             inc = {"id": self.store.next_id("INC"), "scenario_key": key, "title": an["title"],
                    "state": L.DETECTED, "severity": an["severity"]["level"], "autonomy": None,
@@ -165,8 +183,21 @@ class IncidentService:
                 "status": att["status"], "cause": att.get("cause"), "confidence": att["confidence"],
                 "evidence": att["evidence"], "ruled_out": att["ruled_out"], "gaps": att["gaps"]})
             self.store.put(inc)
+        cause = att.get("cause") or {}
+        say({"stage": "cause", "detail": (f"{(cause.get('field') or 'change').split('.')[-1]} "
+                                          f"{cause.get('previous_value')} -> {cause.get('current_value')} on "
+                                          f"{cause.get('object')} ({att['confidence']} confidence)")
+             if att["status"] == "ATTRIBUTED" and cause.get("object") else f"{att['status'].lower().replace('_', ' ')}"
+                                                                          f": {'; '.join(att['gaps'][:1]) or 'a human looks'}"})
+        say({"stage": "agent", "detail": "the AI agent is cross-checking the evidence"})
         self.run_agent(inc["id"], agent_adapter)
         inc = self._get(inc["id"])
+        ag = inc.get("agent") or {}
+        acc = ag.get("accepted") or {}
+        say({"stage": "agent", "detail": (f"agrees with the cause, {acc.get('confidence')} confidence, cites "
+                                          f"{len(acc.get('evidence') or [])} evidence ids" if acc.get("attribution_agrees")
+                                          else f"{ag.get('status')}: {ag.get('stop_reason') or 'does not confirm the cause'}"),
+             "source": ag.get("adapter")})
         with self.store.tx():
             if att["status"] == "ATTRIBUTED":
                 self._move(inc, L.ATTRIBUTED, "twoleaf", f"{att['confidence']} confidence, evidence linked")
@@ -176,6 +207,11 @@ class IncidentService:
             else:
                 self._move(inc, att["status"], "twoleaf", "; ".join(att["gaps"]) or att.get("summary", "review"))
             self.store.put(inc)
+        first = next((s for s in inc["plan"] if s["kind"] != "escalate"), None)
+        stop = first and next((g for g in first["guards"] if g["verdict"] != "pass"), None)
+        say({"stage": "plan", "detail": (f"{first['kind'].replace('_', ' ')} {first.get('target') or ''}: "
+                                         + (f"held by {stop['guard']}" if stop else "all safety checks pass"))
+             if first else f"no automatic step: {inc['state'].lower().replace('_', ' ')}", "state": inc["state"]})
         return inc
 
     def _plan_and_route(self, inc: dict, actor: str, edits: list | None = None) -> None:
@@ -528,6 +564,46 @@ class IncidentService:
         self.store.append(None, "platform", "kill_switch", body["actor"], {"on": on})
         self.recheck_open_plans()
         return {"kill_switch": on}
+
+    def preview(self, incident_id: str, action_id: str) -> dict:
+        """What a step would do, measured on the stored traffic with the fix applied to a copy: nothing runs."""
+        inc = self._get(incident_id)
+        step = next((s for s in inc["plan"] if s["id"] == action_id), None)
+        if step is None:
+            raise NotFound(f"action {action_id} is not in the plan", {"action_id": action_id})
+        if step["kind"] == "escalate":
+            raise Invalid("a hand-over changes nothing, so there is nothing to preview", {"action_id": action_id})
+        live = self.store.setting(f"live:{inc['scenario_key']}", {}) or {}
+        return {"action_id": action_id, "kind": step["kind"], "target": step.get("target"),
+                **self.remediation.preview(inc, step, live)}
+
+    def git_history(self, incident_id: str) -> dict:
+        inc = self._get(incident_id)
+        return self.remediation.history(inc["scenario_key"]) or {"repo": None, "commits": [], "branches": []}
+
+    def postmortem(self, incident_id: str) -> dict:
+        inc = self._get(incident_id)
+        return {"incident": inc["id"], "markdown": postmortem.write(inc, self.store.events(incident_id=inc["id"])),
+                "committed": inc.get("postmortem")}
+
+    def publish_postmortem(self, incident_id: str, body: dict) -> dict:
+        """Commit the postmortem next to the fix in Git, once the incident is resolved or with a human."""
+        _need(body, "actor")
+        actor = self._role(body, "verify")
+        inc = self._get(incident_id)
+        if inc["state"] not in (L.RESOLVED, L.ESCALATED):
+            raise InvalidTransitionError(f"a postmortem is written once the incident is resolved or escalated, it is "
+                                         f"{inc['state']}", {"current_state": inc["state"]})
+        text = postmortem.write(inc, self.store.events(incident_id=inc["id"]))
+        out = self.remediation.publish(inc, f"postmortems/{inc['id']}.md", text,
+                                       f"Postmortem {inc['id']}: {inc['title']}\n\nWritten by TWOLEAF from the "
+                                       f"incident and its audit trail; published by {actor}.", actor)
+        with self.store.tx():
+            inc = self._get(incident_id)
+            inc["postmortem"] = {"by": actor, "at": self.clock.now().isoformat(), **(out or {"commit": None})}
+            self.store.append(inc["id"], inc["id"], "postmortem_published", actor, inc["postmortem"])
+            self.store.put(inc)
+        return {"incident": inc["id"], "markdown": text, "committed": inc["postmortem"]}
 
     def record_verification(self, incident_id: str, body: dict) -> dict:
         _need(body, "actor", "outcome")

@@ -170,8 +170,39 @@ class GitRemediation(SimulatedRemediation):
             result["note"] += (f" · in Git: branch {branch}, commit {commit[:7]}, CI passed, merged into main as "
                                f"{info['merge'][:7]}")
         info["diff"] = self.git(repo, "show", "--format=", info["commit"])[:4000]
+        info["message"], info["author"] = message, AGENT[0]
+        info["approver"] = approver
         result["git"] = info
         return result
+
+    def history(self, key: str) -> dict | None:
+        """The world's repository as it is on disk now: commits of every branch (newest first) and the branches."""
+        repo = self.root / safe(key)
+        if not (repo / ".git").exists():
+            return {"repo": None, "commits": [], "branches": []}
+        fmt = "%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%s%x1f%b%x1e"
+        commits = []
+        for rec in self.git(repo, "log", "--all", "-n", "40", f"--format={fmt}").split("\x1e"):
+            if rec.strip():
+                sha, parents, name, email, at, subject, body = rec.strip("\n").split("\x1f")
+                files = self.git(repo, "show", "--name-only", "--format=", sha).split()
+                commits.append({"sha": sha, "parents": parents.split(), "author": name, "email": email, "at": at,
+                                "subject": subject, "body": body.strip(), "files": files})
+        branches = self.git(repo, "branch", "--format=%(refname:short)").split()
+        return {"repo": str(repo), "commits": commits, "branches": branches}
+
+    def publish(self, incident: dict, path: str, text: str, message: str, author: str) -> dict | None:
+        """Commit one document (a postmortem) to main of the incident's world, by the person who asked for it."""
+        data = self.load_data(incident["scenario_key"])
+        repo = self.repo_for(incident["scenario_key"], data)
+        self.git(repo, "checkout", "-q", "-f", "main")
+        rel = "/".join(safe(p) for p in path.split("/") if p)
+        f = repo / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        if f.exists() and f.read_text() == text:
+            return {"repo": str(repo), "path": rel, "commit": self.git(repo, "rev-parse", "HEAD"), "already": True}
+        f.write_text(text)
+        return {"repo": str(repo), "path": rel, "commit": self.commit(repo, message, author=ident(author))}
 
     def ci(self, repo: Path, branch: str, target: str, recs: dict, fields: list, files: list) -> list[str]:
         """The pull request's check: it touches only the expected files and every field holds its previous value."""

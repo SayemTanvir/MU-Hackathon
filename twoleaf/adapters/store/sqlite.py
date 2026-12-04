@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS incidents (id TEXT PRIMARY KEY, scenario_key TEXT, st
   updated_at TEXT, doc TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, payload TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL,
-  claimed_by TEXT, claimed_at TEXT, done_at TEXT, note TEXT, not_before TEXT);
+  claimed_by TEXT, claimed_at TEXT, done_at TEXT, note TEXT, not_before TEXT, progress TEXT);
 CREATE TABLE IF NOT EXISTS idempotency (key TEXT PRIMARY KEY, outcome TEXT NOT NULL, at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS observations (key TEXT PRIMARY KEY, raw TEXT NOT NULL, at TEXT NOT NULL);
@@ -42,9 +42,9 @@ class SqliteStore:
         self._local = threading.local()
         self.db.executescript(SCHEMA)  # executescript commits on its own; never inside tx()
         cols = {r["name"] for r in self.db.execute("PRAGMA table_info(outbox)")}
-        if "not_before" not in cols:  # databases created before job retries existed
+        for col in {"not_before", "progress"} - cols:  # databases created before job retries / live progress
             try:
-                self.db.execute("ALTER TABLE outbox ADD COLUMN not_before TEXT")
+                self.db.execute(f"ALTER TABLE outbox ADD COLUMN {col} TEXT")
             except sqlite3.OperationalError as e:  # both APIs and the worker start at once; one of them wins
                 if "duplicate column" not in str(e):
                     raise
@@ -175,14 +175,21 @@ class SqliteStore:
                         ("done" if ok else "failed", _now(), note[:500], job_id))
 
     def job(self, job_id: int) -> dict | None:
-        """One outbox job and how many unfinished jobs are ahead of it (what a waiting caller shows)."""
-        r = self.db.execute("SELECT id, kind, status, attempts, note, created_at, done_at FROM outbox WHERE id=?",
-                            (job_id,)).fetchone()
+        """One outbox job, the stages it has reported so far and how many unfinished jobs are ahead of it."""
+        r = self.db.execute("SELECT id, kind, status, attempts, note, created_at, done_at, progress FROM outbox "
+                            "WHERE id=?", (job_id,)).fetchone()
         if not r:
             return None
         ahead = self.db.execute("SELECT COUNT(*) FROM outbox WHERE id<? AND status IN ('pending','claimed')",
                                 (job_id,)).fetchone()[0]
-        return {**dict(r), "ahead": ahead}
+        return {**dict(r), "progress": json.loads(r["progress"] or "[]"), "ahead": ahead}
+
+    def job_progress(self, job_id: int, stage: dict) -> None:
+        """Add one stage a running job reached (the page shows them live); a retry starts the list again."""
+        stages = json.loads((self.db.execute("SELECT progress FROM outbox WHERE id=?", (job_id,)).fetchone()
+                             or {"progress": None})["progress"] or "[]")
+        stages = [s for s in stages if s.get("attempt") == stage.get("attempt")] + [stage]
+        self.db.execute("UPDATE outbox SET progress=? WHERE id=?", (json.dumps(stages)[:20000], job_id))
 
     def queue_stats(self) -> dict:
         r = self.db.execute("SELECT COUNT(*) n, MIN(created_at) oldest FROM outbox WHERE status IN "

@@ -37,6 +37,12 @@ class Remediation(Protocol):
 
     def verify(self, incident: dict, live: dict) -> dict: ...  # post-fix indicator from simulated traffic
 
+    def preview(self, incident: dict, step: dict, live: dict) -> dict: ...  # verify() on a copy: nothing applied
+
+    def history(self, key: str) -> dict | None: ...  # the world's Git log, when fixes go to Git
+
+    def publish(self, incident: dict, path: str, text: str, message: str, author: str) -> dict | None: ...
+
 
 class AuditStore(Protocol):
     def tx(self) -> AbstractContextManager: ...
@@ -80,6 +86,8 @@ class AuditStore(Protocol):
     def heartbeats(self) -> dict: ...
 
     def job(self, job_id: int) -> dict | None: ...
+
+    def job_progress(self, job_id: int, stage: dict) -> None: ...
 
     def queue_stats(self) -> dict: ...
 
