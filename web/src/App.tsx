@@ -126,15 +126,13 @@ export default function App() {
     }
   }, [refresh])
 
+  // the URL hash and the open incident follow each other both ways, so Back returns to Garden health
   useEffect(() => {
-    if (selected) location.hash = selected
+    if ((location.hash.slice(1) || null) !== selected) location.hash = selected ?? ''
   }, [selected])
 
   useEffect(() => {
-    const onHash = () => {
-      const id = location.hash.slice(1)
-      if (id) setSelected(id)
-    }
+    const onHash = () => setSelected(location.hash.slice(1) || null)
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
@@ -235,11 +233,11 @@ export default function App() {
   const errorCount = log.filter((r) => !r.ok).length
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#08110c] text-[#eef5f0]">
+    <div className="flex min-h-screen flex-col bg-[#f6f8f7] text-[#101814]">
       {/* Read-only (fail-closed) banner */}
       {status?.mode === 'read-only' && (
-        <div role="alert" className="flex items-center gap-2 border-b border-[#6e2d2d] bg-[#2a1212] px-4 py-2 text-xs font-medium text-[#ffdada]">
-          <AlertIcon className="h-4 w-4 text-[#f48787]" />
+        <div role="alert" className="flex items-center gap-2 border-b border-[#fecaca] bg-[#fef2f2] px-4 py-2 text-xs font-medium text-[#7f1d1d]">
+          <AlertIcon className="h-4 w-4 text-[#b91c1c]" />
           Read-only: TWOLEAF cannot record actions or reach telemetry right now, so it will not change anything. Analysis stays readable.
         </div>
       )}
@@ -248,10 +246,10 @@ export default function App() {
       {status?.kill_switch && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 border-b border-[#6e2d2d] bg-[#2a1212] px-4 py-2 text-xs text-[#ffdada]"
+          className="flex flex-wrap items-center justify-between gap-3 border-b border-[#fecaca] bg-[#fef2f2] px-4 py-2 text-xs text-[#7f1d1d]"
         >
           <div className="flex items-center gap-2 font-medium">
-            <AlertIcon className="h-4 w-4 text-[#f48787]" />
+            <AlertIcon className="h-4 w-4 text-[#b91c1c]" />
             <span>Kill switch is ACTIVE — all incidents are forced to L0 (observe only). No automated action can execute.</span>
           </div>
           <Button
@@ -267,13 +265,13 @@ export default function App() {
       )}
 
       {/* Top Command Bar */}
-      <header className="sticky top-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#1c3124] bg-[#0b1610]/95 px-4 py-2.5 backdrop-blur-sm">
+      <header className="z-30 sm:sticky sm:top-0 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#e3e9e5] bg-[#ffffff]/95 px-4 py-2.5 backdrop-blur-sm">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => setMobileRailOpen((v) => !v)}
             aria-label="Toggle incident queue"
-            className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg bg-[#122219] text-[#cfe3d6] ring-1 ring-[#233b2d] lg:hidden"
+            className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg bg-[#f1f5f3] text-[#1f2a24] ring-1 ring-[#e3e9e5] lg:hidden"
           >
             <MenuIcon />
           </button>
@@ -284,44 +282,44 @@ export default function App() {
           >
             <TwoleafLogo className="h-8 w-8 shrink-0" />
             <div>
-              <div className="text-sm font-bold tracking-[0.16em] text-[#eef5f0]">TWOLEAF</div>
-              <div className="text-[11px] text-[#82a18d]">pick only what is ready, leave the rest</div>
+              <div className="text-sm font-bold tracking-[0.16em] text-[#101814]">TWOLEAF</div>
+              <div className="text-xs text-[#66736b]">pick only what is ready, leave the rest</div>
             </div>
           </button>
         </div>
 
         {/* Live readiness & instance badge */}
         <div
-          className="flex items-center gap-2 rounded-lg bg-[#0f1d15] px-2.5 py-1.5 text-xs ring-1 ring-[#1d3225]"
+          className="flex items-center gap-2 rounded-lg bg-[#ffffff] px-2.5 py-1.5 text-xs ring-1 ring-[#e3e9e5]"
           title={ready.ok ? 'API and worker heartbeat healthy' : ready.problems.join('; ')}
         >
           <span
-            className={`h-2 w-2 rounded-full ${ready.ok ? 'bg-[#38b86d]' : 'bg-[#dc5252]'}`}
+            className={`h-2 w-2 rounded-full ${ready.ok ? 'bg-[#16a34a]' : 'bg-[#dc2626]'}`}
             aria-hidden="true"
           />
-          <span className={ready.ok ? 'text-[#b9cfc0]' : 'font-medium text-[#f48787]'}>
+          <span className={ready.ok ? 'text-[#3f4a44]' : 'font-medium text-[#b91c1c]'}>
             {ready.ok ? 'Ready' : 'Degraded'}
           </span>
-          <span className="text-[#4a6654]">·</span>
-          <span className="font-mono text-[11px] text-[#cfead8]">{ready.instance ?? 'offline'}</span>
+          <span className="text-[#a3b0a8]">·</span>
+          <span className="font-mono text-xs text-[#1f2a24]">{ready.instance ?? 'offline'}</span>
         </div>
 
         {/* Controls: operator, role, autonomy, kill switch, API log */}
         <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
-          <div className="flex items-center gap-1.5 rounded-lg bg-[#0f1d15] px-2 py-1 ring-1 ring-[#1d3225]">
+          <div className="flex items-center gap-1.5 rounded-lg bg-[#ffffff] px-2 py-1 ring-1 ring-[#e3e9e5]">
             <label className="sr-only" htmlFor="op-actor">Operator email</label>
             <input
               id="op-actor"
               value={op.actor}
               onChange={(e) => setOp({ ...op, actor: e.target.value })}
-              className="min-h-[32px] w-40 rounded bg-[#09130d] px-2 font-mono text-xs text-[#eef5f0] ring-1 ring-[#1e3326] sm:w-44"
+              className="min-h-[32px] w-28 min-w-0 rounded bg-[#f6f8f7] px-2 font-mono text-xs text-[#101814] ring-1 ring-[#e3e9e5] sm:w-44"
             />
             <label className="sr-only" htmlFor="op-role">Operator role</label>
             <select
               id="op-role"
               value={op.role}
               onChange={(e) => setOp({ ...op, role: e.target.value })}
-              className="h-8 appearance-none rounded bg-[#14251b] pl-2.5 pr-7 text-xs leading-normal text-[#eef5f0] ring-1 ring-[#284232]"
+              className="h-8 max-w-[11rem] appearance-none truncate rounded bg-[#f1f5f3] pl-2.5 pr-7 text-xs leading-normal text-[#101814] ring-1 ring-[#d3ddd7] sm:max-w-none"
             >
               {ROLES.map((r) => (
                 <option key={r.id} value={r.id}>
@@ -332,7 +330,7 @@ export default function App() {
           </div>
 
           <label
-            className="flex items-center gap-1.5 rounded-lg bg-[#0f1d15] px-2.5 py-1 text-[#82a18d] ring-1 ring-[#1d3225]"
+            className="flex items-center gap-1.5 rounded-lg bg-[#ffffff] px-2.5 py-1 text-[#66736b] ring-1 ring-[#e3e9e5]"
             title={
               canAutonomy
                 ? 'Platform autonomy: every incident follows it unless the incident sets its own level'
@@ -344,7 +342,7 @@ export default function App() {
               value={status?.autonomy ?? 'L2'}
               disabled={!canAutonomy || !!status?.kill_switch}
               onChange={(e) => setAutonomy(e.target.value)}
-              className="h-8 appearance-none rounded bg-[#14251b] pl-2.5 pr-7 font-mono text-xs leading-normal text-[#eef5f0] ring-1 ring-[#284232] disabled:opacity-50"
+              className="h-8 appearance-none rounded bg-[#f1f5f3] pl-2.5 pr-7 font-mono text-xs leading-normal text-[#101814] ring-1 ring-[#d3ddd7] disabled:opacity-50"
             >
               {LEVELS.map((l) => (
                 <option key={l.id} value={l.id}>
@@ -380,7 +378,7 @@ export default function App() {
             <TerminalIcon className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">API log</span>
             {errorCount > 0 && (
-              <span className="rounded-full bg-[#dc5252]/25 px-1.5 font-mono text-[10px] font-semibold text-[#f48787]">
+              <span className="rounded-full bg-[#dc2626]/25 px-1.5 font-mono text-xs font-semibold text-[#b91c1c]">
                 {errorCount}
               </span>
             )}
@@ -393,7 +391,7 @@ export default function App() {
         {/* Mobile Backdrop */}
         {mobileRailOpen && (
           <div
-            className="fixed inset-0 z-20 bg-black/60 lg:hidden"
+            className="fixed inset-0 z-20 bg-black/25 lg:hidden"
             onClick={() => setMobileRailOpen(false)}
             aria-hidden="true"
           />
@@ -401,35 +399,35 @@ export default function App() {
 
         {/* Left Triage Rail */}
         <aside
-          className={`fixed inset-y-0 left-0 z-30 flex w-80 shrink-0 flex-col border-r border-[#1c3124] bg-[#0b1610] transition-transform duration-150 ease-out lg:sticky lg:top-[57px] lg:h-[calc(100vh-57px)] lg:translate-x-0 ${
+          className={`fixed inset-y-0 left-0 z-30 flex w-80 shrink-0 flex-col border-r border-[#e3e9e5] bg-[#ffffff] transition-transform duration-150 ease-out lg:sticky lg:top-[57px] lg:h-[calc(100vh-57px)] lg:translate-x-0 ${
             mobileRailOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
           {/* Replay Telemetry Panel */}
-          <div className="border-b border-[#1c3124]">
+          <div className="border-b border-[#e3e9e5]">
             <button
               type="button"
               onClick={() => setReplayOpen((v) => !v)}
               aria-expanded={replayOpen}
-              className="flex min-h-[44px] w-full items-center justify-between px-4 py-2.5 text-left hover:bg-[#102017]"
+              className="flex min-h-[44px] w-full items-center justify-between px-4 py-2.5 text-left hover:bg-[#f1f5f3]"
             >
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#9ec0aa]">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#4d5a52]">
                 Replay telemetry
               </span>
-              <ChevronIcon open={replayOpen} className="h-4 w-4 text-[#82a18d]" />
+              <ChevronIcon open={replayOpen} className="h-4 w-4 text-[#66736b]" />
             </button>
 
             {replayOpen && (
-              <div className="space-y-3 border-t border-[#17291e] px-4 py-3">
+              <div className="space-y-3 border-t border-[#e3e9e5] px-4 py-3">
                 <div className="flex items-center justify-between gap-2">
-                  <label htmlFor="reading-select" className="text-xs text-[#82a18d]">
+                  <label htmlFor="reading-select" className="text-xs text-[#66736b]">
                     Fixture set
                   </label>
                   <select
                     id="reading-select"
                     value={reading}
                     onChange={(e) => setReading(e.target.value)}
-                    className="h-8 appearance-none rounded-md bg-[#13241a] pl-2.5 pr-7 text-xs leading-normal text-[#eef5f0] ring-1 ring-[#274031]"
+                    className="h-8 appearance-none rounded-md bg-[#f1f5f3] pl-2.5 pr-7 text-xs leading-normal text-[#101814] ring-1 ring-[#d3ddd7]"
                   >
                     {readings.map((r) => (
                       <option key={r} value={r}>
@@ -447,15 +445,15 @@ export default function App() {
                         type="button"
                         disabled={replayingKey === s}
                         onClick={() => replay(s)}
-                        className="min-h-[36px] rounded-lg bg-[#14251b] px-2 font-mono text-xs font-medium text-[#d9eee1] ring-1 ring-[#264030] transition-colors hover:bg-[#1d3426] hover:text-white disabled:opacity-50"
+                        className="min-h-[36px] rounded-lg bg-[#f1f5f3] px-2 font-mono text-xs font-medium text-[#1f2a24] ring-1 ring-[#d3ddd7] transition-colors hover:bg-[#dfe8e2] hover:text-[#101814] disabled:opacity-50"
                       >
                         {replayingKey === s ? '…' : s}
                       </button>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-[#82a18d]">
-                    Enter any fixture name in <span className="font-mono text-[#cfe3d6]">{reading}</span> below to replay it.
+                  <p className="text-xs text-[#66736b]">
+                    Enter any fixture name in <span className="font-mono text-[#1f2a24]">{reading}</span> below to replay it.
                   </p>
                 )}
 
@@ -473,7 +471,7 @@ export default function App() {
                     onChange={(e) => setCustomFixture(e.target.value)}
                     placeholder="Enter fixture name"
                     aria-label="Fixture name to replay"
-                    className="min-h-[36px] min-w-0 flex-1 rounded-lg bg-[#09130d] px-2.5 font-mono text-xs text-[#eef5f0] placeholder:text-[#607d6b] ring-1 ring-[#1f3628]"
+                    className="min-h-[36px] min-w-0 flex-1 rounded-lg bg-[#f6f8f7] px-2.5 font-mono text-xs text-[#101814] placeholder:text-[#7c8a82] ring-1 ring-[#e3e9e5]"
                   />
                   <Button
                     type="submit"
@@ -486,12 +484,12 @@ export default function App() {
                 </form>
 
                 <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <label className="flex cursor-pointer items-center gap-2 text-xs text-[#9ec0aa]">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-[#4d5a52]">
                     <input
                       type="checkbox"
                       checked={fault}
                       onChange={(e) => setFault(e.target.checked)}
-                      className="h-4 w-4 rounded accent-[#38b86d]"
+                      className="h-4 w-4 rounded accent-[#16a34a]"
                     />
                     <span>LLM fault adapter</span>
                   </label>
@@ -510,7 +508,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex min-h-[32px] items-center gap-1 rounded-md px-2 text-xs text-[#9ec0aa] hover:bg-[#14251b] hover:text-[#eef5f0]"
+                    className="inline-flex min-h-[32px] items-center gap-1 rounded-md px-2 text-xs text-[#4d5a52] hover:bg-[#e8efeb] hover:text-[#101814]"
                     title="Upload a judge telemetry JSON file to POST /api/observations"
                   >
                     <UploadIcon className="h-3.5 w-3.5" />
@@ -522,8 +520,8 @@ export default function App() {
                   <div
                     className={`rounded-lg px-2.5 py-1.5 text-xs ${
                       replayNotice.ok
-                        ? 'bg-[#12261a] text-[#8fe8b3] ring-1 ring-[#27573a]'
-                        : 'bg-[#211313] text-[#f48787] ring-1 ring-[#5e2a2a]'
+                        ? 'bg-[#f1f5f3] text-[#15803d] ring-1 ring-[#bbf7d0]'
+                        : 'bg-[#fef2f2] text-[#b91c1c] ring-1 ring-[#fecaca]'
                     }`}
                   >
                     {replayNotice.text}
@@ -534,12 +532,12 @@ export default function App() {
           </div>
 
           {/* Triage Queue Header & Filters */}
-          <div className="border-b border-[#1c3124] px-4 py-2.5">
+          <div className="border-b border-[#e3e9e5] px-4 py-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#9ec0aa]">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#4d5a52]">
                 Incidents ({sortedIncidents.length})
               </span>
-              <span className="text-[11px] text-[#6d8c78]">severity · newest</span>
+              <span className="text-xs text-[#7c8a82]">severity · newest</span>
             </div>
             <div className="mt-2 flex gap-1">
               {(
@@ -554,10 +552,10 @@ export default function App() {
                   key={id}
                   type="button"
                   onClick={() => setFilter(id)}
-                  className={`min-h-[28px] rounded-md px-2 text-[11px] font-medium transition-colors ${
+                  className={`min-h-[28px] rounded-md px-2 text-xs font-medium transition-colors ${
                     filter === id
-                      ? 'bg-[#1c3325] text-[#eef5f0] ring-1 ring-[#355a44]'
-                      : 'text-[#82a18d] hover:bg-[#122219] hover:text-[#cfe3d6]'
+                      ? 'bg-[#e8efeb] text-[#101814] ring-1 ring-[#d3ddd7]'
+                      : 'text-[#66736b] hover:bg-[#e8efeb] hover:text-[#1f2a24]'
                   }`}
                 >
                   {label}
@@ -570,14 +568,14 @@ export default function App() {
           <div className="min-h-0 flex-1 overflow-y-auto">
             {loadingList ? (
               <div className="space-y-2 p-4">
-                <div className="h-16 animate-pulse rounded-lg bg-[#112017]" />
-                <div className="h-16 animate-pulse rounded-lg bg-[#112017]" />
+                <div className="h-16 animate-pulse rounded-lg bg-[#ffffff]" />
+                <div className="h-16 animate-pulse rounded-lg bg-[#ffffff]" />
               </div>
             ) : sortedIncidents.length === 0 ? (
-              <div className="p-5 text-xs leading-relaxed text-[#82a18d]">
+              <div className="p-5 text-xs leading-relaxed text-[#66736b]">
                 {incidents.length === 0 ? (
                   <>
-                    <div className="font-semibold text-[#cfe3d6]">Queue is clear</div>
+                    <div className="font-semibold text-[#1f2a24]">Queue is clear</div>
                     <p className="mt-1">
                       Replay a fixture above or upload telemetry JSON. TWOLEAF analyses it in the background and triages it by severity.
                     </p>
@@ -599,23 +597,23 @@ export default function App() {
                       setSelected(item.id)
                       setMobileRailOpen(false)
                     }}
-                    className={`block w-full border-b border-[#16261d] px-4 py-3 text-left transition-colors ${
-                      isSelected ? 'bg-[#15281d]' : 'hover:bg-[#101f16]'
+                    className={`block w-full border-b border-[#e3e9e5] px-4 py-3 text-left transition-colors ${
+                      isSelected ? 'bg-[#f1f5f3]' : 'hover:bg-[#f1f5f3]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <SeverityBadge level={item.severity} />
-                      <span className="font-mono text-[11px] text-[#82a18d]">
+                      <span className="font-mono text-xs text-[#66736b]">
                         {item.id} · {relAge(item.updated_at)}
                       </span>
                     </div>
-                    <div className="mt-1.5 truncate text-sm font-medium text-[#eef5f0]">{item.title}</div>
-                    <div className="mt-1 truncate font-mono text-[11px] text-[#9ec0aa]" title={causeText}>
+                    <div className="mt-1.5 truncate text-sm font-medium text-[#101814]">{item.title}</div>
+                    <div className="mt-1 truncate font-mono text-xs text-[#4d5a52]" title={causeText}>
                       {causeText}
                     </div>
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <StateBadge state={item.state} />
-                      <span className="font-mono text-[11px] tabular-nums text-[#82a18d]">
+                      <span className="font-mono text-xs tabular-nums text-[#66736b]">
                         {num(item.indicator?.burn_rate, 1)}× burn
                       </span>
                     </div>
@@ -647,47 +645,47 @@ export default function App() {
 
         {/* Slide-over API Log Drawer */}
         {showApiLog && (
-          <aside className="fixed inset-y-0 right-0 z-40 flex w-96 max-w-full flex-col border-l border-[#1c3124] bg-[#0b1610] shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#1c3124] px-4 py-3">
+          <aside className="fixed inset-y-0 right-0 z-40 flex w-96 max-w-full flex-col border-l border-[#e3e9e5] bg-[#ffffff] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#e3e9e5] px-4 py-3">
               <div>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#9ec0aa]">API activity</h2>
-                <p className="text-[11px] text-[#82a18d]">Live responses and HAProxy instance headers</p>
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#4d5a52]">API activity</h2>
+                <p className="text-xs text-[#66736b]">Live responses and HAProxy instance headers</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowApiLog(false)}
                 aria-label="Close API log"
-                className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg text-[#9ec0aa] hover:bg-[#14251b] hover:text-white"
+                className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg text-[#4d5a52] hover:bg-[#e8efeb] hover:text-[#101814]"
               >
                 <XIcon />
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
               {log.length === 0 ? (
-                <p className="p-4 text-xs text-[#82a18d]">No write calls recorded yet.</p>
+                <p className="p-4 text-xs text-[#66736b]">No write calls recorded yet.</p>
               ) : (
                 log.map((r, n) => {
                   const err = r.ok ? null : describeApiError(r.body)
                   return (
-                    <div key={n} className="border-b border-[#16261d] px-4 py-3">
+                    <div key={n} className="border-b border-[#e3e9e5] px-4 py-3">
                       <div className="flex items-center gap-2 font-mono text-xs">
-                        <span className={r.ok ? 'font-semibold text-[#6be09a]' : 'font-semibold text-[#f48787]'}>
+                        <span className={r.ok ? 'font-semibold text-[#15803d]' : 'font-semibold text-[#b91c1c]'}>
                           {r.status || 'ERR'}
                         </span>
-                        <span className="text-[#9ec0aa]">{r.method}</span>
-                        <span className="truncate text-[#eef5f0]">{r.path}</span>
+                        <span className="text-[#4d5a52]">{r.method}</span>
+                        <span className="truncate text-[#101814]">{r.path}</span>
                       </div>
                       {err && (
-                        <div className="mt-1.5 text-xs text-[#f2c6c6]">
-                          <div className="font-medium text-[#f48787]">{err.headline}</div>
+                        <div className="mt-1.5 text-xs text-[#7f1d1d]">
+                          <div className="font-medium text-[#b91c1c]">{err.headline}</div>
                           {err.details.slice(0, 2).map((d, idx) => (
-                            <div key={idx} className="mt-0.5 text-[#cfa8a8]">
+                            <div key={idx} className="mt-0.5 text-[#7f1d1d]">
                               {d}
                             </div>
                           ))}
                         </div>
                       )}
-                      <div className="mt-1 font-mono text-[10px] text-[#6d8c78]">
+                      <div className="mt-1 font-mono text-xs text-[#7c8a82]">
                         {r.at} · {r.instance ?? 'no instance'}
                       </div>
                     </div>
@@ -709,25 +707,25 @@ function SystemPanel({ status, served }: { status: SystemStatus | null; served: 
   const workerAge = status.heartbeats?.worker
 
   return (
-    <div className="border-t border-[#1c3124] bg-[#09120d] text-xs">
+    <div className="border-t border-[#e3e9e5] bg-[#f6f8f7] text-xs">
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="flex min-h-[40px] w-full items-center justify-between px-4 py-2 text-left hover:bg-[#0f1d15]"
+        className="flex min-h-[40px] w-full items-center justify-between px-4 py-2 text-left hover:bg-[#f1f5f3]"
       >
-        <span className="font-medium text-[#9ec0aa]">
+        <span className="font-medium text-[#4d5a52]">
           Worker {workerAge != null ? `${workerAge}s` : '–'} · queue {status.queue.depth}
         </span>
-        <ChevronIcon open={expanded} className="h-3.5 w-3.5 text-[#82a18d]" />
+        <ChevronIcon open={expanded} className="h-3.5 w-3.5 text-[#66736b]" />
       </button>
       {expanded && (
-        <div className="space-y-2 border-t border-[#16261d] px-4 py-3 text-[11px] text-[#82a18d]">
+        <div className="space-y-2 border-t border-[#e3e9e5] px-4 py-3 text-xs text-[#66736b]">
           <div className="font-mono tabular-nums">
             queue depth {status.queue.depth} · oldest {status.queue.oldest_age_seconds}s · failed {status.queue.failed}
           </div>
           <div>
-            <div className="font-semibold text-[#9ec0aa]">AI backends</div>
+            <div className="font-semibold text-[#4d5a52]">AI backends</div>
             <div className="mt-1 space-y-0.5">
               {Object.entries(ai.backends).map(([name, b]) => (
                 <div key={name} className="flex justify-between font-mono">
@@ -735,20 +733,20 @@ function SystemPanel({ status, served }: { status: SystemStatus | null; served: 
                     {name}
                     {ai.disabled.includes(name) ? ' (off)' : ''}
                   </span>
-                  <span className={b.circuit === 'open' ? 'text-[#f48787]' : 'text-[#6be09a]'}>{b.circuit}</span>
+                  <span className={b.circuit === 'open' ? 'text-[#b91c1c]' : 'text-[#15803d]'}>{b.circuit}</span>
                 </div>
               ))}
             </div>
             {Object.keys(ai.last_used).length > 0 && (
-              <div className="mt-1 font-mono text-[10px] text-[#9ec0aa]">
+              <div className="mt-1 font-mono text-xs text-[#4d5a52]">
                 last: {Object.entries(ai.last_used).map(([t, v]) => `${t}→${v.source}`).join(' · ')}
               </div>
             )}
           </div>
           {Object.keys(served).length > 0 && (
             <div>
-              <div className="font-semibold text-[#9ec0aa]">Load balancer spread</div>
-              <div className="mt-0.5 font-mono tabular-nums text-[#b9cfc0]">
+              <div className="font-semibold text-[#4d5a52]">Load balancer spread</div>
+              <div className="mt-0.5 font-mono tabular-nums text-[#3f4a44]">
                 {Object.entries(served).map(([inst, count]) => (
                   <div key={inst}>
                     {inst}: {count}

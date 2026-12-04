@@ -1,7 +1,8 @@
-import { canRole, fmtTime, num, pct, rolesFor } from '../api'
+import { useState } from 'react'
+import { actionLabel, canRole, fmtTime, guardLabel, num, pct, plainReason, rolesFor } from '../api'
 import { AlertIcon, BudIndicator, CheckIcon, PauseIcon, XIcon } from '../Icons'
 import type { GuardDecision, IncidentDetail, Operator, PlanStep } from '../types'
-import { Button, Mono, Surface } from '../ui'
+import { Button, Surface } from '../ui'
 
 const CANONICAL_GUARDS: { id: string; short: string }[] = [
   { id: 'HumanRecencyGuard', short: 'Human recency' },
@@ -19,7 +20,7 @@ export function firstBlockingGuard(step?: PlanStep | null): GuardDecision | null
   return step.guards.find((g) => g.verdict !== 'pass') ?? null
 }
 
-export function GuardChainRow({ guards }: { guards: GuardDecision[] }) {
+export function GuardChainRow({ guards, escalation = false }: { guards: GuardDecision[]; escalation?: boolean }) {
   const byName = new Map(guards.map((g) => [g.guard, g]))
   const stop = guards.find((g) => g.verdict !== 'pass')
 
@@ -31,23 +32,23 @@ export function GuardChainRow({ guards }: { guards: GuardDecision[] }) {
           const verdict = d?.verdict ?? 'skipped'
           const cls =
             verdict === 'pass'
-              ? 'bg-[#38b86d]/12 text-[#74e5a2] ring-[#38b86d]/30'
+              ? 'bg-[#16a34a]/12 text-[#15803d] ring-[#16a34a]/30'
               : verdict === 'hold'
-                ? 'bg-[#d9932c]/18 text-[#f2be6b] ring-[#d9932c]/45'
+                ? 'bg-[#d97706]/18 text-[#b45309] ring-[#d97706]/45'
                 : verdict === 'refuse'
-                  ? 'bg-[#dc5252]/18 text-[#f48787] ring-[#dc5252]/45'
-                  : 'bg-[#0e1a13] text-[#607d6b] ring-[#1a2c21]'
+                  ? 'bg-[#dc2626]/18 text-[#b91c1c] ring-[#dc2626]/45'
+                  : 'bg-[#ffffff] text-[#7c8a82] ring-[#e3e9e5]'
           return (
             <span
               key={cg.id}
               role="listitem"
               title={d ? `${cg.id}: ${d.verdict.toUpperCase()} — ${d.reason}` : `${cg.id}: not reached (chain stopped earlier)`}
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium ring-1 ${cls}`}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ring-1 ${cls}`}
             >
               {verdict === 'pass' && <CheckIcon className="h-3 w-3" />}
               {verdict === 'hold' && <PauseIcon className="h-3 w-3" />}
               {verdict === 'refuse' && <XIcon className="h-3 w-3" />}
-              {verdict === 'skipped' && <span className="h-1.5 w-1.5 rounded-full bg-[#456150]" />}
+              {verdict === 'skipped' && <span className="h-1.5 w-1.5 rounded-full bg-[#9aa8a0]" />}
               <span>{cg.short}</span>
             </span>
           )
@@ -58,20 +59,22 @@ export function GuardChainRow({ guards }: { guards: GuardDecision[] }) {
         <div
           className={`mt-2.5 flex items-start gap-2.5 rounded-lg px-3 py-2.5 text-xs ${
             stop.verdict === 'refuse'
-              ? 'bg-[#211313] text-[#f6c4c4] ring-1 ring-[#612c2c]'
-              : 'bg-[#1f190f] text-[#f5dfb3] ring-1 ring-[#5c431b]'
+              ? 'bg-[#fef2f2] text-[#7f1d1d] ring-1 ring-[#fecaca]'
+              : 'bg-[#fffbeb] text-[#78350f] ring-1 ring-[#fde68a]'
           }`}
         >
           <BudIndicator state={stop.verdict === 'refuse' ? 'alert' : 'closed'} className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
-            <span className="font-mono font-semibold">{stop.guard}</span>{' '}
-            <span className="uppercase opacity-80">({stop.verdict})</span>: {stop.reason}
+            <span className="font-semibold">
+              {guardLabel(stop.guard)} {stop.verdict === 'refuse' ? 'refuses' : 'holds'}:
+            </span>{' '}
+            {plainReason(stop.reason)}
           </div>
         </div>
       ) : (
-        <div className="mt-2.5 flex items-center gap-2 text-xs text-[#74e5a2]">
+        <div className="mt-2.5 flex items-center gap-2 text-xs text-[#15803d]">
           <BudIndicator state="open" className="h-4 w-4 shrink-0" />
-          <span>All 8 safety guards cleared — safe to execute.</span>
+          <span>{escalation ? 'Handing over to a human is always allowed.' : 'All 8 safety guards cleared — safe to execute.'}</span>
         </div>
       )}
     </div>
@@ -95,6 +98,7 @@ export function RecoveryPlanSection({
 }) {
   const canApprove = canRole(op.role, 'approve')
   const canExecute = canRole(op.role, 'execute')
+  const [editingKey, setEditingKey] = useState<string | null>(null)
   const keyFor = (s: PlanStep) => keys[s.id] ?? `${inc.id}-${s.id}-v${inc.plan_version}`
 
   const canApproveState = ['AWAITING_APPROVAL', 'PLANNING'].includes(inc.state)
@@ -113,19 +117,19 @@ export function RecoveryPlanSection({
           : 'Ordered from least to most invasive · code guards decide whether an action may run'
       }
       right={
-        <span className="font-mono text-xs text-[#82a18d]">
+        <span className="font-mono text-xs text-[#66736b]">
           {showingProposedOnly ? 'proposed · not active yet' : `plan v${inc.plan_version}`} · autonomy {inc.autonomy_effective}
         </span>
       }
     >
       {steps.length === 0 ? (
-        <p className="text-sm text-[#82a18d]">
+        <p className="text-sm text-[#66736b]">
           No remediation step is planned for this incident yet.
         </p>
       ) : (
         <div className="space-y-4">
           {showingProposedOnly && (
-            <div className="rounded-lg border border-[#4a3a1e] bg-[#17160f] px-3.5 py-2.5 text-xs text-[#f2be6b]">
+            <div className="rounded-lg border border-[#fde68a] bg-[#fffbeb] px-3.5 py-2.5 text-xs text-[#b45309]">
               These steps are <strong>proposed</strong> based on initial analysis. Confirm the cause first so the plan is recorded before approving.
             </div>
           )}
@@ -167,31 +171,31 @@ export function RecoveryPlanSection({
                     ? `Rejected by ${rejected.by}: approve it again or re-plan`
                   : !s.may_execute
                     ? stop
-                      ? `${stop.guard}: ${stop.reason}`
+                      ? `${guardLabel(stop.guard)}: ${plainReason(stop.reason)}`
                       : 'Safety chain is holding this action'
                     : ''
 
             return (
-              <div key={s.id} className="rounded-xl bg-[#0a150f] p-4 ring-1 ring-[#1d3225]">
+              <div key={s.id} className="rounded-xl bg-[#ffffff] p-4 ring-1 ring-[#e3e9e5]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs text-[#82a18d]">{s.id}</span>
-                    <Mono className="font-semibold text-[#eef5f0]">{s.kind}</Mono>
-                    {s.target && <span className="text-sm font-medium text-[#dcebe1]">{s.target}</span>}
+                    <span className="font-mono text-xs text-[#66736b]">{s.id}</span>
+                    <span className="inline-block text-sm font-semibold text-[#101814] first-letter:uppercase">{actionLabel(s.kind)}</span>
+                    {s.target && <span className="text-sm font-medium text-[#1f2a24]">{s.target}</span>}
                   </div>
                   <div className="flex items-center gap-2 text-xs">
-                    <span className="font-mono text-[#82a18d]">
+                    <span className="font-mono text-[#66736b]">
                       {s.reversible ? 'reversible' : 'irreversible'} · blast: {s.blast_radius} · needs {s.autonomy_needed}
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium ring-1 ${
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-xs font-medium ring-1 ${
                         rejected
-                          ? 'bg-[#dc5252]/15 text-[#f48787] ring-[#dc5252]/35'
+                          ? 'bg-[#dc2626]/15 text-[#b91c1c] ring-[#dc2626]/35'
                           : s.may_execute
-                          ? 'bg-[#38b86d]/14 text-[#74e5a2] ring-[#38b86d]/35'
+                          ? 'bg-[#16a34a]/14 text-[#15803d] ring-[#16a34a]/35'
                           : stop?.verdict === 'refuse'
-                            ? 'bg-[#dc5252]/15 text-[#f48787] ring-[#dc5252]/35'
-                            : 'bg-[#d9932c]/15 text-[#f2be6b] ring-[#d9932c]/35'
+                            ? 'bg-[#dc2626]/15 text-[#b91c1c] ring-[#dc2626]/35'
+                            : 'bg-[#d97706]/15 text-[#b45309] ring-[#d97706]/35'
                       }`}
                     >
                       <BudIndicator
@@ -205,54 +209,54 @@ export function RecoveryPlanSection({
 
                 {/* Action details */}
                 {s.params?.fields && s.params.fields.length > 0 && (
-                  <div className="mt-3 rounded-lg bg-[#0f1d15] px-3.5 py-2.5 ring-1 ring-[#1b2e22]">
+                  <div className="mt-3 rounded-lg bg-[#ffffff] px-3.5 py-2.5 ring-1 ring-[#e3e9e5]">
                     <div className="space-y-1 font-mono text-xs tabular-nums">
                       {s.params.fields.map((f) => (
-                        <div key={f.field} className="text-[#dcebe1]">
-                          {f.field}: <span className="text-[#f48787]">{f.from}</span>{' '}
-                          <span className="text-[#5cd48b]">→</span>{' '}
-                          <span className="font-semibold text-[#74e5a2]">{f.to}</span>
+                        <div key={f.field} className="text-[#1f2a24]">
+                          {f.field}: <span className="text-[#b91c1c]">{f.from}</span>{' '}
+                          <span className="text-[#15803d]">→</span>{' '}
+                          <span className="font-semibold text-[#15803d]">{f.to}</span>
                         </div>
                       ))}
                     </div>
                     {s.params.via && (
-                      <div className="mt-1.5 text-xs text-[#82a18d]">Method: {s.params.via}</div>
+                      <div className="mt-1.5 text-xs text-[#66736b]">Method: {s.params.via}</div>
                     )}
                   </div>
                 )}
 
                 {s.params?.do && (
-                  <p className="mt-2.5 text-sm leading-relaxed text-[#dcebe1]">
+                  <p className="mt-2.5 text-sm leading-relaxed text-[#1f2a24]">
                     {s.params.why ? `${s.params.why} — ` : ''}
                     {s.params.do}
                   </p>
                 )}
                 {s.params?.why && !s.params?.do && (
-                  <p className="mt-2 text-xs text-[#f2be6b]">{s.params.why}</p>
+                  <p className="mt-2 text-xs text-[#b45309]">{s.params.why}</p>
                 )}
 
                 {/* 8-Guard Safety Chain */}
-                <GuardChainRow guards={s.guards} />
+                <GuardChainRow guards={s.guards} escalation={s.kind === 'escalate'} />
 
                 {/* Approval / Execution receipts */}
                 {(approved || action || rejected) && (
                   <div className="mt-3 flex flex-wrap gap-3 text-xs">
                     {rejected && (
-                      <span className="inline-flex items-center gap-1.5 text-[#f48787]">
+                      <span className="inline-flex items-center gap-1.5 text-[#b91c1c]">
                         <XIcon className="h-3.5 w-3.5" />
                         Rejected by <strong className="font-mono">{rejected.by}</strong> at {fmtTime(rejected.at)}
                         {rejected.comment ? ` — “${rejected.comment}”` : ''}
                       </span>
                     )}
                     {approved && (
-                      <span className="inline-flex items-center gap-1.5 text-[#74e5a2]">
+                      <span className="inline-flex items-center gap-1.5 text-[#15803d]">
                         <CheckIcon className="h-3.5 w-3.5" />
                         Approved by <strong className="font-mono">{approved.by}</strong> at {fmtTime(approved.at)}
                       </span>
                     )}
                     {action && (
-                      <span className="inline-flex items-center gap-1.5 text-[#b9cfc0]">
-                        Action status: <strong className="font-mono text-[#eef5f0]">{action.status}</strong>
+                      <span className="inline-flex items-center gap-1.5 text-[#3f4a44]">
+                        Action status: <strong className="font-mono text-[#101814]">{action.status}</strong>
                         {action.note ? ` — ${action.note}` : ''}
                       </span>
                     )}
@@ -261,7 +265,7 @@ export function RecoveryPlanSection({
 
                 {/* Controls for non-escalate steps */}
                 {s.kind !== 'escalate' && (
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#18291f] pt-3">
+                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#e3e9e5] pt-3">
                     <Button
                       size="sm"
                       kind={!approved && !isRefusedByController ? 'amber' : 'secondary'}
@@ -303,15 +307,28 @@ export function RecoveryPlanSection({
                     </Button>
 
                     <div className="ml-auto flex flex-wrap items-center gap-2">
-                      <label className="flex items-center gap-1.5 text-xs text-[#82a18d]">
+                      {editingKey !== s.id ? (
+                        <button
+                          type="button"
+                          onClick={() => setEditingKey(s.id)}
+                          className="font-mono text-xs text-[#7c8a82] underline-offset-2 hover:text-[#101814] hover:underline"
+                          title="Idempotency key: the same key never applies the action twice. Click to edit."
+                        >
+                          key {keyFor(s)}
+                        </button>
+                      ) : (
+                      <label className="flex items-center gap-1.5 text-xs text-[#66736b]">
                         <span>Key</span>
                         <input
+                          autoFocus
+                          onBlur={() => setEditingKey(null)}
                           value={keyFor(s)}
                           onChange={(e) => setKeys({ ...keys, [s.id]: e.target.value })}
                           aria-label={`Idempotency key for ${s.id}`}
-                          className="min-h-[36px] w-44 rounded-lg bg-[#0f1d15] px-2.5 font-mono text-xs text-[#eef5f0] ring-1 ring-[#264030] sm:w-52"
+                          className="min-h-[36px] w-44 rounded-lg bg-[#ffffff] px-2.5 font-mono text-xs text-[#101814] ring-1 ring-[#d3ddd7] sm:w-52"
                         />
                       </label>
+                      )}
                       {isApplied ? (
                         <Button
                           size="sm"
@@ -357,7 +374,7 @@ export function RecoveryPlanSection({
       )}
 
       {canReplanState && (
-        <div className="mt-4 flex items-center justify-end border-t border-[#1b2e22] pt-3">
+        <div className="mt-4 flex items-center justify-end border-t border-[#e3e9e5] pt-3">
           <Button
             size="sm"
             kind="secondary"
@@ -449,16 +466,16 @@ export function VerificationSection({
       tone={tone}
       right={
         workerVer?.method ? (
-          <span className="rounded bg-[#d9932c]/15 px-2 py-0.5 font-mono text-[11px] text-[#f2be6b] ring-1 ring-[#d9932c]/30">
+          <span className="rounded bg-[#d97706]/15 px-2 py-0.5 font-mono text-xs text-[#b45309] ring-1 ring-[#d97706]/30">
             simulated · {workerVer.method}
           </span>
         ) : analysisVer?.hold_minutes ? (
-          <span className="font-mono text-xs text-[#82a18d]">hold window {analysisVer.hold_minutes} min</span>
+          <span className="font-mono text-xs text-[#66736b]">hold window {analysisVer.hold_minutes} min</span>
         ) : undefined
       }
     >
       {!activeVer ? (
-        <p className="text-sm text-[#82a18d]">
+        <p className="text-sm text-[#66736b]">
           Nothing applied yet. Once an action runs, the worker replays stored telemetry with the change applied and measures whether both the cause and the user symptom cleared.
         </p>
       ) : (
@@ -468,24 +485,24 @@ export function VerificationSection({
             <div
               className={`flex items-center gap-3 rounded-xl px-4 py-3.5 ring-1 ${
                 activeVer.cause_removed
-                  ? 'bg-[#0e2217] ring-[#38b86d]/40'
-                  : 'bg-[#211313] ring-[#dc5252]/40'
+                  ? 'bg-[#ecfdf3] ring-[#16a34a]/40'
+                  : 'bg-[#fef2f2] ring-[#dc2626]/40'
               }`}
             >
               <span
                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                  activeVer.cause_removed ? 'bg-[#38b86d]/20 text-[#74e5a2]' : 'bg-[#dc5252]/20 text-[#f48787]'
+                  activeVer.cause_removed ? 'bg-[#16a34a]/20 text-[#15803d]' : 'bg-[#dc2626]/20 text-[#b91c1c]'
                 }`}
               >
                 {activeVer.cause_removed ? <CheckIcon className="h-4 w-4" /> : <XIcon className="h-4 w-4" />}
               </span>
               <div>
-                <div className="text-xs text-[#82a18d]">Check 1 · Cause removed</div>
-                <div className="text-sm font-semibold text-[#eef5f0]">
+                <div className="text-xs text-[#66736b]">Check 1 · Cause removed</div>
+                <div className="text-sm font-semibold text-[#101814]">
                   {activeVer.cause_removed ? 'Yes — desired value is live' : 'No — trigger still present'}
                 </div>
                 {analysisVer?.fix && !workerVer && (
-                  <div className="mt-0.5 font-mono text-[11px] text-[#9ec0aa]">
+                  <div className="mt-0.5 font-mono text-xs text-[#4d5a52]">
                     fix {analysisVer.fix} at {fmtTime(analysisVer.effective_at)}
                   </div>
                 )}
@@ -495,28 +512,28 @@ export function VerificationSection({
             <div
               className={`flex items-center gap-3 rounded-xl px-4 py-3.5 ring-1 ${
                 activeVer.symptom_resolved
-                  ? 'bg-[#0e2217] ring-[#38b86d]/40'
-                  : 'bg-[#211313] ring-[#dc5252]/40'
+                  ? 'bg-[#ecfdf3] ring-[#16a34a]/40'
+                  : 'bg-[#fef2f2] ring-[#dc2626]/40'
               }`}
             >
               <span
                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                  activeVer.symptom_resolved ? 'bg-[#38b86d]/20 text-[#74e5a2]' : 'bg-[#dc5252]/20 text-[#f48787]'
+                  activeVer.symptom_resolved ? 'bg-[#16a34a]/20 text-[#15803d]' : 'bg-[#dc2626]/20 text-[#b91c1c]'
                 }`}
               >
                 {activeVer.symptom_resolved ? <CheckIcon className="h-4 w-4" /> : <XIcon className="h-4 w-4" />}
               </span>
               <div>
-                <div className="text-xs text-[#82a18d]">Check 2 · Symptom resolved</div>
-                <div className="text-sm font-semibold text-[#eef5f0]">
+                <div className="text-xs text-[#66736b]">Check 2 · Symptom resolved</div>
+                <div className="text-sm font-semibold text-[#101814]">
                   {activeVer.symptom_resolved ? 'Yes — user indicator recovered' : 'No — users still see failures'}
                 </div>
                 {workerVer?.before && workerVer?.after ? (
-                  <div className="mt-0.5 font-mono text-[11px] tabular-nums text-[#b9cfc0]">
+                  <div className="mt-0.5 font-mono text-xs tabular-nums text-[#3f4a44]">
                     {pct(workerVer.before.rate)} → {pct(workerVer.after.rate, 3)} (burn {num(workerVer.before.burn_rate)}× → {num(workerVer.after.burn_rate)}×)
                   </div>
                 ) : analysisVer?.error_rate_after != null ? (
-                  <div className="mt-0.5 font-mono text-[11px] tabular-nums text-[#f48787]">
+                  <div className="mt-0.5 font-mono text-xs tabular-nums text-[#b91c1c]">
                     error rate after revert: {pct(analysisVer.error_rate_after, 2)}
                   </div>
                 ) : null}
@@ -526,13 +543,13 @@ export function VerificationSection({
 
           {/* Unmistakable metastable callout (Scenario M / D) */}
           {isMetastable && (
-            <div className="flex items-start gap-3 rounded-xl border border-[#6b4d22] bg-[#211a10] p-4">
-              <AlertIcon className="mt-0.5 h-5 w-5 shrink-0 text-[#f2be6b]" />
+            <div className="flex items-start gap-3 rounded-xl border border-[#fde68a] bg-[#fffbeb] p-4">
+              <AlertIcon className="mt-0.5 h-5 w-5 shrink-0 text-[#b45309]" />
               <div className="text-sm">
-                <div className="font-semibold text-[#f9e1b0]">
+                <div className="font-semibold text-[#78350f]">
                   Cause removed, symptom persists
                 </div>
-                <p className="mt-1 leading-relaxed text-[#dfd0b1]">
+                <p className="mt-1 leading-relaxed text-[#854d0e]">
                   {analysisVer?.note || workerVer?.summary || 'The revert is live, but retries and queued work keep the upstream overloaded. Reverting again would loop; shed load instead — a human decides.'}
                 </p>
               </div>
@@ -540,11 +557,11 @@ export function VerificationSection({
           )}
 
           {!isMetastable && (workerVer?.summary || analysisVer?.note) && (
-            <p className="text-sm leading-relaxed text-[#dcebe1]">{workerVer?.summary || analysisVer?.note}</p>
+            <p className="text-sm leading-relaxed text-[#1f2a24]">{workerVer?.summary || analysisVer?.note}</p>
           )}
 
           {workerVer?.confirmed_by && (
-            <div className="inline-flex items-center gap-1.5 text-xs text-[#74e5a2]">
+            <div className="inline-flex items-center gap-1.5 text-xs text-[#15803d]">
               <CheckIcon className="h-3.5 w-3.5" />
               Recovery confirmed by <strong className="font-mono">{workerVer.confirmed_by}</strong>
             </div>
@@ -553,8 +570,8 @@ export function VerificationSection({
       )}
 
       {/* Verification & Closure controls */}
-      {inc.state !== 'RESOLVED' ? (
-        <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#1b2e22] pt-4">
+      {inc.state === 'VERIFYING' ? (
+        <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#e3e9e5] pt-4">
           <Button
             size="sm"
             kind={canRecordRecovered && !workerVer?.confirmed_by ? 'primary' : 'secondary'}
@@ -580,7 +597,7 @@ export function VerificationSection({
               onChange={(e) => setCloseNote(e.target.value)}
               placeholder="Optional closure summary"
               aria-label="Closure summary"
-              className="min-h-[36px] w-56 rounded-lg bg-[#0a150f] px-3 text-xs text-[#eef5f0] placeholder:text-[#6f8f7b] ring-1 ring-[#253f2f]"
+              className="min-h-[36px] w-56 rounded-lg bg-[#ffffff] px-3 text-xs text-[#101814] placeholder:text-[#7c8a82] ring-1 ring-[#e3e9e5]"
             />
             <Button
               size="sm"
@@ -595,7 +612,7 @@ export function VerificationSection({
         </div>
       ) : (
         inc.closure && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#0d2216] px-4 py-3 text-xs text-[#8fe8b3] ring-1 ring-[#2a5b3e]">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#ecfdf3] px-4 py-3 text-xs text-[#15803d] ring-1 ring-[#bbf7d0]">
             <span>
               Closed by <strong className="font-mono">{inc.closure.by}</strong> at {fmtTime(inc.closure.at)}
               {inc.closure.summary ? ` — “${inc.closure.summary}”` : ''}

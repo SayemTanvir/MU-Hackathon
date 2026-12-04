@@ -38,7 +38,7 @@ const LANES: { task: string; label: string; chain: string[] }[] = [
 ]
 
 const rateText = (x: number) => (x >= 0.1 ? `${(x * 100).toFixed(1)}%` : x >= 0.001 ? `${(x * 100).toFixed(2)}%` : `${(x * 100).toFixed(3)}%`)
-const burnTone = (b: number) => (b >= 14.4 ? 'text-[#f48787]' : b >= 1 ? 'text-[#f2be6b]' : 'text-[#74e5a2]')
+const burnTone = (b: number) => (b >= 14.4 ? 'text-[#b91c1c]' : b >= 1 ? 'text-[#b45309]' : 'text-[#15803d]')
 const minutes = (m: number | null) => (m == null ? '?' : m >= 1440 ? `${m / 1440}d` : m >= 60 ? `${m / 60}h` : `${m}m`)
 const ago = (epoch?: number) => {
   if (!epoch) return ''
@@ -92,20 +92,20 @@ export default function GardenHealth({
   return (
     <div className="mx-auto max-w-[1240px] space-y-5 px-4 py-6 sm:px-6">
       {/* Headline: the one finding, then the four numbers that matter */}
-      <section className="overflow-hidden rounded-2xl border border-[#1f3a2a] bg-[linear-gradient(120deg,#0f2418_0%,#0b1610_55%,#13200f_100%)]">
+      <section className="overflow-hidden rounded-2xl border border-[#e3e9e5] bg-white shadow-[0_1px_2px_rgba(16,24,20,0.04)]">
         <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           <div>
             <div className="flex items-center gap-3">
               <TwoleafLogo className="h-11 w-11" />
               <div>
-                <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[#eef5f0]">Garden health</h1>
-                <p className="text-sm text-[#9ec0aa]">The incident commander that knows when not to act, and proves it.</p>
+                <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[#101814]">Garden health</h1>
+                <p className="text-sm text-[#4d5a52]">The incident commander that knows when not to act, and proves it.</p>
               </div>
             </div>
-            <p className="mt-5 max-w-[60ch] text-[15px] leading-relaxed text-[#cfe3d6]">
+            <p className="mt-5 max-w-[60ch] text-[15px] leading-relaxed text-[#1f2a24]">
               {worst ? (
                 <>
-                  <span className="font-semibold text-[#eef5f0]">{worst.service}</span> users see{' '}
+                  <span className="font-semibold text-[#101814]">{worst.service}</span> users see{' '}
                   <span className={`font-semibold ${burnTone(worst.burn_rate)}`}>{rateText(worst.user_visible_error_rate)}</span> failures,
                   burning the error budget <span className={`font-semibold ${burnTone(worst.burn_rate)}`}>{num(worst.burn_rate, 1)}×</span> too fast.
                   TWOLEAF has a cause and a plan; the 8 code guards decide what may run.
@@ -134,20 +134,20 @@ export default function GardenHealth({
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         {/* Per-service SLO board */}
-        <section className="rounded-xl border border-[#1d3225] bg-[#0f1d15]">
-          <header className="flex flex-wrap items-end justify-between gap-2 border-b border-[#1b2e22] px-5 py-3.5">
+        <section className="rounded-2xl border border-[#e3e9e5] bg-white shadow-[0_1px_2px_rgba(16,24,20,0.04)]">
+          <header className="flex flex-wrap items-end justify-between gap-2 border-b border-[#e3e9e5] px-5 py-3.5">
             <div>
-              <h2 className="text-sm font-semibold text-[#eef5f0]">User-visible SLO by service</h2>
-              <p className="mt-0.5 text-xs text-[#82a18d]">Objective 99.9% at the edge · a tier pages only when its short and long windows both cross the line</p>
+              <h2 className="text-sm font-semibold text-[#101814]">User-visible SLO by service</h2>
+              <p className="mt-0.5 text-xs text-[#66736b]">Objective 99.9% at the edge · a tier pages only when its short and long windows both cross the line</p>
             </div>
             <Legend />
           </header>
           {services.length === 0 ? (
-            <div className="flex items-center gap-3 p-6 text-sm text-[#9ec0aa]">
+            <div className="flex items-center gap-3 p-6 text-sm text-[#4d5a52]">
               <BudIndicator state="open" className="h-7 w-7" /> Every service is inside its budget.
             </div>
           ) : (
-            <div className="divide-y divide-[#16261d]">
+            <div className="divide-y divide-[#e3e9e5]">
               {services.map((s) => <ServiceLine key={s.incident} s={s} onOpen={onOpen} />)}
             </div>
           )}
@@ -156,21 +156,21 @@ export default function GardenHealth({
         <div className="space-y-5">
           <Engines status={status} />
           {/* Resilience: fail-closed mode, telemetry failover, worker */}
-          <section className="rounded-xl border border-[#1d3225] bg-[#0f1d15] p-4">
+          <section className="rounded-2xl border border-[#e3e9e5] bg-white shadow-[0_1px_2px_rgba(16,24,20,0.04)] p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#eef5f0]">Resilience</h2>
-              <span className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ring-1 ${p?.mode === 'read-only' ? 'bg-[#dc5252]/15 text-[#f48787] ring-[#dc5252]/40' : 'bg-[#38b86d]/12 text-[#74e5a2] ring-[#38b86d]/35'}`}>
+              <h2 className="text-sm font-semibold text-[#101814]">Resilience</h2>
+              <span className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold ring-1 ${p?.mode === 'read-only' ? 'bg-[#dc2626]/15 text-[#b91c1c] ring-[#dc2626]/40' : 'bg-[#16a34a]/12 text-[#15803d] ring-[#16a34a]/35'}`}>
                 {p?.mode ?? '…'}
               </span>
             </div>
-            <p className="mt-1 text-xs text-[#82a18d]">Fault injection: take a telemetry path down and watch TWOLEAF fail over, then fail closed.</p>
+            <p className="mt-1 text-xs text-[#66736b]">Fault injection: take a telemetry path down and watch TWOLEAF fail over, then fail closed.</p>
             <div className="mt-3 space-y-2">
               {Object.entries(p?.telemetry_paths ?? {}).map(([path, state]) => (
-                <div key={path} className="flex items-center justify-between gap-2 rounded-lg bg-[#0b1610] px-3 py-2 ring-1 ring-[#1b2e22]">
+                <div key={path} className="flex items-center justify-between gap-2 rounded-lg bg-[#ffffff] px-3 py-2 ring-1 ring-[#e3e9e5]">
                   <div className="flex items-center gap-2 text-xs">
-                    <span className={`h-2.5 w-2.5 rounded-full ${state === 'up' ? 'bg-[#38b86d]' : 'animate-pulse bg-[#dc5252]'}`} />
-                    <span className="font-medium text-[#eef5f0]">{path === 'database' ? 'Database copy' : 'File copy'}</span>
-                    <span className="text-[#82a18d]">{path === 'database' ? 'preferred' : 'backup'}</span>
+                    <span className={`h-2.5 w-2.5 rounded-full ${state === 'up' ? 'bg-[#16a34a]' : 'animate-pulse bg-[#dc2626]'}`} />
+                    <span className="font-medium text-[#101814]">{path === 'database' ? 'Database copy' : 'File copy'}</span>
+                    <span className="text-[#66736b]">{path === 'database' ? 'preferred' : 'backup'}</span>
                   </div>
                   <Button size="sm" kind={state === 'up' ? 'ghost' : 'amber'} disabled={!canChaos || busy}
                     title={canChaos ? undefined : `Requires ${rolesFor('kill_switch')}`} onClick={() => toggleTelemetry(path)}>
@@ -179,10 +179,10 @@ export default function GardenHealth({
                 </div>
               ))}
             </div>
-            <dl className="mt-3 grid grid-cols-3 gap-2 text-center text-[11px] text-[#82a18d]">
-              <div className="rounded-lg bg-[#0b1610] py-2 ring-1 ring-[#1b2e22]"><dt>worker</dt><dd className="font-mono text-sm text-[#eef5f0]">{p?.worker_heartbeat_age_s != null ? `${num(p.worker_heartbeat_age_s, 1)}s` : '–'}</dd></div>
-              <div className="rounded-lg bg-[#0b1610] py-2 ring-1 ring-[#1b2e22]"><dt>queue</dt><dd className="font-mono text-sm text-[#eef5f0]">{p?.queue.depth ?? '–'}</dd></div>
-              <div className="rounded-lg bg-[#0b1610] py-2 ring-1 ring-[#1b2e22]"><dt>failed jobs</dt><dd className="font-mono text-sm text-[#eef5f0]">{p?.queue.failed ?? '–'}</dd></div>
+            <dl className="mt-3 grid grid-cols-3 gap-2 text-center text-xs text-[#66736b]">
+              <div className="rounded-lg bg-[#ffffff] py-2 ring-1 ring-[#e3e9e5]"><dt>worker</dt><dd className="font-mono text-sm text-[#101814]">{p?.worker_heartbeat_age_s != null ? `${num(p.worker_heartbeat_age_s, 1)}s` : '–'}</dd></div>
+              <div className="rounded-lg bg-[#ffffff] py-2 ring-1 ring-[#e3e9e5]"><dt>queue</dt><dd className="font-mono text-sm text-[#101814]">{p?.queue.depth ?? '–'}</dd></div>
+              <div className="rounded-lg bg-[#ffffff] py-2 ring-1 ring-[#e3e9e5]"><dt>failed jobs</dt><dd className="font-mono text-sm text-[#101814]">{p?.queue.failed ?? '–'}</dd></div>
             </dl>
           </section>
           <Alerts data={alerts} onOpen={onOpen} />
@@ -193,22 +193,22 @@ export default function GardenHealth({
 }
 
 function Kpi({ label, value, sub, tone, title }: { label: string; value: string; sub: string; tone: 'good' | 'warn' | 'bad'; title?: string }) {
-  const c = tone === 'bad' ? 'text-[#f48787]' : tone === 'warn' ? 'text-[#f2be6b]' : 'text-[#74e5a2]'
+  const c = tone === 'bad' ? 'text-[#b91c1c]' : tone === 'warn' ? 'text-[#b45309]' : 'text-[#15803d]'
   return (
-    <div className="rounded-xl bg-[#0a140e]/80 p-4 ring-1 ring-[#1d3225]" title={title}>
-      <div className="text-xs text-[#82a18d]">{label}</div>
+    <div className="rounded-xl bg-[#f8faf9] p-4 ring-1 ring-[#eef2ef]" title={title}>
+      <div className="text-xs text-[#66736b]">{label}</div>
       <div className={`mt-1 whitespace-nowrap font-mono text-[30px] font-semibold leading-none tabular-nums ${c}`}>{value}</div>
-      <div className="mt-2 text-[11px] leading-snug text-[#9ec0aa]">{sub}</div>
+      <div className="mt-2 text-xs leading-snug text-[#4d5a52]">{sub}</div>
     </div>
   )
 }
 
 function Legend() {
   return (
-    <div className="flex items-center gap-3 text-[11px] text-[#82a18d]">
-      <span className="flex items-center gap-1"><i className="inline-block h-2 w-3 rounded-sm bg-[#4fa36d]" />short window</span>
-      <span className="flex items-center gap-1"><i className="inline-block h-2 w-3 rounded-sm bg-[#2c5a3e]" />long window</span>
-      <span className="flex items-center gap-1"><i className="inline-block h-2 w-0.5 bg-[#f2be6b]" />page line</span>
+    <div className="flex items-center gap-3 text-xs text-[#66736b]">
+      <span className="flex items-center gap-1"><i className="inline-block h-2 w-3 rounded-sm bg-[#16a34a]" />short window</span>
+      <span className="flex items-center gap-1"><i className="inline-block h-2 w-3 rounded-sm bg-[#d5e2da]" />long window</span>
+      <span className="flex items-center gap-1"><i className="inline-block h-2 w-0.5 bg-[#f59e0b]" />page line</span>
     </div>
   )
 }
@@ -218,18 +218,18 @@ function ServiceLine({ s, onOpen }: { s: ServiceRow; onOpen: (id: string) => voi
   const excluded = Object.entries(s.excluded_by_rule).filter(([, n]) => n > 0)
   return (
     <button type="button" onClick={() => onOpen(s.incident)}
-      className="grid w-full gap-4 px-5 py-4 text-left transition-colors hover:bg-[#122219] md:grid-cols-[minmax(0,1.1fr)_120px_minmax(0,1.4fr)_64px]">
+      className="grid w-full gap-4 px-5 py-4 text-left transition-colors hover:bg-[#f8faf9] md:grid-cols-[minmax(0,1fr)_112px_minmax(280px,1.7fr)_64px]">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <SeverityBadge level={s.severity} />
           <StateBadge state={s.state} />
         </div>
-        <div className="mt-2 truncate font-mono text-[15px] font-semibold text-[#eef5f0]">{s.service}</div>
-        <div className="mt-0.5 font-mono text-[11px] text-[#82a18d]">{s.incident} · {num(s.requests_per_min, 0)} req/min</div>
+        <div className="mt-2 truncate font-mono text-[15px] font-semibold text-[#101814]">{s.service}</div>
+        <div className="mt-0.5 font-mono text-xs text-[#66736b]">{s.incident} · {num(s.requests_per_min, 0)} req/min</div>
         {excluded.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1">
             {excluded.map(([rule, n]) => (
-              <span key={rule} className="rounded bg-[#14251b] px-1.5 py-0.5 font-mono text-[10px] text-[#9ec0aa] ring-1 ring-[#264030]" title="removed from the indicator by this rule">
+              <span key={rule} className="rounded bg-[#f1f5f3] px-1.5 py-0.5 font-mono text-xs text-[#4d5a52] ring-1 ring-[#d3ddd7]" title="removed from the indicator by this rule">
                 −{n.toLocaleString()} {rule}
               </span>
             ))}
@@ -237,7 +237,7 @@ function ServiceLine({ s, onOpen }: { s: ServiceRow; onOpen: (id: string) => voi
         )}
       </div>
       <div>
-        <div className="text-[11px] text-[#82a18d]">users failing</div>
+        <div className="text-xs text-[#66736b]">users failing</div>
         <div className={`font-mono text-xl font-semibold tabular-nums ${burnTone(s.burn_rate)}`}>{rateText(s.user_visible_error_rate)}</div>
         <div className={`font-mono text-sm tabular-nums ${burnTone(s.burn_rate)}`}>{num(s.burn_rate, 1)}× burn</div>
       </div>
@@ -246,7 +246,7 @@ function ServiceLine({ s, onOpen }: { s: ServiceRow; onOpen: (id: string) => voi
       </div>
       <div className="flex flex-col items-center justify-center" title="30-day error budget left">
         <Ring frac={left} />
-        <div className="mt-1 text-[10px] text-[#82a18d]">budget left</div>
+        <div className="mt-1 text-xs text-[#66736b]">budget left</div>
       </div>
     </button>
   )
@@ -256,19 +256,19 @@ function TierGauge({ w }: { w: BurnWindow }) {
   // log scale so 0.1× and 600× both read: the page line sits at 60% of the track.
   const pos = (b: number) => Math.max(2, Math.min(100, 60 + 25 * Math.log10(Math.max(b, 0.01) / w.threshold)))
   return (
-    <div className={`rounded-lg p-2 ring-1 ${w.fires ? 'bg-[#2a1212] ring-[#6e2d2d]' : 'bg-[#0b1610] ring-[#1b2e22]'}`}
+    <div className={`rounded-lg p-2 ring-1 ${w.fires ? 'bg-[#fef2f2] ring-[#fecaca]' : 'bg-[#ffffff] ring-[#e3e9e5]'}`}
       title={`Tier ${w.tier}: short ${minutes(w.short_min)} ${num(w.burn_short, 1)}×, long ${minutes(w.long_min)} ${num(w.burn_long, 1)}×, page at ${w.threshold}×`}>
-      <div className="flex items-baseline justify-between text-[10px]">
-        <span className={w.fires ? 'font-semibold text-[#f48787]' : 'text-[#9ec0aa]'}>T{w.tier}</span>
-        <span className="font-mono text-[#6d8c78]">{minutes(w.short_min)}/{minutes(w.long_min)}</span>
+      <div className="flex items-baseline justify-between text-xs">
+        <span className={`font-semibold ${w.fires ? 'text-[#b91c1c]' : 'text-[#3f4a44]'}`}>T{w.tier}</span>
+        <span className={`font-mono ${w.fires ? 'font-semibold text-[#b91c1c]' : 'text-[#7c8a82]'}`}>{w.fires ? 'PAGE' : `${w.threshold}×`}</span>
       </div>
       {[w.burn_short, w.burn_long].map((b, i) => (
-        <div key={i} className="relative mt-1.5 h-2 rounded-sm bg-[#16261d]">
-          <div className={`h-2 rounded-sm ${b >= w.threshold ? 'bg-[#dc5252]' : i === 0 ? 'bg-[#4fa36d]' : 'bg-[#2c5a3e]'}`} style={{ width: `${pos(b)}%` }} />
-          <div className="absolute inset-y-[-2px] left-[60%] w-0.5 bg-[#f2be6b]" />
+        <div key={i} className="relative mt-1.5 h-2 rounded-sm bg-[#f1f5f3]">
+          <div className={`h-2 rounded-sm ${b >= w.threshold ? 'bg-[#dc2626]' : i === 0 ? 'bg-[#16a34a]' : 'bg-[#d5e2da]'}`} style={{ width: `${pos(b)}%` }} />
+          <div className="absolute inset-y-[-2px] left-[60%] w-0.5 bg-[#f59e0b]" />
         </div>
       ))}
-      <div className={`mt-1.5 text-center text-[10px] font-semibold ${w.fires ? 'text-[#f48787]' : 'text-[#6d8c78]'}`}>{w.fires ? 'PAGE' : `${w.threshold}×`}</div>
+      <div className="mt-1.5 truncate text-center font-mono text-[11px] text-[#7c8a82]">{minutes(w.short_min)} · {minutes(w.long_min)}</div>
     </div>
   )
 }
@@ -277,13 +277,13 @@ function Ring({ frac }: { frac: number }) {
   const r = 20
   const c = 2 * Math.PI * r
   const f = Math.max(0, Math.min(1, frac))
-  const color = f > 0.75 ? '#38b86d' : f > 0.25 ? '#e09b32' : '#dc5252'
+  const color = f > 0.75 ? '#16a34a' : f > 0.25 ? '#d97706' : '#dc2626'
   return (
     <svg viewBox="0 0 52 52" className="h-14 w-14" role="img" aria-label={`${(f * 100).toFixed(1)}% budget left`}>
-      <circle cx="26" cy="26" r={r} fill="none" stroke="#16261d" strokeWidth="6" />
+      <circle cx="26" cy="26" r={r} fill="none" stroke="#e8efeb" strokeWidth="6" />
       <circle cx="26" cy="26" r={r} fill="none" stroke={color} strokeWidth="6" strokeLinecap="round"
         strokeDasharray={`${c * f} ${c}`} transform="rotate(-90 26 26)" />
-      <text x="26" y="30" textAnchor="middle" fontSize="11" fontFamily="ui-monospace,monospace" fill="#eef5f0">{Math.round(f * 100)}%</text>
+      <text x="26" y="30" textAnchor="middle" fontSize="11" fontFamily="ui-monospace,monospace" fill="#101814">{Math.round(f * 100)}%</text>
     </svg>
   )
 }
@@ -291,17 +291,17 @@ function Ring({ frac }: { frac: number }) {
 function Engines({ status }: { status: SystemStatus | null }) {
   const ai = status?.ai
   return (
-    <section className="rounded-xl border border-[#1d3225] bg-[#0f1d15] p-4">
-      <h2 className="text-sm font-semibold text-[#eef5f0]">AI engines</h2>
-      <p className="mt-1 text-xs text-[#82a18d]">The model only proposes. Each task falls to the next engine, then to rules, and says so.</p>
+    <section className="rounded-2xl border border-[#e3e9e5] bg-white shadow-[0_1px_2px_rgba(16,24,20,0.04)] p-4">
+      <h2 className="text-sm font-semibold text-[#101814]">AI engines</h2>
+      <p className="mt-1 text-xs text-[#66736b]">The model only proposes. Each task falls to the next engine, then to rules, and says so.</p>
       <div className="mt-3 space-y-3">
         {LANES.map((lane) => {
           const last = ai?.last_used?.[lane.task]
           return (
             <div key={lane.task}>
               <div className="flex items-baseline justify-between text-xs">
-                <span className="font-medium text-[#cfe3d6]">{lane.label}</span>
-                {last && <span className="text-[11px] text-[#6d8c78]">{ago(last.at)}</span>}
+                <span className="font-medium text-[#1f2a24]">{lane.label}</span>
+                {last && <span className="text-xs text-[#7c8a82]">{ago(last.at)}</span>}
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-1">
                 {lane.chain.map((b, i) => {
@@ -310,10 +310,10 @@ function Engines({ status }: { status: SystemStatus | null }) {
                   const used = last?.source === b
                   return (
                     <span key={b} className="flex items-center gap-1">
-                      {i > 0 && <span className="text-[#4a6654]">›</span>}
+                      {i > 0 && <span className="text-[#a3b0a8]">›</span>}
                       <span title={`${ENGINE[b]?.where ?? b} · circuit ${st}${off ? ' · disabled' : ''}`}
-                        className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] ring-1 ${used ? 'bg-[#1d3a28] font-semibold text-[#eef5f0] ring-[#44bd72]/60' : 'bg-[#0b1610] text-[#9ec0aa] ring-[#1b2e22]'}`}>
-                        <span className={`h-1.5 w-1.5 rounded-full ${off ? 'bg-[#4a6654]' : st === 'open' ? 'bg-[#dc5252]' : st === 'half_open' ? 'bg-[#e09b32]' : 'bg-[#38b86d]'}`} />
+                        className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs ring-1 ${used ? 'bg-[#e8efeb] font-semibold text-[#101814] ring-[#16a34a]/60' : 'bg-[#ffffff] text-[#4d5a52] ring-[#e3e9e5]'}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${off ? 'bg-[#9aa8a0]' : st === 'open' ? 'bg-[#dc2626]' : st === 'half_open' ? 'bg-[#d97706]' : 'bg-[#16a34a]'}`} />
                         {ENGINE[b]?.name ?? b}
                       </span>
                     </span>
@@ -333,31 +333,31 @@ function Alerts({ data, onOpen }: { data: { alerts: Alert[]; history: AlertEvent
   const list = data?.alerts ?? []
   const hist = [...(data?.history ?? [])].reverse().slice(0, 6)
   return (
-    <section className="rounded-xl border border-[#1d3225] bg-[#0f1d15] p-4">
+    <section className="rounded-2xl border border-[#e3e9e5] bg-white shadow-[0_1px_2px_rgba(16,24,20,0.04)] p-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-[#eef5f0]">Alerts</h2>
-        <span className="font-mono text-[11px] text-[#82a18d]">{list.filter((a) => a.state === 'firing').length} firing · {list.filter((a) => a.state === 'pending').length} pending</span>
+        <h2 className="text-sm font-semibold text-[#101814]">Alerts</h2>
+        <span className="font-mono text-xs text-[#66736b]">{list.filter((a) => a.state === 'firing').length} firing · {list.filter((a) => a.state === 'pending').length} pending</span>
       </div>
-      {list.length === 0 && <p className="mt-2 text-xs text-[#82a18d]">Nothing firing. SLO burn, worker stall and self-heal reverts are watched.</p>}
+      {list.length === 0 && <p className="mt-2 text-xs text-[#66736b]">Nothing firing. SLO burn, worker stall and self-heal reverts are watched.</p>}
       <div className="mt-2 space-y-2">
         {list.map((a, i) => {
           const k = `${a.alert}:${a.incident ?? i}`
           return (
-            <div key={k} className={`rounded-lg p-2.5 ring-1 ${a.state === 'firing' ? 'bg-[#2a1212] ring-[#6e2d2d]' : 'bg-[#1d180d] ring-[#523d1c]'}`}>
+            <div key={k} className={`rounded-lg p-2.5 ring-1 ${a.state === 'firing' ? 'bg-[#fef2f2] ring-[#fecaca]' : 'bg-[#fffbeb] ring-[#fde68a]'}`}>
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="flex items-center gap-1.5 font-semibold text-[#eef5f0]"><AlertIcon className={`h-3.5 w-3.5 ${a.state === 'firing' ? 'text-[#f48787]' : 'text-[#f2be6b]'}`} />{a.alert}</span>
-                <span className={`font-mono text-[10px] font-semibold uppercase ${a.state === 'firing' ? 'text-[#f48787]' : 'text-[#f2be6b]'}`}>
+                <span className="flex items-center gap-1.5 font-semibold text-[#101814]"><AlertIcon className={`h-3.5 w-3.5 ${a.state === 'firing' ? 'text-[#b91c1c]' : 'text-[#b45309]'}`} />{a.alert}</span>
+                <span className={`font-mono text-xs font-semibold uppercase ${a.state === 'firing' ? 'text-[#b91c1c]' : 'text-[#b45309]'}`}>
                   {a.state}{a.state === 'pending' && a.minutes_to_page != null ? ` · pages in ${num(a.minutes_to_page, 1)} min` : ''}
                 </span>
               </div>
-              <div className="mt-1 text-xs text-[#cfe3d6]">
+              <div className="mt-1 text-xs text-[#1f2a24]">
                 {a.summary}{a.incident && <> · <button type="button" className="font-mono underline decoration-dotted" onClick={() => onOpen(a.incident!)}>{a.incident}</button></>}
               </div>
-              <button type="button" onClick={() => setOpenRule(openRule === k ? null : k)} className="mt-1 flex items-center gap-1 text-[11px] text-[#82a18d] hover:text-[#cfe3d6]">
+              <button type="button" onClick={() => setOpenRule(openRule === k ? null : k)} className="mt-1 flex items-center gap-1 text-xs text-[#66736b] hover:text-[#1f2a24]">
                 <ChevronIcon open={openRule === k} className="h-3 w-3" /> rule: condition, window, recovery
               </button>
               {openRule === k && (
-                <dl className="mt-1 space-y-1 text-[11px] text-[#b9cfc0]">
+                <dl className="mt-1 space-y-1 text-xs text-[#3f4a44]">
                   <div><dt className="inline font-semibold">Condition: </dt><dd className="inline">{a.rule.condition}</dd></div>
                   <div><dt className="inline font-semibold">Window: </dt><dd className="inline">{a.rule.window}</dd></div>
                   <div><dt className="inline font-semibold">Recovery: </dt><dd className="inline">{a.rule.recovery}</dd></div>
@@ -368,10 +368,10 @@ function Alerts({ data, onOpen }: { data: { alerts: Alert[]; history: AlertEvent
         })}
       </div>
       {hist.length > 0 && (
-        <ol className="mt-3 space-y-1 border-l border-[#1f3628] pl-3">
+        <ol className="mt-3 space-y-1 border-l border-[#e3e9e5] pl-3">
           {hist.map((e) => (
-            <li key={e.seq} className="text-[11px] text-[#9ec0aa]">
-              <span className={`mr-1.5 font-mono font-semibold ${e.kind === 'alert_cleared' ? 'text-[#74e5a2]' : e.kind === 'alert_fired' ? 'text-[#f48787]' : 'text-[#f2be6b]'}`}>
+            <li key={e.seq} className="text-xs text-[#4d5a52]">
+              <span className={`mr-1.5 font-mono font-semibold ${e.kind === 'alert_cleared' ? 'text-[#15803d]' : e.kind === 'alert_fired' ? 'text-[#b91c1c]' : 'text-[#b45309]'}`}>
                 {e.kind.replace('alert_', '')}
               </span>
               {e.data.alert} · {e.incident_id ?? ''} · {fmtShortTime(e.at)}

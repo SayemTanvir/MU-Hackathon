@@ -317,3 +317,20 @@ def test_a_rejected_step_cannot_run_until_approved_again_or_replanned(client):
     assert r.status_code == 409 and "rejected" in r.json()["message"]
     assert c.post(f"/incidents/{iid}/plans", json=ONCALL).status_code == 200  # a fresh plan starts clean
     assert "rejected" not in _step(c, iid)[1]
+
+
+def test_an_operator_can_sign_off_or_decline_the_cause_after_a_plan_exists(client):
+    """The UI offers Confirm cause / Decline on an incident already awaiting approval. Both must work there
+    along the statement's state machine, not answer 409."""
+    c = client
+    iid = approved_incident(c)
+    inc = c.get(f"/incidents/{iid}").json()
+    commit = inc["analysis"]["attribution"]["cause"]["commit"]
+    r = c.post(f"/incidents/{iid}/attribution", json={**ONCALL, "decision": "confirm", "change_event": commit})
+    inc = r.json()
+    assert r.status_code == 200 and inc["state"] == "AWAITING_APPROVAL" and inc["approvals"] == {}  # new plan
+    assert kinds_of(c, iid).count("cause_attributed") == 2  # twoleaf's, then the operator's sign-off
+    r = c.post(f"/incidents/{iid}/attribution", json={**ONCALL, "decision": "decline", "reason": "wrong change"})
+    assert r.status_code == 200 and r.json()["state"] == "NEEDS_REVIEW" and r.json()["approvals"] == {}
+    r = c.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": "ACT-1", "idempotency_key": "k1"})
+    assert r.status_code == 409  # nothing runs on a declined cause

@@ -73,7 +73,7 @@ export default function Incident({
     setBusy(true)
     try {
       const r = await api(path, method, body === undefined ? undefined : { ...op, ...body })
-      setLast({ ...r, note: r.ok ? doneNote(path, body as Record<string, unknown> | undefined) : undefined })
+      setLast({ ...r, note: r.ok ? doneNote(path, body as Record<string, unknown> | undefined, (r.body as { state?: string } | undefined)?.state) : undefined })
       await load()
       return r
     } finally {
@@ -84,9 +84,9 @@ export default function Incident({
   if (missing) {
     return (
       <div className="mx-auto max-w-3xl p-8">
-        <div className="rounded-xl border border-[#5a2828] bg-[#161212] p-6 text-sm text-[#f4c6c6]">
-          <div className="font-semibold text-[#f48787]">Incident {id} was not found</div>
-          <p className="mt-1 text-[#d4b0b0]">Select another incident from the queue on the left or replay a telemetry fixture.</p>
+        <div className="rounded-xl border border-[#fecaca] bg-[#fef2f2] p-6 text-sm text-[#7f1d1d]">
+          <div className="font-semibold text-[#b91c1c]">Incident {id} was not found</div>
+          <p className="mt-1 text-[#7f1d1d]">Select another incident from the queue on the left or replay a telemetry fixture.</p>
         </div>
       </div>
     )
@@ -95,9 +95,9 @@ export default function Incident({
   if (loadError && !inc) {
     return (
       <div className="mx-auto max-w-3xl p-8">
-        <div className="rounded-xl border border-[#5a2828] bg-[#161212] p-6 text-sm text-[#f4c6c6]">
-          <div className="font-semibold text-[#f48787]">Could not load incident {id}</div>
-          <p className="mt-1 text-[#d4b0b0]">{loadError}</p>
+        <div className="rounded-xl border border-[#fecaca] bg-[#fef2f2] p-6 text-sm text-[#7f1d1d]">
+          <div className="font-semibold text-[#b91c1c]">Could not load incident {id}</div>
+          <p className="mt-1 text-[#7f1d1d]">{loadError}</p>
         </div>
       </div>
     )
@@ -121,25 +121,25 @@ export default function Incident({
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-5 sm:p-6">
       {/* Incident Header */}
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <SeverityBadge level={inc.severity} />
             <StateBadge state={inc.state} />
-            <span className="font-mono text-xs text-[#82a18d]">
+            <span className="font-mono text-xs text-[#66736b]">
               {inc.id} · {inc.scenario_key}
               {an.decision_time ? ` · decision ${fmtTime(an.decision_time)}` : ''}
             </span>
           </div>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#eef5f0]">{inc.title}</h1>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#101814]">{inc.title}</h1>
           {an.severity?.reason && (
-            <p className="mt-1 max-w-[74ch] text-sm text-[#a6bfae]">{an.severity.reason}</p>
+            <p className="mt-1 max-w-[74ch] text-sm text-[#3f4a44]">{an.severity.reason}</p>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <label
-            className="flex items-center gap-2 rounded-lg bg-[#0f1d15] px-3 py-1.5 text-[#9ec0aa] ring-1 ring-[#1e3326]"
+            className="flex items-center gap-2 rounded-lg bg-[#ffffff] px-3 py-1.5 text-[#4d5a52] ring-1 ring-[#e3e9e5]"
             title={
               killSwitch
                 ? 'The kill switch holds every incident at L0. Release it in the top bar first.'
@@ -150,15 +150,16 @@ export default function Incident({
           >
             <span>This incident</span>
             {killSwitch ? (
-              <span className="rounded bg-[#2a1212] px-2.5 py-1.5 font-mono text-xs text-[#f48787] ring-1 ring-[#6e2d2d]">
+              <span className="rounded bg-[#fef2f2] px-2.5 py-1.5 font-mono text-xs text-[#b91c1c] ring-1 ring-[#fecaca]">
                 L0 · kill switch
               </span>
             ) : (
               <select
                 value={inc.autonomy ?? 'platform'}
-                disabled={!canSetAutonomy || busy}
+                disabled={!canSetAutonomy || busy || inc.state === 'RESOLVED'}
+                title={inc.state === 'RESOLVED' ? 'The incident is resolved: nothing left to run' : undefined}
                 onChange={(e) => act('/autonomy', 'POST', { incident: inc.id, level: e.target.value })}
-                className="h-8 appearance-none rounded bg-[#15271d] pl-2.5 pr-7 font-mono text-xs leading-normal text-[#eef5f0] ring-1 ring-[#2b4736] disabled:opacity-50"
+                className="h-8 appearance-none rounded bg-[#f1f5f3] pl-2.5 pr-7 font-mono text-xs leading-normal text-[#101814] ring-1 ring-[#d3ddd7] disabled:opacity-50"
               >
                 <option value="platform">Platform · {platformAutonomy}</option>
                 <option value="L0">L0 · observe</option>
@@ -225,7 +226,7 @@ export default function Incident({
 }
 
 // what a successful click did, in the operator's words (the raw call stays in the API log)
-function doneNote(path: string, body?: Record<string, unknown>): string | undefined {
+function doneNote(path: string, body?: Record<string, unknown>, state?: string): string | undefined {
   const level = body?.level as string | undefined
   if (path.endsWith('/approvals')) {
     return {
@@ -239,7 +240,11 @@ function doneNote(path: string, body?: Record<string, unknown>): string | undefi
       ? 'This incident follows the platform level again. A new plan was built.'
       : `This incident is now ${level}. A new plan was built, so it asks for approval again.`
   }
-  if (path.endsWith('/plans')) return 'New plan built from the remediation ladder.'
+  if (path.endsWith('/plans')) {
+    return state === 'ESCALATED'
+      ? 'Planned again, and the safety rules still hand it to a human: nothing automatic is left to try.'
+      : 'New plan built from the remediation ladder.'
+  }
   if (path.endsWith('/verification')) {
     return body?.outcome === 'recovered' ? 'Recovery confirmed. You can close the incident.' : 'Recorded as not recovered: back to planning.'
   }
@@ -257,16 +262,16 @@ function ActionFeedback({ r, onClose }: { r: ApiResult & { note?: string }; onCl
       role="status"
       className={`animate-state-settle rounded-xl border px-4 py-3 text-sm ${
         r.ok
-          ? 'border-[#27573a] bg-[#0e2015] text-[#d6f3e0]'
-          : 'border-[#5e2a2a] bg-[#1c1212] text-[#f5d2d2]'
+          ? 'border-[#bbf7d0] bg-[#ecfdf3] text-[#14532d]'
+          : 'border-[#fecaca] bg-[#fef2f2] text-[#7f1d1d]'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5">
           {r.ok ? (
-            <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#6be09a]" />
+            <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#15803d]" />
           ) : (
-            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#f48787]" />
+            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#b91c1c]" />
           )}
           <div>
             {r.ok ? (
@@ -285,11 +290,11 @@ function ActionFeedback({ r, onClose }: { r: ApiResult & { note?: string }; onCl
               </div>
             ) : (
               <div>
-                <div className="font-semibold text-[#f48787]">
+                <div className="font-semibold text-[#b91c1c]">
                   {err?.headline} <span className="ml-1 font-mono text-xs font-normal opacity-80">(HTTP {r.status || 'network'})</span>
                 </div>
                 {err && err.details.length > 0 && (
-                  <ul className="mt-1 space-y-0.5 text-xs text-[#e3c1c1]">
+                  <ul className="mt-1 space-y-0.5 text-xs text-[#7f1d1d]">
                     {err.details.map((line, i) => (
                       <li key={i}>• {line}</li>
                     ))}
@@ -303,7 +308,7 @@ function ActionFeedback({ r, onClose }: { r: ApiResult & { note?: string }; onCl
           type="button"
           onClick={onClose}
           aria-label="Dismiss notification"
-          className="rounded p-1 text-[#9ec0aa] hover:bg-white/5 hover:text-white"
+          className="rounded p-1 text-[#4d5a52] hover:bg-black/5 hover:text-[#101814]"
         >
           <XIcon className="h-4 w-4" />
         </button>

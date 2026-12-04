@@ -322,10 +322,14 @@ class IncidentService:
         actor = self._role(body, "confirm_attribution")
         with self.store.tx():
             if body["decision"] == "decline":
+                if inc["state"] == L.AWAITING_APPROVAL:  # the plan rests on the declined cause: set it aside
+                    self._move(inc, L.PLANNING, actor, "cause declined: plan set aside")
+                inc["approvals"] = {}
                 self._move(inc, L.NEEDS_REVIEW, actor, body.get("reason") or "declined by operator")
                 self.store.append(inc["id"], inc["id"], "attribution_declined", actor, {"reason": body.get("reason")})
             else:
-                if inc["state"] != L.ATTRIBUTED:
+                # after a plan exists, confirming is a sign-off: recorded, then planned again below
+                if inc["state"] not in (L.ATTRIBUTED, L.PLANNING, L.AWAITING_APPROVAL):
                     self._move(inc, L.ATTRIBUTED, actor, "operator confirmed the cause")
                 self.store.append(inc["id"], inc["id"], "cause_attributed", actor, {
                     "change": hit[0], **{k: body.get(k) for k in ("object_kind", "object_name", "field",

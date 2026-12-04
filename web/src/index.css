@@ -6,25 +6,13 @@
 }
 
 :root {
-  --bg-ground: #08110c;
-  --bg-rail: #0b1610;
-  --bg-surface: #0f1d15;
-  --bg-elevated: #15271d;
-  --bg-inset: #09130d;
-
-  --border-subtle: #1c3124;
-  --border-strong: #2b4736;
-
-  --text-primary: #eef5f0;
-  --text-secondary: #b9cfc0;
-  --text-muted: #82a18d;
-
-  --leaf-ok: #38b86d;
-  --leaf-ok-soft: #6be09a;
-  --tea-amber: #d9932c;
-  --tea-amber-soft: #f2be6b;
-  --harm-red: #dc5252;
-  --harm-red-soft: #f48787;
+  --bg-ground: #f6f8f7;
+  --bg-surface: #ffffff;
+  --border-subtle: #e3e9e5;
+  --text-primary: #101814;
+  --text-muted: #66736b;
+  --leaf-ok: #16a34a;
+  color-scheme: light;
 }
 
 html,
@@ -37,7 +25,7 @@ body,
 select {
   appearance: none !important;
   -webkit-appearance: none !important;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%2382a18d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%2366736b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.55rem center;
   padding-right: 1.75rem;
@@ -51,8 +39,8 @@ body {
 }
 
 ::selection {
-  background-color: #245c38;
-  color: #f3faf5;
+  background-color: #bbf7d0;
+  color: #14532d;
 }
 
 .tabular-nums {
@@ -61,7 +49,7 @@ body {
 
 /* Visible accessible focus ring */
 :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid #5cd48b;
+  outline: 2px solid #16a34a;
   outline-offset: 2px;
 }
 
@@ -90,4 +78,9 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* long emails, config paths and SHAs wrap instead of widening the page on a phone */
+main {
+  overflow-wrap: anywhere;
 }

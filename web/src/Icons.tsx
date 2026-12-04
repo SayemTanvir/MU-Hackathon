@@ -27,16 +27,16 @@ export function BudIndicator({
   if (state === 'open') {
     return (
       <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-        <path d="M12 21V11" stroke="#5cd48b" strokeWidth="1.6" strokeLinecap="round" />
-        <path d="M12 14.5C7 14.5 3.5 11 3.5 6.5c4.5 0 8.5 3 8.5 8z" fill="#38b86d" />
-        <path d="M12 14.5c5 0 8.5-3.5 8.5-8-4.5 0-8.5 3-8.5 8z" fill="#6be09a" />
-        <path d="M12 10.5c-1.4-2.2-1.4-4.6 0-6.8 1.4 2.2 1.4 4.6 0 6.8z" fill="#c7f5d5" />
+        <path d="M12 21V11" stroke="#16a34a" strokeWidth="1.6" strokeLinecap="round" />
+        <path d="M12 14.5C7 14.5 3.5 11 3.5 6.5c4.5 0 8.5 3 8.5 8z" fill="#16a34a" />
+        <path d="M12 14.5c5 0 8.5-3.5 8.5-8-4.5 0-8.5 3-8.5 8z" fill="#4ade80" />
+        <path d="M12 10.5c-1.4-2.2-1.4-4.6 0-6.8 1.4 2.2 1.4 4.6 0 6.8z" fill="#bbf7d0" />
       </svg>
     )
   }
-  const stroke = state === 'alert' ? '#f48787' : '#f2be6b'
-  const fillOuter = state === 'alert' ? '#a83333' : '#9c6216'
-  const fillInner = state === 'alert' ? '#e05858' : '#e09b32'
+  const stroke = state === 'alert' ? '#dc2626' : '#d97706'
+  const fillOuter = state === 'alert' ? '#fecaca' : '#fde68a'
+  const fillInner = state === 'alert' ? '#f87171' : '#f59e0b'
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
       <path d="M12 21v-5.5" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" />

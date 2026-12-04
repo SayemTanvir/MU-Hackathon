@@ -27,25 +27,25 @@ export function Surface({
 }) {
   const border =
     tone === 'bad'
-      ? 'border-[#5a2828] bg-[#161212]'
+      ? 'border-[#fecaca]'
       : tone === 'warn'
-        ? 'border-[#523d1c] bg-[#151811]'
+        ? 'border-[#fde68a]'
         : tone === 'good'
-          ? 'border-[#255237] bg-[#0e1d14]'
-          : 'border-[#1d3225] bg-[#0f1d15]'
+          ? 'border-[#bbf7d0]'
+          : 'border-[#e3e9e5]'
 
   return (
-    <section className={`rounded-xl border ${border} ${className}`}>
+    <section className={`rounded-2xl border bg-white shadow-[0_1px_2px_rgba(16,24,20,0.04)] ${border} ${className}`}>
       {title && (
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1b2e22] px-5 py-3.5">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#eef2ef] px-6 py-4">
           <div>
-            <h2 className="text-sm font-semibold text-[#eef5f0]">{title}</h2>
-            {subtitle && <p className="mt-0.5 text-xs text-[#82a18d]">{subtitle}</p>}
+            <h2 className="text-sm font-semibold text-[#101814]">{title}</h2>
+            {subtitle && <p className="mt-0.5 text-xs text-[#66736b]">{subtitle}</p>}
           </div>
           {right && <div className="flex items-center gap-2">{right}</div>}
         </header>
       )}
-      <div className="p-5">{children}</div>
+      <div className="p-6">{children}</div>
     </section>
   )
 }
@@ -53,7 +53,7 @@ export function Surface({
 export function SeverityBadge({ level }: { level: string }) {
   if (level === 'SEV-1') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md bg-[#dc5252]/15 px-2 py-0.5 font-mono text-xs font-semibold text-[#f48787] ring-1 ring-[#dc5252]/35">
+      <span className="inline-flex items-center gap-1 rounded-md bg-[#dc2626]/15 px-2 py-0.5 font-mono text-xs font-semibold text-[#b91c1c] ring-1 ring-[#dc2626]/35">
         <AlertIcon className="h-3.5 w-3.5" />
         SEV-1
       </span>
@@ -61,7 +61,7 @@ export function SeverityBadge({ level }: { level: string }) {
   }
   if (level === 'SEV-2') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md bg-[#d9932c]/15 px-2 py-0.5 font-mono text-xs font-semibold text-[#f2be6b] ring-1 ring-[#d9932c]/35">
+      <span className="inline-flex items-center gap-1 rounded-md bg-[#d97706]/15 px-2 py-0.5 font-mono text-xs font-semibold text-[#b45309] ring-1 ring-[#d97706]/35">
         <AlertIcon className="h-3.5 w-3.5" />
         SEV-2
       </span>
@@ -69,14 +69,14 @@ export function SeverityBadge({ level }: { level: string }) {
   }
   if (level === 'SEV-3') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md bg-[#2a4235] px-2 py-0.5 font-mono text-xs font-semibold text-[#c9dfd0] ring-1 ring-[#3d5e4b]">
+      <span className="inline-flex items-center gap-1 rounded-md bg-[#d5e2da] px-2 py-0.5 font-mono text-xs font-semibold text-[#1f2a24] ring-1 ring-[#b7c7bd]">
         <InfoIcon className="h-3.5 w-3.5" />
         SEV-3
       </span>
     )
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-md bg-[#38b86d]/12 px-2 py-0.5 font-mono text-xs font-semibold text-[#6be09a] ring-1 ring-[#38b86d]/30">
+    <span className="inline-flex items-center gap-1 rounded-md bg-[#16a34a]/12 px-2 py-0.5 font-mono text-xs font-semibold text-[#15803d] ring-1 ring-[#16a34a]/30">
       <CheckIcon className="h-3.5 w-3.5" />
       {level || 'OK'}
     </span>
@@ -85,37 +85,37 @@ export function SeverityBadge({ level }: { level: string }) {
 
 const STATE_STYLES: Record<string, { cls: string; bud: 'open' | 'closed' | 'alert'; label: string }> = {
   RESOLVED: {
-    cls: 'bg-[#38b86d]/14 text-[#74e5a2] ring-[#38b86d]/35',
+    cls: 'bg-[#16a34a]/14 text-[#15803d] ring-[#16a34a]/35',
     bud: 'open',
     label: 'RESOLVED',
   },
   ESCALATED: {
-    cls: 'bg-[#dc5252]/15 text-[#f48787] ring-[#dc5252]/35',
+    cls: 'bg-[#dc2626]/15 text-[#b91c1c] ring-[#dc2626]/35',
     bud: 'alert',
     label: 'ESCALATED',
   },
   AWAITING_APPROVAL: {
-    cls: 'bg-[#d9932c]/15 text-[#f2be6b] ring-[#d9932c]/35',
+    cls: 'bg-[#d97706]/15 text-[#b45309] ring-[#d97706]/35',
     bud: 'closed',
     label: 'AWAITING APPROVAL',
   },
   NEEDS_REVIEW: {
-    cls: 'bg-[#d9932c]/15 text-[#f2be6b] ring-[#d9932c]/35',
+    cls: 'bg-[#d97706]/15 text-[#b45309] ring-[#d97706]/35',
     bud: 'closed',
     label: 'NEEDS REVIEW',
   },
   UNATTRIBUTED: {
-    cls: 'bg-[#d9932c]/15 text-[#f2be6b] ring-[#d9932c]/35',
+    cls: 'bg-[#d97706]/15 text-[#b45309] ring-[#d97706]/35',
     bud: 'closed',
     label: 'UNATTRIBUTED',
   },
   EXECUTING: {
-    cls: 'bg-[#38b86d]/12 text-[#9be8ba] ring-[#38b86d]/30',
+    cls: 'bg-[#16a34a]/12 text-[#15803d] ring-[#16a34a]/30',
     bud: 'open',
     label: 'EXECUTING',
   },
   VERIFYING: {
-    cls: 'bg-[#38b86d]/12 text-[#9be8ba] ring-[#38b86d]/30',
+    cls: 'bg-[#16a34a]/12 text-[#15803d] ring-[#16a34a]/30',
     bud: 'open',
     label: 'VERIFYING',
   },
@@ -123,12 +123,12 @@ const STATE_STYLES: Record<string, { cls: string; bud: 'open' | 'closed' | 'aler
 
 export function StateBadge({ state }: { state: string }) {
   const cfg = STATE_STYLES[state] ?? {
-    cls: 'bg-[#1a2e22] text-[#bfd6c6] ring-[#2c4737]',
+    cls: 'bg-[#e8efeb] text-[#3f4a44] ring-[#d3ddd7]',
     bud: 'closed' as const,
     label: state.replace(/_/g, ' '),
   }
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium ring-1 ${cfg.cls}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-xs font-medium ring-1 ${cfg.cls}`}>
       <BudIndicator state={cfg.bud} className="h-3.5 w-3.5" />
       {cfg.label}
     </span>
@@ -138,14 +138,14 @@ export function StateBadge({ state }: { state: string }) {
 export function ConfidenceBadge({ level }: { level: string }) {
   const normalized = (level || 'insufficient').toLowerCase()
   const styles: Record<string, string> = {
-    high: 'bg-[#38b86d]/14 text-[#74e5a2] ring-[#38b86d]/35',
-    medium: 'bg-[#d9932c]/14 text-[#f2be6b] ring-[#d9932c]/35',
-    low: 'bg-[#dc5252]/12 text-[#f2a080] ring-[#dc5252]/30',
-    insufficient: 'bg-[#2a3b31] text-[#d3e2d8] ring-[#425c4c]',
+    high: 'bg-[#16a34a]/14 text-[#15803d] ring-[#16a34a]/35',
+    medium: 'bg-[#d97706]/14 text-[#b45309] ring-[#d97706]/35',
+    low: 'bg-[#dc2626]/12 text-[#c2410c] ring-[#dc2626]/30',
+    insufficient: 'bg-[#e8efeb] text-[#1f2a24] ring-[#b7c7bd]',
   }
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wide ring-1 ${styles[normalized] ?? styles.insufficient}`}
+      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-xs font-semibold uppercase tracking-wide ring-1 ${styles[normalized] ?? styles.insufficient}`}
       title="Categorical confidence based on linked telemetry evidence (never an invented percentage)"
     >
       {normalized}
@@ -156,7 +156,7 @@ export function ConfidenceBadge({ level }: { level: string }) {
 export function VerdictPill({ verdict }: { verdict: 'pass' | 'hold' | 'refuse' | 'skipped' | string }) {
   if (verdict === 'pass') {
     return (
-      <span className="inline-flex items-center gap-1 rounded bg-[#38b86d]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#74e5a2]">
+      <span className="inline-flex items-center gap-1 rounded bg-[#16a34a]/15 px-1.5 py-0.5 font-mono text-xs font-semibold uppercase text-[#15803d]">
         <CheckIcon className="h-3 w-3" />
         pass
       </span>
@@ -164,7 +164,7 @@ export function VerdictPill({ verdict }: { verdict: 'pass' | 'hold' | 'refuse' |
   }
   if (verdict === 'hold') {
     return (
-      <span className="inline-flex items-center gap-1 rounded bg-[#d9932c]/18 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#f2be6b]">
+      <span className="inline-flex items-center gap-1 rounded bg-[#d97706]/18 px-1.5 py-0.5 font-mono text-xs font-semibold uppercase text-[#b45309]">
         <PauseIcon className="h-3 w-3" />
         hold
       </span>
@@ -172,14 +172,14 @@ export function VerdictPill({ verdict }: { verdict: 'pass' | 'hold' | 'refuse' |
   }
   if (verdict === 'refuse') {
     return (
-      <span className="inline-flex items-center gap-1 rounded bg-[#dc5252]/18 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#f48787]">
+      <span className="inline-flex items-center gap-1 rounded bg-[#dc2626]/18 px-1.5 py-0.5 font-mono text-xs font-semibold uppercase text-[#b91c1c]">
         <XIcon className="h-3 w-3" />
         refuse
       </span>
     )
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded bg-[#16261d] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#6e8c79]">
+    <span className="inline-flex items-center gap-1 rounded bg-[#f1f5f3] px-1.5 py-0.5 font-mono text-xs uppercase text-[#7c8a82]">
       not reached
     </span>
   )
@@ -196,14 +196,14 @@ export function SourceBadge({ source }: { source?: string | null }) {
   }
   const cls =
     source === 'twoleaf_lm'
-      ? 'bg-[#38b86d]/14 text-[#74e5a2] ring-[#38b86d]/35'
+      ? 'bg-[#16a34a]/14 text-[#15803d] ring-[#16a34a]/35'
       : source === 'claude'
-        ? 'bg-[#2a4738] text-[#d6efe0] ring-[#426e57]'
+        ? 'bg-[#d5e2da] text-[#1f2a24] ring-[#b7c7bd]'
         : source.startsWith('fault')
-          ? 'bg-[#dc5252]/15 text-[#f48787] ring-[#dc5252]/35'
-          : 'bg-[#1a2b21] text-[#a7c2b0] ring-[#2c4335]'
+          ? 'bg-[#dc2626]/15 text-[#b91c1c] ring-[#dc2626]/35'
+          : 'bg-[#e8efeb] text-[#3f4a44] ring-[#d3ddd7]'
   return (
-    <span className={`inline-flex whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-[11px] ring-1 ${cls}`}>
+    <span className={`inline-flex whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-xs ring-1 ${cls}`}>
       {labels[source] ?? source}
     </span>
   )
@@ -211,7 +211,7 @@ export function SourceBadge({ source }: { source?: string | null }) {
 
 export function Mono({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <code className={`rounded bg-[#09130d] px-1.5 py-0.5 font-mono text-[12px] text-[#cfead8] ring-1 ring-[#1c3024] ${className}`}>
+    <code className={`rounded bg-[#f6f8f7] px-1.5 py-0.5 font-mono text-[12px] text-[#1f2a24] ring-1 ring-[#e3e9e5] ${className}`}>
       {children}
     </code>
   )
@@ -239,11 +239,11 @@ export function Button({
   type?: 'button' | 'submit'
 }) {
   const styles = {
-    primary: 'bg-[#2b8a4e] text-[#f5fbf7] hover:bg-[#34a35d] active:bg-[#237440] ring-1 ring-[#44bd72]/40',
-    amber: 'bg-[#b5731a] text-[#fffaf2] hover:bg-[#c98121] active:bg-[#9b6214] ring-1 ring-[#f2be6b]/35',
-    danger: 'bg-[#a93333] text-[#fff6f6] hover:bg-[#c03d3d] active:bg-[#8d2828] ring-1 ring-[#f48787]/35',
-    secondary: 'bg-[#16271d] text-[#dcece1] hover:bg-[#1e3427] active:bg-[#132219] ring-1 ring-[#2b4736]',
-    ghost: 'text-[#9ec0aa] hover:bg-[#16271d] hover:text-[#eef5f0]',
+    primary: 'bg-[#15803d] text-[#ffffff] hover:bg-[#166534] active:bg-[#14532d] ring-1 ring-[#16a34a]/40',
+    amber: 'bg-[#b45309] text-[#ffffff] hover:bg-[#92400e] active:bg-[#78350f] ring-1 ring-[#f59e0b]/35',
+    danger: 'bg-[#dc2626] text-[#ffffff] hover:bg-[#b91c1c] active:bg-[#991b1b] ring-1 ring-[#f87171]/35',
+    secondary: 'bg-[#f1f5f3] text-[#1f2a24] hover:bg-[#dfe8e2] active:bg-[#e8efeb] ring-1 ring-[#d3ddd7]',
+    ghost: 'text-[#4d5a52] hover:bg-[#e8efeb] hover:text-[#101814]',
   }
   const sz = size === 'sm' ? 'min-h-[36px] px-3 py-1.5 text-xs' : 'min-h-[44px] px-4 py-2 text-sm'
   return (
@@ -275,9 +275,9 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
       type="button"
       onClick={copy}
       title={`Copy ${label.toLowerCase()}`}
-      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md bg-[#13241a] px-2.5 py-1 text-xs font-medium text-[#b9cfc0] ring-1 ring-[#274031] transition-colors hover:bg-[#1b3124] hover:text-[#eef5f0]"
+      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md bg-[#f1f5f3] px-2.5 py-1 text-xs font-medium text-[#3f4a44] ring-1 ring-[#d3ddd7] transition-colors hover:bg-[#dfe8e2] hover:text-[#101814]"
     >
-      {copied ? <CheckIcon className="h-3.5 w-3.5 text-[#6be09a]" /> : <CopyIcon className="h-3.5 w-3.5" />}
+      {copied ? <CheckIcon className="h-3.5 w-3.5 text-[#15803d]" /> : <CopyIcon className="h-3.5 w-3.5" />}
       {copied ? 'Copied' : label}
     </button>
   )
@@ -296,24 +296,24 @@ export function Disclosure({
 }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
-    <div className="rounded-xl border border-[#1d3225] bg-[#0f1d15]">
+    <div className="rounded-2xl border border-[#e3e9e5] bg-white shadow-[0_1px_2px_rgba(16,24,20,0.04)]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex min-h-[48px] w-full items-center justify-between gap-3 px-5 py-3 text-left transition-colors hover:bg-[#13251b]"
+        className="flex min-h-[48px] w-full items-center justify-between gap-3 px-5 py-3 text-left transition-colors hover:bg-[#e8efeb]"
       >
         <div className="flex items-center gap-2.5">
-          <ChevronIcon open={open} className="h-4 w-4 text-[#82a18d]" />
-          <span className="text-sm font-semibold text-[#eef5f0]">{title}</span>
+          <ChevronIcon open={open} className="h-4 w-4 text-[#66736b]" />
+          <span className="text-sm font-semibold text-[#101814]">{title}</span>
         </div>
-        {badge && <div className="flex items-center gap-2 text-xs text-[#82a18d]">{badge}</div>}
+        {badge && <div className="flex items-center gap-2 text-xs text-[#66736b]">{badge}</div>}
       </button>
-      {open && <div className="border-t border-[#1b2e22] p-5">{children}</div>}
+      {open && <div className="border-t border-[#e3e9e5] p-5">{children}</div>}
     </div>
   )
 }
 
 export function SkeletonBlock({ className = 'h-24 w-full' }: { className?: string }) {
-  return <div className={`animate-pulse rounded-xl bg-[#13241a] ${className}`} aria-hidden="true" />
+  return <div className={`animate-pulse rounded-xl bg-[#f1f5f3] ${className}`} aria-hidden="true" />
 }

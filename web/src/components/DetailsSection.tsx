@@ -86,11 +86,11 @@ export function DetailsSection({
         <div className="space-y-5">
           {/* Metrics with Copyable Queries */}
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#82a18d]">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#66736b]">
               Linked metric series ({metricIds.length})
             </h3>
             {metricIds.length === 0 ? (
-              <p className="mt-2 text-xs text-[#82a18d]">No metric series linked for this incident.</p>
+              <p className="mt-2 text-xs text-[#66736b]">No metric series linked for this incident.</p>
             ) : (
               <div className="mt-2.5 space-y-2">
                 {metricIds.map((id) => {
@@ -98,12 +98,12 @@ export function DetailsSection({
                   if (!m) return null
                   const query = buildMetricQuery(m)
                   return (
-                    <div key={id} className="rounded-lg bg-[#0a150f] p-3 ring-1 ring-[#1a2e22]">
+                    <div key={id} className="rounded-lg bg-[#ffffff] p-3 ring-1 ring-[#e3e9e5]">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <Mono>{id}</Mono>
                           {m.value != null && (
-                            <span className="font-mono text-xs tabular-nums text-[#74e5a2]">
+                            <span className="font-mono text-xs tabular-nums text-[#15803d]">
                               value: {m.value.toLocaleString()}
                             </span>
                           )}
@@ -111,7 +111,7 @@ export function DetailsSection({
                         {query && <CopyButton text={query} label="Copy query" />}
                       </div>
                       {query && (
-                        <pre className="mt-2 whitespace-pre-wrap break-all rounded bg-[#070f0a] px-3 py-2 font-mono text-xs text-[#cde8d5]">
+                        <pre className="mt-2 whitespace-pre-wrap break-all rounded bg-[#f6f8f7] px-3 py-2 font-mono text-xs text-[#1f2a24]">
                           {query}
                         </pre>
                       )}
@@ -125,13 +125,13 @@ export function DetailsSection({
           {/* Logs read by the AI model */}
           {logReads.length > 0 && (
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#82a18d]">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#66736b]">
                 Proxy & service logs read by the model ({logReads.length})
               </h3>
-              <div className="mt-2.5 overflow-x-auto rounded-lg bg-[#0a150f] ring-1 ring-[#1a2e22]">
+              <div className="mt-2.5 overflow-x-auto rounded-lg bg-[#ffffff] ring-1 ring-[#e3e9e5]">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[#192b20] text-[#82a18d]">
+                    <tr className="border-b border-[#e3e9e5] text-[#66736b]">
                       <th className="px-3 py-2 font-medium">Log</th>
                       <th className="px-3 py-2 font-medium">Service</th>
                       <th className="px-3 py-2 font-medium">Mode / Flag</th>
@@ -141,21 +141,21 @@ export function DetailsSection({
                   </thead>
                   <tbody>
                     {logReads.map((l) => (
-                      <tr key={l.id} className="border-t border-[#15251b] align-top">
-                        <td className="whitespace-nowrap px-3 py-2 font-mono text-[#cfead8]">{l.id}</td>
-                        <td className="whitespace-nowrap px-3 py-2 font-mono text-[#9ec0aa]">{l.service ?? '–'}</td>
+                      <tr key={l.id} className="border-t border-[#e3e9e5] align-top">
+                        <td className="whitespace-nowrap px-3 py-2 font-mono text-[#1f2a24]">{l.id}</td>
+                        <td className="whitespace-nowrap px-3 py-2 font-mono text-[#4d5a52]">{l.service ?? '–'}</td>
                         <td className="px-3 py-2">
-                          <span className="text-[#eef5f0]">{l.mode ?? '–'}</span>
+                          <span className="text-[#101814]">{l.mode ?? '–'}</span>
                           {l.flag && l.flag !== '-' && (
-                            <Mono className="ml-1.5 text-[11px]">{l.flag}</Mono>
+                            <Mono className="ml-1.5 text-xs">{l.flag}</Mono>
                           )}
                           {l.injection_suspected && (
-                            <span className="ml-1.5 rounded bg-[#d9932c]/18 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#f2be6b]">
+                            <span className="ml-1.5 rounded bg-[#d97706]/18 px-1.5 py-0.5 font-mono text-xs font-semibold uppercase text-[#b45309]">
                               injection
                             </span>
                           )}
                         </td>
-                        <td className="max-w-xs break-words px-3 py-2 font-mono text-[11px] text-[#b9cfc0]">
+                        <td className="max-w-xs break-words px-3 py-2 font-mono text-xs text-[#3f4a44]">
                           {l.cited_text || '–'}
                         </td>
                         <td className="px-3 py-2">
@@ -172,7 +172,7 @@ export function DetailsSection({
           {/* Spans & Orphan CLIENT spans */}
           {(spanIds.length > 0 || orphans.length > 0) && (
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#82a18d]">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#66736b]">
                 Trace spans ({spanIds.length})
               </h3>
               {orphans.length > 0 && (
@@ -180,9 +180,9 @@ export function DetailsSection({
                   {orphans.map((o) => (
                     <div
                       key={o.span}
-                      className="flex items-start gap-2 rounded-lg bg-[#172219] px-3 py-2 text-xs text-[#d6ede0] ring-1 ring-[#2a4534]"
+                      className="flex items-start gap-2 rounded-lg bg-[#f1f5f3] px-3 py-2 text-xs text-[#1f2a24] ring-1 ring-[#d3ddd7]"
                     >
-                      <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#f2be6b]" />
+                      <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#b45309]" />
                       <span>
                         <Mono>{o.span}</Mono> ({o.caller} → {o.callee}): {o.note}
                       </span>
@@ -196,19 +196,19 @@ export function DetailsSection({
                     const sp = idx.spans?.[id]
                     if (!sp) return null
                     return (
-                      <div key={id} className="rounded-lg bg-[#0a150f] px-3 py-2 text-xs ring-1 ring-[#1a2e22]">
+                      <div key={id} className="rounded-lg bg-[#ffffff] px-3 py-2 text-xs ring-1 ring-[#e3e9e5]">
                         <div className="flex items-center justify-between gap-2">
                           <Mono>{id}</Mono>
-                          <span className="font-mono text-[11px] text-[#82a18d]">
+                          <span className="font-mono text-xs text-[#66736b]">
                             {sp.span_kind} · {sp.status_code}
                           </span>
                         </div>
-                        <div className="mt-1 font-mono text-[#dcebe1]">
+                        <div className="mt-1 font-mono text-[#1f2a24]">
                           {sp.service}
                           {sp.duration_ms != null ? ` · ${sp.duration_ms} ms` : ''}
                         </div>
                         {sp.trace_id && (
-                          <div className="mt-0.5 font-mono text-[11px] text-[#82a18d]">trace {sp.trace_id}</div>
+                          <div className="mt-0.5 font-mono text-xs text-[#66736b]">trace {sp.trace_id}</div>
                         )}
                       </div>
                     )
@@ -221,25 +221,25 @@ export function DetailsSection({
           {/* Recorded changes */}
           {changeIds.length > 0 && (
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#82a18d]">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#66736b]">
                 Recorded changes inspected ({changeIds.length})
               </h3>
               <div className="mt-2.5 space-y-1.5">
                 {changeIds.map((id) => {
                   const ch = idx.changes[id]
                   return (
-                    <div key={id} className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg bg-[#0a150f] px-3 py-2 text-xs ring-1 ring-[#1a2e22]">
+                    <div key={id} className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg bg-[#ffffff] px-3 py-2 text-xs ring-1 ring-[#e3e9e5]">
                       <div className="min-w-0">
                         <Mono>{id}</Mono>{' '}
-                        <span className="font-mono text-[#eef5f0]">{ch.object}</span>
-                        {ch.field && <span className="ml-1.5 font-mono text-[#9ec0aa]">{ch.field}</span>}
+                        <span className="font-mono text-[#101814]">{ch.object}</span>
+                        {ch.field && <span className="ml-1.5 font-mono text-[#4d5a52]">{ch.field}</span>}
                         {(ch.previous_value || ch.current_value) && (
-                          <span className="ml-1.5 font-mono text-[#f2be6b]">
+                          <span className="ml-1.5 font-mono text-[#b45309]">
                             ({ch.previous_value} → {ch.current_value})
                           </span>
                         )}
                       </div>
-                      <span className="font-mono text-[11px] text-[#82a18d]">
+                      <span className="font-mono text-xs text-[#66736b]">
                         {ch.author} {ch.committed_at ? `· ${fmtTime(ch.committed_at)}` : ''}
                       </span>
                     </div>
@@ -250,7 +250,7 @@ export function DetailsSection({
           )}
 
           {totalEvidence === 0 && (
-            <p className="text-xs text-[#82a18d]">No evidence records attached.</p>
+            <p className="text-xs text-[#66736b]">No evidence records attached.</p>
           )}
         </div>
       </Disclosure>
@@ -271,28 +271,28 @@ export function DetailsSection({
             <div className="min-w-0 flex-1">
               {inc.agent?.accepted ? (
                 <div className="space-y-1.5 text-sm">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#82a18d]">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#66736b]">
                     <span>Accepted proposal from</span>
                     <SourceBadge
                       source={agentSteps.find((e) => e.data?.verdict === 'accepted')?.data?.source}
                     />
                     <ConfidenceBadge level={inc.agent.accepted.confidence ?? 'insufficient'} />
                   </div>
-                  <p className="max-w-[70ch] leading-relaxed text-[#eef5f0]">{inc.agent.accepted.summary}</p>
+                  <p className="max-w-[70ch] leading-relaxed text-[#101814]">{inc.agent.accepted.summary}</p>
                   {inc.agent.accepted.action && (
-                    <div className="text-xs text-[#9ec0aa]">
+                    <div className="text-xs text-[#4d5a52]">
                       Proposed <Mono>{inc.agent.accepted.action}</Mono> on{' '}
-                      <span className="font-mono text-[#eef5f0]">{inc.agent.accepted.target}</span>
+                      <span className="font-mono text-[#101814]">{inc.agent.accepted.target}</span>
                     </div>
                   )}
                 </div>
               ) : (
-                <p className="text-sm text-[#f2be6b]">
+                <p className="text-sm text-[#b45309]">
                   No accepted AI proposal{inc.agent?.stop_reason ? `: ${inc.agent.stop_reason}` : ''}.
                 </p>
               )}
               {inc.ai?.degraded && inc.ai.degraded.length > 0 && (
-                <div className="mt-2 inline-flex items-center gap-1.5 rounded bg-[#1d1810] px-2.5 py-1 text-xs text-[#f2be6b] ring-1 ring-[#523d1c]">
+                <div className="mt-2 inline-flex items-center gap-1.5 rounded bg-[#fffbeb] px-2.5 py-1 text-xs text-[#b45309] ring-1 ring-[#fde68a]">
                   AI degraded fallback: {inc.ai.degraded.join(' · ')}
                 </div>
               )}
@@ -310,28 +310,28 @@ export function DetailsSection({
           </div>
 
           {agentSteps.length > 0 && (
-            <div className="space-y-2 border-t border-[#1b2e22] pt-3">
-              <div className="text-xs font-semibold uppercase tracking-wider text-[#82a18d]">
+            <div className="space-y-2 border-t border-[#e3e9e5] pt-3">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[#66736b]">
                 Step-by-step guardrail log
               </div>
               {agentSteps.map((e) => {
                 const accepted = e.data?.verdict === 'accepted'
                 return (
-                  <div key={e.seq} className="rounded-lg bg-[#0a150f] px-3.5 py-2.5 text-xs ring-1 ring-[#1a2e22]">
+                  <div key={e.seq} className="rounded-lg bg-[#ffffff] px-3.5 py-2.5 text-xs ring-1 ring-[#e3e9e5]">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[#82a18d]">Step #{e.data?.step}</span>
+                      <span className="font-mono text-[#66736b]">Step #{e.data?.step}</span>
                       <SourceBadge source={e.data?.source} />
                       <span
                         className={`inline-flex items-center gap-1 font-mono font-semibold uppercase ${
-                          accepted ? 'text-[#74e5a2]' : 'text-[#f48787]'
+                          accepted ? 'text-[#15803d]' : 'text-[#b91c1c]'
                         }`}
                       >
                         {accepted ? <CheckIcon className="h-3 w-3" /> : <XIcon className="h-3 w-3" />}
                         {e.data?.verdict}
                       </span>
-                      <span className="font-mono text-[#9ec0aa]">guardrail: {e.data?.guardrail}</span>
+                      <span className="font-mono text-[#4d5a52]">guardrail: {e.data?.guardrail}</span>
                     </div>
-                    <p className="mt-1 leading-relaxed text-[#cfe3d6]">{e.data?.reason}</p>
+                    <p className="mt-1 leading-relaxed text-[#1f2a24]">{e.data?.reason}</p>
                   </div>
                 )
               })}
@@ -349,25 +349,25 @@ export function DetailsSection({
           {timelineEvents.map((e) => {
             const isBad = /refused|rejected|escalated|persists|closure_refused/.test(e.kind)
             const isGood = /executed|granted|resolved|closed|attributed|removed/.test(e.kind)
-            const dotCls = isBad ? 'bg-[#dc5252]' : isGood ? 'bg-[#38b86d]' : 'bg-[#5c7d68]'
+            const dotCls = isBad ? 'bg-[#dc2626]' : isGood ? 'bg-[#16a34a]' : 'bg-[#9aa8a0]'
             return (
               <li
                 key={e.seq}
-                className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg bg-[#0a150f] px-3.5 py-2 text-xs ring-1 ring-[#18291f]"
+                className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg bg-[#ffffff] px-3.5 py-2 text-xs ring-1 ring-[#e3e9e5]"
               >
                 <span className={`h-2 w-2 shrink-0 rounded-full ${dotCls}`} aria-hidden="true" />
-                <span className="w-16 shrink-0 font-mono tabular-nums text-[#82a18d]">{fmtTime(e.at)}</span>
+                <span className="w-16 shrink-0 font-mono tabular-nums text-[#66736b]">{fmtTime(e.at)}</span>
                 <span
                   className={`w-36 shrink-0 font-mono font-medium ${
-                    isBad ? 'text-[#f48787]' : isGood ? 'text-[#74e5a2]' : 'text-[#eef5f0]'
+                    isBad ? 'text-[#b91c1c]' : isGood ? 'text-[#15803d]' : 'text-[#101814]'
                   }`}
                 >
                   {formatEventKind(e.kind)}
                 </span>
-                <span className="w-40 shrink-0 truncate font-mono text-[#9ec0aa]" title={e.actor}>
+                <span className="w-40 shrink-0 truncate font-mono text-[#4d5a52]" title={e.actor}>
                   {e.actor}
                 </span>
-                <span className="min-w-0 flex-1 text-[#b9cfc0]">{summarizeHistoryEvent(e)}</span>
+                <span className="min-w-0 flex-1 text-[#3f4a44]">{summarizeHistoryEvent(e)}</span>
               </li>
             )
           })}

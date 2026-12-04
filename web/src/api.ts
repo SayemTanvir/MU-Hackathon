@@ -117,6 +117,23 @@ export function formatSourceName(key: string): string {
   return SOURCE_LABELS[key] ?? key.replace(/_/g, ' ')
 }
 
+const ACTION_LABELS: Record<string, string> = {
+  open_revert_pr: 'revert PR',
+  roll_back: 'rollback',
+  patch_live: 'live patch',
+  shed_load: 'load shedding',
+}
+
+/** `open_revert_pr` -> `revert PR`: action kinds as people say them. */
+export const actionLabel = (kind: string) => ACTION_LABELS[kind] ?? kind.replace(/_/g, ' ')
+
+/** `HumanRecencyGuard` -> `Human recency guard`. */
+export const guardLabel = (g?: string) =>
+  g ? `${g.replace(/Guard$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/ ([A-Z])/g, (_, c) => ` ${c.toLowerCase()}`)} guard` : 'The safety chain'
+
+/** A guard's reason with action kinds spelled out. */
+export const plainReason = (r = '') => r.replace(/\b(open_revert_pr|roll_back|patch_live|shed_load)\b/g, (k) => actionLabel(k))
+
 /** Turn API error `detail` into concise plain-English bullets instead of a raw JSON dump. */
 export function describeApiError(body: any): { headline: string; details: string[] } {
   if (!body || typeof body !== 'object') {
@@ -145,7 +162,7 @@ export function describeApiError(body: any): { headline: string; details: string
 
 /** Role permissions mirrored from config/policy.yaml for proactive UI disabling & helpful tooltips. */
 const ROLE_PERMISSIONS: Record<string, Set<string>> = {
-  'sre-oncall': new Set(['confirm_attribution', 'approve', 'execute', 'verify', 'close', 'set_autonomy', 'kill_switch']),
+  'sre-oncall': new Set(['confirm_attribution', 'approve', 'execute', 'verify', 'close', 'set_autonomy', 'set_slo', 'kill_switch']),
   'service-owner': new Set(['confirm_attribution', 'approve', 'verify']),
   automation: new Set(['execute']),
   viewer: new Set([]),

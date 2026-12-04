@@ -1,4 +1,4 @@
-import { canRole, num, pct, rolesFor } from '../api'
+import { actionLabel, canRole, guardLabel, num, pct, plainReason, rolesFor } from '../api'
 import { BudIndicator, CheckIcon } from '../Icons'
 import type { IncidentDetail, Operator, PlanStep } from '../types'
 import { Button } from '../ui'
@@ -27,7 +27,7 @@ export function LifecycleTrack({ state }: { state: string }) {
 
   return (
     <div
-      className="rounded-xl border border-[#1c3124] bg-[#0c1811] px-4 py-3"
+      className="rounded-2xl border border-[#e3e9e5] bg-white shadow-[0_1px_2px_rgba(16,24,20,0.04)] px-4 py-3"
       aria-label={`Incident lifecycle: currently ${state}`}
     >
       <div className="flex flex-wrap items-center gap-y-2">
@@ -36,21 +36,21 @@ export function LifecycleTrack({ state }: { state: string }) {
             const isCurrent = step.id === state
             const isPast = mainIdx > idx
             const cls = isCurrent
-              ? 'bg-[#2b8a4e] text-[#f5fbf7] ring-1 ring-[#6be09a]/60 font-semibold'
+              ? 'bg-[#15803d] text-[#ffffff] ring-1 ring-[#16a34a]/60 font-semibold'
               : isPast
-                ? 'bg-[#173021] text-[#8be3ad] ring-1 ring-[#274d36]'
-                : 'bg-[#0f1d15] text-[#6d8c78] ring-1 ring-[#1a2c21]'
+                ? 'bg-[#e8efeb] text-[#15803d] ring-1 ring-[#d3ddd7]'
+                : 'bg-[#ffffff] text-[#7c8a82] ring-1 ring-[#e3e9e5]'
             return (
               <li key={step.id} className="flex items-center gap-1">
                 <span
                   aria-current={isCurrent ? 'step' : undefined}
-                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] transition-colors duration-150 ${cls}`}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs transition-colors duration-150 ${cls}`}
                 >
-                  {isPast && <CheckIcon className="h-3 w-3 text-[#6be09a]" />}
+                  {isPast && <CheckIcon className="h-3 w-3 text-[#15803d]" />}
                   {step.label}
                 </span>
                 {idx < MAIN_FLOW.length - 1 && (
-                  <span className="px-0.5 text-xs text-[#304b3a]" aria-hidden="true">
+                  <span className="px-0.5 text-xs text-[#a3b0a8]" aria-hidden="true">
                     →
                   </span>
                 )}
@@ -60,19 +60,19 @@ export function LifecycleTrack({ state }: { state: string }) {
         </ol>
 
         <div className="ml-auto flex flex-wrap items-center gap-1.5 pl-3">
-          <span className="text-[11px] text-[#6a8775]">Side branches:</span>
+          <span className="text-xs text-[#7c8a82]">Side branches:</span>
           {SIDE_BRANCHES.map((branch) => {
             const isCurrent = branch.id === state
             const cls = isCurrent
               ? branch.id === 'ESCALATED'
-                ? 'bg-[#a93333] text-[#fff5f5] ring-1 ring-[#f48787]/60 font-semibold'
-                : 'bg-[#b5731a] text-[#fffaf2] ring-1 ring-[#f2be6b]/60 font-semibold'
-              : 'bg-[#0f1d15] text-[#65806f] ring-1 ring-[#1a2c21]'
+                ? 'bg-[#dc2626] text-[#ffffff] ring-1 ring-[#f87171]/60 font-semibold'
+                : 'bg-[#b45309] text-[#ffffff] ring-1 ring-[#f59e0b]/60 font-semibold'
+              : 'bg-[#ffffff] text-[#7c8a82] ring-1 ring-[#e3e9e5]'
             return (
               <span
                 key={branch.id}
                 aria-current={isCurrent ? 'step' : undefined}
-                className={`rounded-md px-2 py-1 text-[11px] transition-colors duration-150 ${cls}`}
+                className={`rounded-md px-2 py-1 text-xs transition-colors duration-150 ${cls}`}
               >
                 {branch.label}
               </span>
@@ -81,8 +81,8 @@ export function LifecycleTrack({ state }: { state: string }) {
         </div>
       </div>
       {activeSide && (
-        <div className="mt-2 text-xs text-[#d6c29b]">
-          Currently on side branch <strong className="font-mono text-[#eef5f0]">{activeSide.id}</strong> — waiting for human judgement.
+        <div className="mt-2 text-xs text-[#854d0e]">
+          Currently on side branch <strong className="font-mono text-[#101814]">{activeSide.id}</strong> — waiting for human judgement.
         </div>
       )}
     </div>
@@ -139,22 +139,22 @@ export function NextActionBar({
   let bud: 'open' | 'closed' | 'alert' = 'closed'
   let proposalText = 'Review evidence and decide whether to intervene.'
   let stopText = ''
-  let toneCls = 'border-[#253f2f] bg-[#102017]'
+  let toneCls = 'border-[#e3e9e5] bg-[#ffffff]'
   let primaryBtn: Btn | null = null
   let secondaryBtns: Btn[] = []
 
   if (inc.state === 'RESOLVED') {
     bud = 'open'
-    toneCls = 'border-[#285a3c] bg-[#0e2116]'
+    toneCls = 'border-[#bbf7d0] bg-[#ecfdf3]'
     proposalText = 'Incident resolved and verified.'
     stopText = inc.closure
       ? `Closed by ${inc.closure.by} · ${inc.closure.budget_consumed_errors.toLocaleString()} errors consumed (${pct(inc.closure.budget_consumed_fraction)} of monthly budget).`
       : 'Measured recovery was confirmed by an operator.'
   } else if (inc.state === 'EXECUTING') {
     bud = 'open'
-    toneCls = 'border-[#285a3c] bg-[#0f2217]'
+    toneCls = 'border-[#bbf7d0] bg-[#ecfdf3]'
     proposalText = primaryStep
-      ? `Worker is executing ${primaryStep.kind} on ${primaryStep.target ?? 'target'}.`
+      ? `Worker is executing ${actionLabel(primaryStep.kind)} on ${primaryStep.target ?? 'target'}.`
       : 'Worker is applying the approved remediation.'
     stopText = 'Post-fix telemetry will be replayed and verified automatically.'
   } else if (inc.state === 'VERIFYING') {
@@ -164,7 +164,7 @@ export function NextActionBar({
       stopText = 'Waiting for the verifier to report whether both the cause and user symptom cleared.'
     } else if (workerVer.symptom_resolved && !workerVer.confirmed_by) {
       bud = 'open'
-      toneCls = 'border-[#285a3c] bg-[#0f2217]'
+      toneCls = 'border-[#bbf7d0] bg-[#ecfdf3]'
       proposalText = `Measured recovery: error rate fell from ${pct(workerVer.before?.rate)} to ${pct(workerVer.after?.rate, 3)} (burn ${num(workerVer.before?.burn_rate)}× → ${num(workerVer.after?.burn_rate)}×).`
       stopText = 'Ready for human sign-off before closing.'
       primaryBtn = {
@@ -176,7 +176,7 @@ export function NextActionBar({
       }
     } else if (workerVer.symptom_resolved && workerVer.confirmed_by) {
       bud = 'open'
-      toneCls = 'border-[#285a3c] bg-[#0f2217]'
+      toneCls = 'border-[#bbf7d0] bg-[#ecfdf3]'
       proposalText = `Recovery confirmed by ${workerVer.confirmed_by}.`
       stopText = 'Close the incident to record final error budget consumption.'
       primaryBtn = {
@@ -188,7 +188,7 @@ export function NextActionBar({
       }
     } else {
       bud = 'alert'
-      toneCls = 'border-[#5f2b2b] bg-[#1d1212]'
+      toneCls = 'border-[#fecaca] bg-[#fef2f2]'
       proposalText = workerVer.cause_removed
         ? 'Cause removed, but user-visible symptoms persist.'
         : 'Remediation did not restore the indicator.'
@@ -207,13 +207,13 @@ export function NextActionBar({
       kind: 'ghost',
       disabled: !canApprove || busy,
       title: canApprove
-        ? `Reject ${s.kind.replace(/_/g, ' ')}: nothing runs until it is approved again or re-planned`
+        ? `Reject ${actionLabel(s.kind)}: nothing runs until it is approved again or re-planned`
         : `Requires ${rolesFor('approve')} role`,
       onClick: () => onAct(`/incidents/${inc.id}/approvals`, 'POST', { action_id: s.id, decision: 'reject' }),
     })
     if (!primaryStep && rejectedStep?.rejected) {
       const r = rejectedStep.rejected
-      toneCls = 'border-[#57411c] bg-[#1b170f]'
+      toneCls = 'border-[#fde68a] bg-[#fffbeb]'
       proposalText = `Plan rejected by ${r.by}.`
       stopText = `Nothing will run.${r.comment ? ` Reason: “${r.comment}”.` : ''} Build a new plan from the ladder, or hand the incident to a human engineer.`
       primaryBtn = {
@@ -234,9 +234,9 @@ export function NextActionBar({
         },
       ]
     } else if (primaryStep) {
-      const verb = primaryStep.kind.replace(/_/g, ' ')
+      const verb = actionLabel(primaryStep.kind)
       const targetLabel = primaryStep.target ? ` on ${primaryStep.target}` : ''
-      proposalText = `TWOLEAF proposes ${verb}${targetLabel}.`
+      proposalText = `TWOLEAF proposes a ${verb}${targetLabel}.`
       if (analysisVer?.metastable && primaryStep.kind === 'shed_load') {
         proposalText = `Cause was reverted, but retries sustain overload — TWOLEAF proposes shed load on ${primaryStep.target ?? 'upstream'} instead of reverting again.`
       }
@@ -247,7 +247,7 @@ export function NextActionBar({
       const autonomyBlock = lowLevel || (stop?.guard === 'AutonomyGuard' && stop.verdict === 'refuse')
       if (primaryStep.may_execute) {
         bud = 'open'
-        toneCls = 'border-[#2a5c3e] bg-[#0f2217]'
+        toneCls = 'border-[#bbf7d0] bg-[#ecfdf3]'
         stopText = approved
           ? `Approved by ${approved.by} — all 8 safety guards passed.`
           : 'All 8 safety guards cleared — ready to execute.'
@@ -255,7 +255,7 @@ export function NextActionBar({
           label: `Execute ${verb}`,
           kind: 'primary',
           disabled: !canExecute || busy,
-          title: canExecute ? `Queue ${primaryStep.kind} in the worker` : `Requires ${rolesFor('execute')} role`,
+          title: canExecute ? `Queue the ${verb} in the worker` : `Requires ${rolesFor('execute')} role`,
           onClick: () =>
             onAct(`/incidents/${inc.id}/actions`, 'POST', {
               action_id: primaryStep.id,
@@ -266,17 +266,17 @@ export function NextActionBar({
         }
       } else if (killSwitch) {
         bud = 'alert'
-        toneCls = 'border-[#5e2a2a] bg-[#1c1212]'
+        toneCls = 'border-[#fecaca] bg-[#fef2f2]'
         stopText = 'Kill switch is on: every incident is held at L0 and nothing runs. Release it in the top bar to continue.'
       } else if (autonomyBlock) {
         bud = 'alert'
-        toneCls = 'border-[#5e3824] bg-[#1c1510]'
+        toneCls = 'border-[#fde68a] bg-[#fffbeb]'
         stopText = `${
           inc.autonomy_effective === 'L0'
             ? 'Autonomy L0 (observe only): TWOLEAF watches and proposes, nothing runs.'
             : inc.autonomy_effective === 'L1'
               ? `Autonomy L1 (suggest): a human performs ${verb}; TWOLEAF does not run it.`
-              : `${stop?.guard}: ${stop?.reason}.`
+              : `${guardLabel(stop?.guard)}: ${plainReason(stop?.reason)}.`
         }${approved ? ` Approved by ${approved.by}.` : ''}`
         primaryBtn = {
           label: 'Set this incident to L2',
@@ -291,12 +291,12 @@ export function NextActionBar({
         bud = stop?.verdict === 'refuse' ? 'alert' : 'closed'
         toneCls =
           stop?.verdict === 'refuse'
-            ? 'border-[#5e3824] bg-[#1c1510]'
-            : 'border-[#57411c] bg-[#1b170f]'
-        stopText = stop ? `${stop.guard}: ${stop.reason}` : 'Held by the safety chain until a human approves.'
+            ? 'border-[#fde68a] bg-[#fffbeb]'
+            : 'border-[#fde68a] bg-[#fffbeb]'
+        stopText = stop ? `${guardLabel(stop.guard)}: ${plainReason(stop.reason)}` : 'Held by the safety chain until a human approves.'
         const isSelfHealRefusal = stop?.guard === 'SelfHealOwnershipGuard'
         primaryBtn = {
-          label: approved ? `Approved · held by ${stop?.guard ?? 'the chain'}` : `Approve ${verb}`,
+          label: approved ? `Approved · held by ${guardLabel(stop?.guard).toLowerCase()}` : `Approve ${verb}`,
           kind: 'amber',
           disabled: !canApprove || isSelfHealRefusal || !!approved || busy,
           title: !canApprove
@@ -304,8 +304,8 @@ export function NextActionBar({
             : isSelfHealRefusal
               ? 'Live action refused by SelfHealOwnershipGuard — use the Git revert PR step instead'
               : approved
-                ? `Approved by ${approved.by}; ${stop?.guard ?? 'the safety chain'} still holds it`
-                : `Approve ${primaryStep.kind} as ${op.actor}`,
+                ? `Approved by ${approved.by}; ${guardLabel(stop?.guard).toLowerCase()} still holds it`
+                : `Approve the ${verb} as ${op.actor}`,
           onClick: () =>
             onAct(`/incidents/${inc.id}/approvals`, 'POST', {
               action_id: primaryStep.id,
@@ -320,7 +320,7 @@ export function NextActionBar({
     }
   } else if (inc.state === 'ESCALATED') {
     bud = 'alert'
-    toneCls = 'border-[#5e2a2a] bg-[#1c1212]'
+    toneCls = 'border-[#fecaca] bg-[#fef2f2]'
     proposalText = an.controller_fight
       ? 'GitOps controller fight detected — live rollback refused.'
       : 'Escalated to a human engineer with full evidence bundle.'
@@ -335,11 +335,11 @@ export function NextActionBar({
   } else {
     // NEEDS_REVIEW / UNATTRIBUTED / ATTRIBUTED
     bud = 'closed'
-    toneCls = 'border-[#4a3a1e] bg-[#17160f]'
+    toneCls = 'border-[#fde68a] bg-[#fffbeb]'
     const finding = an.attribution.finding ?? an.attribution.status
     if (finding === 'NO_INCIDENT') {
       bud = 'open'
-      toneCls = 'border-[#254d35] bg-[#0e1e15]'
+      toneCls = 'border-[#bbf7d0] bg-[#ffffff]'
       proposalText = 'No immediate rollback needed — edge traffic is healthy.'
       stopText = an.attribution.latent_risks?.length
         ? 'Review the latent capacity risk flagged below before the next traffic peak.'
@@ -354,7 +354,10 @@ export function NextActionBar({
       proposalText = cause?.object
         ? `Candidate cause identified: ${cause.object}.`
         : 'Human review required before planning remediation.'
-      stopText = 'Confirm or decline the proposed attribution to proceed.'
+      stopText =
+        inc.state === 'NEEDS_REVIEW'
+          ? 'A human checks the cause. Confirm it to build a plan; until then nothing runs.'
+          : 'Confirm or decline the proposed cause to continue.'
       if (cause?.commit) {
         primaryBtn = {
           label: 'Confirm cause',
@@ -380,22 +383,22 @@ export function NextActionBar({
   return (
     <div
       key={`${inc.state}|${proposalText}|${stopText}|${primaryBtn?.label ?? ''}`}
-      className={`animate-state-settle flex flex-wrap items-center justify-between gap-4 rounded-xl border px-5 py-4 ${toneCls}`}
+      className={`animate-state-settle flex flex-col gap-4 rounded-xl border px-5 py-4 sm:flex-row sm:items-center sm:justify-between ${toneCls}`}
     >
       <div className="flex min-w-0 flex-1 items-start gap-3.5">
-        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#08110c]/70 ring-1 ring-white/10">
+        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#f6f8f7]/70 ring-1 ring-black/5">
           <BudIndicator state={bud} className="h-6 w-6" />
         </div>
         <div className="min-w-0">
-          <div className="text-sm font-semibold text-[#eef5f0]">{proposalText}</div>
+          <div className="text-sm font-semibold text-[#101814]">{proposalText}</div>
           {stopText && (
-            <p className="mt-1 max-w-[72ch] text-xs leading-relaxed text-[#cde0d3]">{stopText}</p>
+            <p className="mt-1 max-w-[72ch] text-xs leading-relaxed text-[#1f2a24]">{stopText}</p>
           )}
         </div>
       </div>
 
       {(primaryBtn || secondaryBtns.length > 0) && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           {[...secondaryBtns, ...(primaryBtn ? [primaryBtn] : [])].map((b) => (
             <Button
               key={b.label}
