@@ -132,3 +132,7 @@ def test_a_numeric_probability_is_rejected():
     p, guard, why = agent.check_output({"action": "escalate", "evidence": [], "summary": "87% likely the pool"},
                                        set(), {"escalate"})
     assert p is None and guard == "output" and "probability" in why
+    ok, guard, _ = agent.check_output({"action": "escalate", "evidence": [], "confidence": "high",
+                                       "summary": "14.2% of user requests fail (burn 142x)"}, set(), {"escalate"})
+    assert ok and guard is None  # a measured rate is a fact, not a probability
+    assert agent.check_output({"action": "escalate", "evidence": [], "confidence": "0.9"}, set(), {"escalate"})[1]
