@@ -86,6 +86,16 @@ def test_self_heal_refuses_a_live_patch_but_not_a_revert_pr():
     assert ok
 
 
+def test_deny_sync_window_holds_a_revert_pr_and_the_hourly_cap_holds_more_actions():
+    ctrl = [{"name": "argocd", "path": "infra/mesh", "self_heal": True,
+             "sync_windows": [{"kind": "deny", "active": True}]}]
+    pr = Action("A2", "open_revert_pr", rev(author="bot", minutes_ago=90), "k")
+    ok, d = chain(pr, autonomy="L3", controllers=ctrl, approved_by="oncall")
+    assert not ok and (d[-1].guard, d[-1].verdict) == ("SyncWindowGuard", "hold")
+    ok, d = chain(Action("A1", "refresh", None, "k"), autonomy="L3", executed_this_hour=POLICY["max_actions_per_hour"])
+    assert not ok and d[-1].guard == "BlastRadiusGuard"
+
+
 def test_lifecycle_refuses_skipping_verification():
     assert lifecycle.check("EXECUTING", "VERIFYING") is None
     with pytest.raises(lifecycle.InvalidTransition):
