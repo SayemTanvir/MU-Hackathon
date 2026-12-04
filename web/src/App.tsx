@@ -13,7 +13,6 @@ import {
 } from './api'
 import {
   AlertIcon,
-  BudIndicator,
   ChevronIcon,
   MenuIcon,
   PowerIcon,
@@ -22,6 +21,7 @@ import {
   UploadIcon,
   XIcon,
 } from './Icons'
+import GardenHealth from './components/GardenHealth'
 import Incident from './Incident'
 import type { ApiResult, IncidentSummary, Operator, ScenarioItem, SystemStatus } from './types'
 import { Button, SeverityBadge, StateBadge } from './ui'
@@ -230,6 +230,14 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#08110c] text-[#eef5f0]">
+      {/* Read-only (fail-closed) banner */}
+      {status?.mode === 'read-only' && (
+        <div role="alert" className="sticky top-0 z-40 flex items-center gap-2 border-b border-[#6e2d2d] bg-[#2a1212] px-4 py-2 text-xs font-medium text-[#ffdada]">
+          <AlertIcon className="h-4 w-4 text-[#f48787]" />
+          Read-only: TWOLEAF cannot record actions or reach telemetry right now, so it will not change anything. Analysis stays readable.
+        </div>
+      )}
+
       {/* Kill Switch Global Banner */}
       {status?.kill_switch && (
         <div
@@ -617,7 +625,11 @@ export default function App() {
 
         {/* Main Incident Command Canvas */}
         <main className="min-w-0 flex-1 pb-12">
-          {selected ? <Incident key={selected} id={selected} op={op} /> : <Welcome onQuickReplay={replay} scenarios={scenarios} />}
+          {selected ? (
+            <Incident key={selected} id={selected} op={op} />
+          ) : (
+            <GardenHealth op={op} status={status} scenarios={scenarios} onOpen={(id) => setSelected(id)} onQuickReplay={replay} />
+          )}
         </main>
 
         {/* Slide-over API Log Drawer */}
@@ -734,78 +746,6 @@ function SystemPanel({ status, served }: { status: SystemStatus | null; served: 
           )}
         </div>
       )}
-    </div>
-  )
-}
-
-function Welcome({
-  onQuickReplay,
-  scenarios,
-}: {
-  onQuickReplay: (scenario: string, reading: string) => void
-  scenarios: ScenarioItem[]
-}) {
-  const firstCorrected = scenarios.find((s) => s.reading === 'corrected')
-  const firstAdvanced = scenarios.find((s) => s.reading === 'advanced')
-
-  return (
-    <div className="mx-auto max-w-3xl px-6 py-12">
-      <div className="flex items-center gap-3">
-        <TwoleafLogo className="h-10 w-10" />
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#eef5f0]">Incident Command</h1>
-          <p className="text-sm text-[#82a18d]">
-            The incident commander that knows when not to act — and proves it.
-          </p>
-        </div>
-      </div>
-
-      <p className="mt-5 max-w-[68ch] text-sm leading-relaxed text-[#b9cfc0]">
-        Named after the Sylhet tea plucker’s rule — <em>two leaves and a bud</em> — TWOLEAF measures what customers actually feel, traces the exact configuration change or dependency behind the failure, and passes every proposed fix through an 8-guard code safety chain before anything runs.
-      </p>
-
-      <div className="mt-7 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-[#1d3225] bg-[#0f1d15] p-4">
-          <BudIndicator state="open" className="h-6 w-6" />
-          <div className="mt-2.5 text-sm font-semibold text-[#eef5f0]">Honest indicator</div>
-          <p className="mt-1 text-xs leading-relaxed text-[#82a18d]">
-            Separates user-visible errors from canary noise, mesh shedding, retries, scrape gaps, and gray latency failures.
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#1d3225] bg-[#0f1d15] p-4">
-          <BudIndicator state="closed" className="h-6 w-6" />
-          <div className="mt-2.5 text-sm font-semibold text-[#eef5f0]">Safety chain in code</div>
-          <p className="mt-1 text-xs leading-relaxed text-[#82a18d]">
-            Bud closed means held for a named human. Recent human changes, emergencies, and GitOps controllers are never overridden blindly.
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#1d3225] bg-[#0f1d15] p-4">
-          <BudIndicator state="alert" className="h-6 w-6" />
-          <div className="mt-2.5 text-sm font-semibold text-[#eef5f0]">Measured verification</div>
-          <p className="mt-1 text-xs leading-relaxed text-[#82a18d]">
-            Checks cause removed separately from symptom resolved, catching metastable storms without infinite rollback loops.
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-7 flex flex-wrap items-center gap-3">
-        {firstCorrected && (
-          <Button
-            kind="primary"
-            onClick={() => onQuickReplay(firstCorrected.scenario, firstCorrected.reading)}
-          >
-            Replay first Part I fixture ({firstCorrected.scenario})
-          </Button>
-        )}
-        {firstAdvanced && (
-          <Button
-            kind="secondary"
-            onClick={() => onQuickReplay(firstAdvanced.scenario, firstAdvanced.reading)}
-          >
-            Replay first Part II 72h fixture ({firstAdvanced.scenario})
-          </Button>
-        )}
-      </div>
     </div>
   )
 }

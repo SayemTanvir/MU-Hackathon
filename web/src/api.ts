@@ -136,6 +136,8 @@ export function describeApiError(body: any): { headline: string; details: string
     if (d.current_state) details.push(`Current incident state: ${d.current_state}`)
     if (d.offer) details.push(`Next step: ${d.offer}`)
     if (Array.isArray(d.fields) && d.fields.length) details.push(`Missing or invalid fields: ${d.fields.join(', ')}`)
+    if (Array.isArray(d.failed) && d.failed.length) details.push(`Telemetry paths: ${d.failed.join('; ')}`)
+    if (d.mode === 'read-only') details.push('Platform is read-only: nothing was executed')
     if (d.reason && details.length === 0) details.push(String(d.reason))
   }
   return { headline, details }

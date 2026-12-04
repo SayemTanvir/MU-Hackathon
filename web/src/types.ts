@@ -422,6 +422,8 @@ export type IncidentDetail = {
 
 export type SystemStatus = {
   instance: string
+  mode?: string
+  telemetry_paths?: Record<string, string>
   queue: { depth: number; oldest_age_seconds: number; failed: number }
   heartbeats: { worker?: number | null }
   kill_switch: boolean
