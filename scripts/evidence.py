@@ -304,7 +304,18 @@ def report(r: dict, raw: Path) -> str:
           (f"Heartbeat removed, scenario queued: replay → {w['replay_http']}, queue {w['queue_while_stopped']}, "
           f"`/incidents` and `/readyz` → {w['reads_while_stopped']}, alerts {w['alerts_while_stopped']}. Worker back "
           f"→ incident {w['after_restart']}, WorkerStalled still firing: {bool(w['alerts_after'])} ({w['at']})."), "",
-          "## 6. Alerts: definitions and firing / clearing (measured)", ""]
+          "## 5b. Rolling release and rollback of TWOLEAF (measured, `scripts/rolling_release.py`)", "",
+          ("Each run replaces api-1 then api-2 with the target commit (a git worktree, same port, shared database), "
+           "waiting for /readyz and for HAProxy to route to the new process before the next one, while a probe "
+           "calls GET /api/incidents through HAProxy every 50 ms. Rollback is the same procedure aimed at the "
+           "previous commit."), "", "| Run (UTC) | Target | Instance steps (ready / in rotation, s) | Probe ok | Probe failed |",
+          "|---|---|---|---|---|"]
+    for f in sorted((ROOT / "docs/evidence").glob("release-*.json"))[-4:]:
+        rel = json.loads(f.read_text())
+        steps = ", ".join(f"{x['instance']} {x['ready_after_s']} / {x['in_rotation_after_s']}" for x in rel["steps"])
+        L.append(f"| {rel['started']} | `{rel['ref']}` = {rel['version']} | {steps} | {rel['probe']['ok']} | "
+                 f"{rel['probe']['failed']} |")
+    L += ["", "## 6. Alerts: definitions and firing / clearing (measured)", ""]
     for name, rule in worker.ALERT_RULES.items():
         L.append(f"- **{name}**: condition: {rule['condition']}; window: {rule['window']}; recovery: {rule['recovery']}")
     L += ["", "| Time (UTC) | Event | Alert : subject |", "|---|---|---|"]
@@ -321,7 +332,8 @@ def report(r: dict, raw: Path) -> str:
     L += [f"| {a['file']} | {a['model']} | {a['task']} | {a['family']} | {a['n']} | {a['ok']} | {a['guarded']} |"
           for a in r["ai"]["rows"]]
     L += ["", "## 9. Proposed, not built", "",
-          "- A live telemetry path (Prometheus / OTLP) as a third source; today both paths hold supplied fixtures.", "- A rolling release and rollback of TWOLEAF itself through the R5 path (14A).",
+          "- A live telemetry path (Prometheus / OTLP) as a third source; today both paths hold supplied fixtures.", ("- The rollback of TWOLEAF itself runs through the release script, not through the platform's own R5 "
+           "remediation path (14A asks for the same path)."),
           "- A real Git PR adapter and notification port; remediation is simulated.", "",
           "## 10. Limitations", "",
           "- Remediation and verification act on a simulated mesh built from the replayed fixtures.",
