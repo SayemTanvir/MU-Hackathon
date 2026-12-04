@@ -1,12 +1,25 @@
+import { useId } from 'react'
+
 // Signature tea-leaf motif and consistent 1.5px stroke icons (zero emoji).
 
 export function TwoleafLogo({ className = 'h-7 w-7' }: { className?: string }) {
+  const id = useId()
+  // two leaves and a bud: what a tea plucker picks, and only when it is ready
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-      <path d="M16 29V13.5" stroke="#5cc480" strokeWidth="1.9" strokeLinecap="round" />
-      <path d="M16 18.5C9.5 18.5 5 13.5 5 7c6 0 11 4.2 11 11.5z" fill="#2b8a4e" />
-      <path d="M16 18.5c6.5 0 11-5 11-11.5-6 0-11 4.2-11 11.5z" fill="#46b86e" />
-      <path d="M16 13c-1.9-3.1-1.9-6.4 0-9.5 1.9 3.1 1.9 6.4 0 9.5z" fill="#b4f0c5" />
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="var(--color-leaf-500)" />
+          <stop offset="1" stopColor="var(--color-leaf-700)" />
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="9" fill={`url(#${id})`} />
+      <path d="M16 26V15.5" stroke="#ffffff" strokeOpacity="0.9" strokeWidth="1.7" strokeLinecap="round" />
+      <path d="M15.7 18.6C10.6 19 7.1 15.9 6.7 10.9c4.9-.3 8.6 2.6 9 7.7z" fill="#ffffff" fillOpacity="0.95" />
+      <path d="M15 17.9c-2.3-1.6-4.3-3.6-6-5.9" stroke="var(--color-leaf-600)" strokeOpacity="0.35" strokeWidth="0.8" strokeLinecap="round" />
+      <path d="M16.3 18.6c5.1.4 8.6-2.7 9-7.7-4.9-.3-8.6 2.6-9 7.7z" fill="#ffffff" fillOpacity="0.78" />
+      <path d="M17 17.9c2.3-1.6 4.3-3.6 6-5.9" stroke="var(--color-leaf-600)" strokeOpacity="0.3" strokeWidth="0.8" strokeLinecap="round" />
+      <path d="M16 14.2c-1.8-2.5-1.8-5.3 0-7.8 1.8 2.5 1.8 5.3 0 7.8z" fill="var(--color-leaf-100)" />
     </svg>
   )
 }
@@ -27,16 +40,16 @@ export function BudIndicator({
   if (state === 'open') {
     return (
       <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-        <path d="M12 21V11" stroke="#16a34a" strokeWidth="1.6" strokeLinecap="round" />
-        <path d="M12 14.5C7 14.5 3.5 11 3.5 6.5c4.5 0 8.5 3 8.5 8z" fill="#16a34a" />
-        <path d="M12 14.5c5 0 8.5-3.5 8.5-8-4.5 0-8.5 3-8.5 8z" fill="#4ade80" />
-        <path d="M12 10.5c-1.4-2.2-1.4-4.6 0-6.8 1.4 2.2 1.4 4.6 0 6.8z" fill="#bbf7d0" />
+        <path d="M12 21V11" stroke="var(--color-leaf-500)" strokeWidth="1.6" strokeLinecap="round" />
+        <path d="M12 14.5C7 14.5 3.5 11 3.5 6.5c4.5 0 8.5 3 8.5 8z" fill="var(--color-leaf-500)" />
+        <path d="M12 14.5c5 0 8.5-3.5 8.5-8-4.5 0-8.5 3-8.5 8z" fill="var(--color-leaf-400)" />
+        <path d="M12 10.5c-1.4-2.2-1.4-4.6 0-6.8 1.4 2.2 1.4 4.6 0 6.8z" fill="var(--color-leaf-200)" />
       </svg>
     )
   }
-  const stroke = state === 'alert' ? '#dc2626' : '#d97706'
-  const fillOuter = state === 'alert' ? '#fecaca' : '#fde68a'
-  const fillInner = state === 'alert' ? '#f87171' : '#f59e0b'
+  const stroke = state === 'alert' ? 'var(--color-clay-500)' : 'var(--color-sun-500)'
+  const fillOuter = state === 'alert' ? 'var(--color-clay-200)' : 'var(--color-sun-200)'
+  const fillInner = state === 'alert' ? 'var(--color-clay-400)' : 'var(--color-sun-400)'
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
       <path d="M12 21v-5.5" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" />
@@ -142,6 +155,14 @@ export const ClockIcon = ({ className = 'h-4 w-4' }: IconProps) => (
   <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
     <circle cx="8" cy="8" r="5.8" stroke="currentColor" strokeWidth="1.4" />
     <path d="M8 4.8V8.2L10.3 9.6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+
+export const GuideIcon = ({ className = 'h-4 w-4' }: IconProps) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+    <path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" />
+    <path d="M9 8h7M9 11.5h5" />
   </svg>
 )
 

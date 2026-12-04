@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react'
 import { actionLabel, canRole, guardLabel, num, pct, plainReason, rolesFor } from '../api'
-import { BudIndicator, CheckIcon } from '../Icons'
+import { BudIndicator, CheckIcon, InfoIcon } from '../Icons'
 import type { IncidentDetail, Operator, PlanStep } from '../types'
 import { Button } from '../ui'
 import { buildWhatIsHappeningSentence } from './ObserveSection'
@@ -22,12 +22,28 @@ const SIDE_BRANCHES = [
   { id: 'ESCALATED', label: 'Escalated' },
 ]
 
+// what each step means, for the tooltip and the line under the track
+const STATE_HELP: Record<string, string> = {
+  DETECTED: 'TWOLEAF saw users failing and opened this incident.',
+  ATTRIBUTING: 'TWOLEAF is searching the recorded changes for the cause.',
+  ATTRIBUTED: 'The cause is named. A plan comes next.',
+  PLANNING: 'TWOLEAF lists the fixes, safest first, and runs the safety checks on each.',
+  AWAITING_APPROVAL: 'A plan is ready. Nothing runs until a person approves it.',
+  EXECUTING: 'The approved fix is running.',
+  VERIFYING: 'TWOLEAF measures two things: the cause is gone, and users stopped failing.',
+  RESOLVED: 'The fix was measured and a person closed the incident.',
+  NEEDS_REVIEW: 'TWOLEAF is not sure, so it asks you one question before doing anything.',
+  ESCALATED: 'Nothing safe is left to do automatically, so an engineer takes over.',
+}
+
 export function LifecycleTrack({ state }: { state: string }) {
   const mainIdx = MAIN_FLOW.findIndex((s) => s.id === state)
+  const current = [...MAIN_FLOW, ...SIDE_BRANCHES].find((s) => s.id === state)
 
   return (
     <div
-      className="rounded-2xl border border-[#e3e9e5] bg-white shadow-[0_1px_2px_rgba(16,24,20,0.04)] px-4 py-3"
+      data-tour="lifecycle"
+      className="rounded-2xl border border-line bg-white px-4 py-3 shadow-card"
       aria-label={`Incident lifecycle: currently ${state}`}
     >
       <div className="flex flex-wrap items-center gap-y-2">
@@ -36,21 +52,22 @@ export function LifecycleTrack({ state }: { state: string }) {
             const isCurrent = step.id === state
             const isPast = mainIdx > idx
             const cls = isCurrent
-              ? 'bg-[#15803d] text-[#ffffff] ring-1 ring-[#16a34a]/60 font-semibold'
+              ? 'bg-leaf-600 text-white ring-1 ring-leaf-500/60 font-semibold'
               : isPast
-                ? 'bg-[#e8efeb] text-[#15803d] ring-1 ring-[#d3ddd7]'
-                : 'bg-[#ffffff] text-[#7c8a82] ring-1 ring-[#e3e9e5]'
+                ? 'bg-wash-strong text-leaf-600 ring-1 ring-line-strong'
+                : 'bg-white text-muted ring-1 ring-line'
             return (
               <li key={step.id} className="flex items-center gap-1">
                 <span
                   aria-current={isCurrent ? 'step' : undefined}
-                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs transition-colors duration-150 ${cls}`}
+                  title={STATE_HELP[step.id]}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs transition-colors duration-200 ${cls}`}
                 >
-                  {isPast && <CheckIcon className="h-3 w-3 text-[#15803d]" />}
+                  {isPast && <CheckIcon className="h-3 w-3 text-leaf-600" />}
                   {step.label}
                 </span>
                 {idx < MAIN_FLOW.length - 1 && (
-                  <span className="px-0.5 text-xs text-[#a3b0a8]" aria-hidden="true">
+                  <span className="px-0.5 text-xs text-faint" aria-hidden="true">
                     →
                   </span>
                 )}
@@ -60,18 +77,19 @@ export function LifecycleTrack({ state }: { state: string }) {
         </ol>
 
         <div className="ml-auto flex flex-wrap items-center gap-1.5 pl-3">
-          <span className="text-xs text-[#7c8a82]">Side branches:</span>
+          <span className="text-xs text-muted">Side branches:</span>
           {SIDE_BRANCHES.map((branch) => {
             const isCurrent = branch.id === state
             const cls = isCurrent
               ? branch.id === 'ESCALATED'
-                ? 'bg-[#dc2626] text-[#ffffff] ring-1 ring-[#f87171]/60 font-semibold'
-                : 'bg-[#b45309] text-[#ffffff] ring-1 ring-[#f59e0b]/60 font-semibold'
-              : 'bg-[#ffffff] text-[#7c8a82] ring-1 ring-[#e3e9e5]'
+                ? 'bg-clay-600 text-white ring-1 ring-clay-400/60 font-semibold'
+                : 'bg-sun-600 text-white ring-1 ring-sun-400/60 font-semibold'
+              : 'bg-white text-muted ring-1 ring-line'
             return (
               <span
                 key={branch.id}
                 aria-current={isCurrent ? 'step' : undefined}
+                title={STATE_HELP[branch.id]}
                 className={`rounded-md px-2 py-1 text-xs transition-colors duration-150 ${cls}`}
               >
                 {branch.label}
@@ -80,6 +98,14 @@ export function LifecycleTrack({ state }: { state: string }) {
           })}
         </div>
       </div>
+      {current && STATE_HELP[state] && (
+        <p className="mt-2.5 flex items-start gap-2 border-t border-divider pt-2.5 text-sm text-soft">
+          <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-mist-600" />
+          <span>
+            <strong className="font-semibold text-ink">{current.label}:</strong> {STATE_HELP[state]}
+          </span>
+        </p>
+      )}
     </div>
   )
 }
@@ -153,13 +179,13 @@ export function NextActionBar({
   let status = 'Working on it' // the state in plain words, above the headline
   let proposalText = 'Review evidence and decide whether to intervene.'
   let stopText = ''
-  let toneCls = 'border-[#e3e9e5] bg-[#ffffff]'
+  let toneCls = 'border-line bg-white'
   let primaryBtn: Btn | null = null
   let secondaryBtns: Btn[] = []
 
   if (inc.state === 'RESOLVED') {
     bud = 'open'
-    toneCls = 'border-[#bbf7d0] bg-[#ecfdf3]'
+    toneCls = 'border-leaf-200 bg-leaf-50'
     status = 'Resolved'
     proposalText = 'Fixed, measured and closed.'
     stopText = inc.closure
@@ -167,7 +193,7 @@ export function NextActionBar({
       : 'An operator confirmed the measured recovery.'
   } else if (inc.state === 'EXECUTING') {
     bud = 'open'
-    toneCls = 'border-[#bbf7d0] bg-[#ecfdf3]'
+    toneCls = 'border-leaf-200 bg-leaf-50'
     status = 'Fixing now'
     proposalText = primaryStep
       ? `Running the ${actionLabel(primaryStep.kind)}${primaryStep.target ? ` on ${primaryStep.target}` : ''}.`
@@ -181,7 +207,7 @@ export function NextActionBar({
       stopText = 'TWOLEAF replays the traffic with the fix applied and checks two things: the cause is gone, and users stopped failing.'
     } else if (workerVer.symptom_resolved && !workerVer.confirmed_by) {
       bud = 'open'
-      toneCls = 'border-[#bbf7d0] bg-[#ecfdf3]'
+      toneCls = 'border-leaf-200 bg-leaf-50'
       status = 'The fix worked'
       const conf = workerVer.confined // a confined failure (a canary) is measured on its own count, not the overall rate
       proposalText = conf
@@ -199,7 +225,7 @@ export function NextActionBar({
       }
     } else if (workerVer.symptom_resolved && workerVer.confirmed_by) {
       bud = 'open'
-      toneCls = 'border-[#bbf7d0] bg-[#ecfdf3]'
+      toneCls = 'border-leaf-200 bg-leaf-50'
       status = 'Ready to close'
       proposalText = `Recovery confirmed by ${workerVer.confirmed_by}.`
       stopText = 'Close the incident to record how much error budget it used.'
@@ -212,7 +238,7 @@ export function NextActionBar({
       }
     } else {
       bud = 'alert'
-      toneCls = 'border-[#fecaca] bg-[#fef2f2]'
+      toneCls = 'border-clay-200 bg-clay-50'
       status = 'The fix did not work'
       proposalText = workerVer.cause_removed
         ? 'The cause is gone, but users still fail.'
@@ -250,7 +276,7 @@ export function NextActionBar({
       const autonomyBlock = lowLevel || (stop?.guard === 'AutonomyGuard' && stop.verdict === 'refuse')
       if (primaryStep.may_execute) {
         bud = 'open'
-        toneCls = 'border-[#bbf7d0] bg-[#ecfdf3]'
+        toneCls = 'border-leaf-200 bg-leaf-50'
         status = 'Ready to run'
         stopText = approved
           ? `Approved by ${approved.by}. All 8 safety checks passed.`
@@ -270,12 +296,12 @@ export function NextActionBar({
         }
       } else if (killSwitch) {
         bud = 'alert'
-        toneCls = 'border-[#fecaca] bg-[#fef2f2]'
+        toneCls = 'border-clay-200 bg-clay-50'
         status = 'Stopped by the kill switch'
         stopText = 'Nothing runs while the kill switch is on. Release it in the top bar to continue.'
       } else if (autonomyBlock) {
         bud = 'alert'
-        toneCls = 'border-[#fde68a] bg-[#fffbeb]'
+        toneCls = 'border-sun-200 bg-sun-50'
         status = 'On hold: autonomy level'
         stopText = `${
           inc.autonomy_effective === 'L0'
@@ -297,8 +323,8 @@ export function NextActionBar({
         bud = stop?.verdict === 'refuse' ? 'alert' : 'closed'
         toneCls =
           stop?.verdict === 'refuse'
-            ? 'border-[#fde68a] bg-[#fffbeb]'
-            : 'border-[#fde68a] bg-[#fffbeb]'
+            ? 'border-sun-200 bg-sun-50'
+            : 'border-sun-200 bg-sun-50'
         status = approved ? 'Approved: a safety check still holds it' : 'Needs your approval'
         stopText = stop ? `Why it waits: ${guardLabel(stop.guard)}: ${plainReason(stop.reason)}` : 'It waits for a human to approve.'
         const isSelfHealRefusal = stop?.guard === 'SelfHealOwnershipGuard'
@@ -328,7 +354,7 @@ export function NextActionBar({
     }
   } else if (inc.state === 'ESCALATED') {
     bud = 'alert'
-    toneCls = 'border-[#fecaca] bg-[#fef2f2]'
+    toneCls = 'border-clay-200 bg-clay-50'
     status = 'With an engineer'
     proposalText = `TWOLEAF handed this to ${handoffTo(inc)}.`
     stopText = escalationText(inc)
@@ -344,7 +370,7 @@ export function NextActionBar({
   } else {
     // NEEDS_REVIEW (statement 9): ask one specific question; the answer moves it to ATTRIBUTING. Nothing runs on a guess.
     bud = 'closed'
-    toneCls = 'border-[#fde68a] bg-[#fffbeb]'
+    toneCls = 'border-sun-200 bg-sun-50'
     status = rejectedStep?.rejected ? 'Rejected: plan again?' : 'Needs your answer'
     const risk = an.attribution.latent_risks?.[0]
     const confirm = (label: string, title: string, body: object = {}): Btn => ({
@@ -361,7 +387,7 @@ export function NextActionBar({
       primaryBtn = confirm('Plan again', 'Keep the cause and build a fresh plan; every step asks for approval again')
     } else if (finding === 'NO_INCIDENT') {
       bud = 'open'
-      toneCls = 'border-[#bbf7d0] bg-[#ffffff]'
+      toneCls = 'border-leaf-200 bg-white'
       proposalText = 'Overall traffic is healthy right now.'
       if (risk) {
         stopText = `But ${risk.object} ${risk.field.split('.').pop()} was cut ${risk.from} → ${risk.to} ${num(risk.age_h, 0)} h ago and has not met peak traffic yet. Should an engineer own this risk before the next peak?`
@@ -400,12 +426,13 @@ export function NextActionBar({
   ]
   if (inc.state === 'ESCALATED') facts.push(['Changed so far', changedSoFar(inc)], ['Next', nextForEngineer(inc)])
   else if (fixStep && inc.state !== 'NEEDS_REVIEW') facts.push([done ? 'The fix' : 'Proposed fix', stepText(fixStep)])
-  const statusCls = bud === 'open' ? 'text-[#15803d]' : bud === 'alert' ? 'text-[#b91c1c]' : 'text-[#b45309]'
+  const statusCls = bud === 'open' ? 'text-leaf-600' : bud === 'alert' ? 'text-clay-600' : 'text-sun-600'
 
   return (
     <div
       key={`${inc.state}|${proposalText}|${stopText}|${primaryBtn?.label ?? ''}`}
-      className={`animate-state-settle overflow-hidden rounded-2xl border ${toneCls}`}
+      data-tour="summary"
+      className={`animate-state-settle overflow-hidden rounded-2xl border shadow-card ${toneCls}`}
     >
       <div className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 flex-1 items-start gap-3.5">
@@ -414,9 +441,9 @@ export function NextActionBar({
         </div>
         <div className="min-w-0">
           <div className={`text-xs font-semibold uppercase tracking-wide ${statusCls}`}>{status}</div>
-          <div className="mt-0.5 text-[15px] font-semibold leading-snug text-[#101814]">{proposalText}</div>
+          <div className="mt-0.5 text-[15px] font-semibold leading-snug text-ink">{proposalText}</div>
           {stopText && (
-            <p className="mt-1 max-w-[72ch] text-sm leading-relaxed text-[#3f4a44]">{stopText}</p>
+            <p className="mt-1 max-w-[72ch] text-sm leading-relaxed text-soft">{stopText}</p>
           )}
         </div>
       </div>
@@ -428,7 +455,7 @@ export function NextActionBar({
               aria-label="Which change caused it"
               value={pickedId}
               onChange={(e) => setPick(e.target.value)}
-              className="h-9 max-w-[20rem] appearance-none truncate rounded-lg bg-white pl-3 pr-8 text-xs text-[#101814] ring-1 ring-[#d3ddd7]"
+              className="h-9 max-w-[20rem] appearance-none truncate rounded-lg bg-white pl-3 pr-8 text-xs text-ink ring-1 ring-line-strong"
             >
               {choices.map((id) => (
                 <option key={id} value={id}>
@@ -455,8 +482,8 @@ export function NextActionBar({
       <dl className="grid gap-x-6 gap-y-1 border-t border-black/5 bg-white px-5 py-4 text-sm sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-y-2.5">
         {facts.map(([k, v]) => (
           <Fragment key={k}>
-            <dt className="pt-1.5 text-xs font-medium text-[#66736b] first:pt-0 sm:pt-0.5">{k}</dt>
-            <dd className="leading-relaxed text-[#1f2a24]">{v}</dd>
+            <dt className="pt-1.5 text-xs font-medium text-muted first:pt-0 sm:pt-0.5">{k}</dt>
+            <dd className="leading-relaxed text-body">{v}</dd>
           </Fragment>
         ))}
       </dl>

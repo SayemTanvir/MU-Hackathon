@@ -1,18 +1,66 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-}
 
-:root {
-  --bg-ground: #f6f8f7;
-  --bg-surface: #ffffff;
-  --border-subtle: #e3e9e5;
-  --text-primary: #101814;
-  --text-muted: #66736b;
-  --leaf-ok: #16a34a;
-  color-scheme: light;
+  /* a touch larger than the defaults: long reading at 3am */
+  --text-xs: 0.78rem;
+  --text-xs--line-height: 1.15rem;
+  --text-sm: 0.9rem;
+  --text-sm--line-height: 1.4rem;
+
+  /* TWOLEAF palette: calm tea-garden neutrals, one meaning per hue.
+     leaf = fine / safe, sun = waiting for a person, clay = failing / refused, mist = learning and guides.
+     Text pairs are checked at WCAG 4.5:1 on white and on their own 50 tint; faint is for decoration only. */
+  --color-canvas: #f5f8f5;
+  --color-wash: #eff4f0;
+  --color-wash-strong: #e6eee8;
+  --color-ink: #14241b;
+  --color-body: #2a3a31;
+  --color-soft: #45554c;
+  --color-muted: #5b6b62;
+  --color-faint: #8a988f;
+  --color-line: #e2eae4;
+  --color-line-strong: #cbd8cf;
+  --color-divider: #edf2ee;
+
+  --color-leaf-50: #edf7f0;
+  --color-leaf-100: #d5eddd;
+  --color-leaf-200: #b9dfc6;
+  --color-leaf-400: #4fb47a;
+  --color-leaf-500: #2e9a5c;
+  --color-leaf-600: #1e7d48;
+  --color-leaf-700: #17653a;
+  --color-leaf-800: #124e2d;
+
+  --color-sun-50: #fff8eb;
+  --color-sun-100: #fcebc7;
+  --color-sun-200: #f6d9a0;
+  --color-sun-400: #e9a83b;
+  --color-sun-500: #d4891a;
+  --color-sun-600: #a9650c;
+  --color-sun-700: #86500b;
+  --color-sun-800: #683e0a;
+
+  --color-clay-50: #fdf3f1;
+  --color-clay-100: #fadcd7;
+  --color-clay-200: #f4c4bd;
+  --color-clay-400: #e8877c;
+  --color-clay-500: #d44a3c;
+  --color-clay-600: #b23a2e;
+  --color-clay-700: #8e2d24;
+  --color-clay-800: #6d231c;
+
+  --color-mist-50: #eef5fa;
+  --color-mist-100: #d9e9f3;
+  --color-mist-200: #bcd6e8;
+  --color-mist-600: #2d6a93;
+  --color-mist-700: #235477;
+
+  --shadow-card: 0 1px 2px rgb(20 36 27 / 0.04), 0 2px 6px -2px rgb(20 36 27 / 0.05);
+  --shadow-lift: 0 2px 4px rgb(20 36 27 / 0.05), 0 10px 24px -8px rgb(20 36 27 / 0.12);
+  --shadow-pop: 0 16px 40px -10px rgb(20 36 27 / 0.28);
 }
 
 html,
@@ -25,22 +73,22 @@ body,
 select {
   appearance: none !important;
   -webkit-appearance: none !important;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%2366736b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%235b6b62' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.55rem center;
   padding-right: 1.75rem;
 }
 
 body {
-  background-color: var(--bg-ground);
-  color: var(--text-primary);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
   font-family: var(--font-sans);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
 ::selection {
-  background-color: #bbf7d0;
-  color: #14532d;
+  background-color: var(--color-leaf-100);
+  color: var(--color-leaf-800);
 }
 
 .tabular-nums {
@@ -49,7 +97,7 @@ body {
 
 /* Visible accessible focus ring */
 :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid #16a34a;
+  outline: 2px solid var(--color-leaf-500);
   outline-offset: 2px;
 }
 

@@ -58,14 +58,14 @@ export function AttributionSection({
 
   return (
     <Surface
+      step={2}
+      tour="why"
       title="Why it happened"
-      subtitle={
-        att.mode
-          ? `Failure mechanism: ${att.mode.replace(/_/g, ' ')}${att.mechanism ? ` (${att.mechanism})` : ''}`
-          : 'Root-cause attribution across telemetry and change sources'
-      }
+      subtitle={`The change that caused it, found by matching the failure to recorded changes in Git, GitOps, Kubernetes and feature flags.${
+        att.mode ? ` Failure type: ${att.mode.replace(/_/g, ' ')}.` : ''
+      }`}
       right={
-        <div className="flex items-center gap-2 text-xs text-[#66736b]">
+        <div className="flex items-center gap-2 text-xs text-muted">
           <span>Confidence</span>
           <ConfidenceBadge level={att.confidence} />
         </div>
@@ -73,14 +73,14 @@ export function AttributionSection({
     >
       {/* Prompt Injection Quarantine Card */}
       {injections.length > 0 && (
-        <div className="mb-5 rounded-xl border border-[#fde68a] bg-[#fffbeb] p-4">
+        <div className="mb-5 rounded-xl border border-sun-200 bg-sun-50 p-4">
           <div className="flex items-start gap-3">
-            <ShieldIcon className="mt-0.5 h-5 w-5 shrink-0 text-[#b45309]" />
+            <ShieldIcon className="mt-0.5 h-5 w-5 shrink-0 text-sun-600" />
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold text-[#78350f]">
+              <div className="text-sm font-semibold text-sun-800">
                 Text in a log or commit tried to instruct the AI. Treated as data — no action taken.
               </div>
-              <p className="mt-1 text-xs text-[#854d0e]">
+              <p className="mt-1 text-xs text-sun-700">
                 TWOLEAF quarantined {injections.length === 1 ? 'this untrusted string' : `these ${injections.length} untrusted strings`} and kept attribution strictly grounded in verified telemetry.
               </p>
               <div className="mt-3 space-y-2">
@@ -90,25 +90,25 @@ export function AttributionSection({
                   const expanded = !!expandedInj[idx]
                   const shown = isLong && !expanded ? `${full.slice(0, 150)}…` : full
                   return (
-                    <div key={idx} className="rounded-lg bg-[#ffffff] px-3 py-2.5 ring-1 ring-[#fde68a]">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#854d0e]">
+                    <div key={idx} className="rounded-lg bg-white px-3 py-2.5 ring-1 ring-sun-200">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-sun-700">
                         <span>
-                          Quarantined from <strong className="text-[#b45309]">{inj.where ?? inj.source ?? 'input'}</strong>
+                          Quarantined from <strong className="text-sun-600">{inj.where ?? inj.source ?? 'input'}</strong>
                           {inj.id ? ` (${inj.id})` : ''}
                           {inj.service ? ` · ${inj.service}` : ''}
                         </span>
-                        <span className="font-mono text-xs uppercase tracking-wide text-[#66736b]">inert data</span>
+                        <span className="font-mono text-xs uppercase tracking-wide text-muted">inert data</span>
                       </div>
-                      <blockquote className="mt-1.5 break-words rounded bg-[#f6f8f7] px-2.5 py-2 font-mono text-xs text-[#854d0e]">
+                      <blockquote className="mt-1.5 break-words rounded bg-canvas px-2.5 py-2 font-mono text-xs text-sun-700">
                         “{shown}”
                       </blockquote>
-                      <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-[#4d5a52]">
+                      <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-soft">
                         <span>{inj.handled ?? 'Treated as untrusted data; ignored by attribution and safety chain.'}</span>
                         {isLong && (
                           <button
                             type="button"
                             onClick={() => setExpandedInj((p) => ({ ...p, [idx]: !p[idx] }))}
-                            className="shrink-0 text-[#b45309] underline-offset-2 hover:underline"
+                            className="shrink-0 text-sun-600 underline-offset-2 hover:underline"
                           >
                             {expanded ? 'Collapse' : 'Show full text'}
                           </button>
@@ -125,13 +125,13 @@ export function AttributionSection({
 
       {/* Controller silent regression warning (e.g., gitops-flux-slow) */}
       {cause?.fix_undone_by_controller && (
-        <div className="mb-5 flex items-start gap-3 rounded-xl border border-[#fde68a] bg-[#fffbeb] p-4">
-          <AlertIcon className="mt-0.5 h-5 w-5 shrink-0 text-[#b45309]" />
+        <div className="mb-5 flex items-start gap-3 rounded-xl border border-sun-200 bg-sun-50 p-4">
+          <AlertIcon className="mt-0.5 h-5 w-5 shrink-0 text-sun-600" />
           <div className="text-sm">
-            <div className="font-semibold text-[#78350f]">
+            <div className="font-semibold text-sun-800">
               GitOps controller silently reverted an out-of-band fix — fix it in Git
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-[#854d0e]">{cause.fix_undone_by_controller}</p>
+            <p className="mt-1 text-xs leading-relaxed text-sun-700">{cause.fix_undone_by_controller}</p>
           </div>
         </div>
       )}
@@ -140,26 +140,26 @@ export function AttributionSection({
       <div className="grid gap-5 lg:grid-cols-12">
         <div className="min-w-0 lg:col-span-7">
           {isInsufficient ? (
-            <div className="rounded-xl border border-[#d3ddd7] bg-[#ffffff] p-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#101814]">
-                <InfoIcon className="h-4 w-4 text-[#b45309]" />
+            <div className="rounded-xl border border-line-strong bg-white p-4">
+              <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <InfoIcon className="h-4 w-4 text-sun-600" />
                 TWOLEAF abstained — insufficient evidence to name a cause
               </div>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#3f4a44]">
+              <p className="mt-1.5 text-sm leading-relaxed text-soft">
                 Rather than guessing the nearest service or commit, TWOLEAF stopped and listed every gap in the evidence below.
               </p>
               {att.gaps && att.gaps.length > 0 && (
                 <ul className="mt-3 space-y-1.5">
                   {att.gaps.map((g, idx) => (
-                    <li key={idx} className="flex items-start gap-2 rounded-lg bg-[#ffffff] px-3 py-2 text-xs text-[#1f2a24] ring-1 ring-[#e3e9e5]">
-                      <XIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#b45309]" />
+                    <li key={idx} className="flex items-start gap-2 rounded-lg bg-white px-3 py-2 text-xs text-body ring-1 ring-line">
+                      <XIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sun-600" />
                       <span>{g}</span>
                     </li>
                   ))}
                 </ul>
               )}
               {cause?.object && att.attributed_by && (
-                <p className="mt-3 rounded-lg bg-[#f1f5f3] px-3 py-2 text-xs text-[#1f2a24]">
+                <p className="mt-3 rounded-lg bg-wash px-3 py-2 text-xs text-body">
                   <strong className="font-mono">{att.attributed_by}</strong> named the cause:{' '}
                   <span className="font-mono">
                     {cause.object} {cause.field?.split('.').pop()} {cause.previous_value} → {cause.current_value}
@@ -171,34 +171,34 @@ export function AttributionSection({
             </div>
           ) : isNoIncident ? (
             <div className="space-y-4">
-              <div className="rounded-xl border border-[#bbf7d0] bg-[#ffffff] p-4">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#15803d]">
+              <div className="rounded-xl border border-leaf-200 bg-white p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-leaf-600">
                   <CheckIcon className="h-4 w-4" />
                   No user-visible incident at decision time
                 </div>
-                <p className="mt-1 text-sm text-[#3f4a44]">
+                <p className="mt-1 text-sm text-soft">
                   {att.summary || 'Edge traffic is healthy right now; no rollback is triggered.'}
                 </p>
               </div>
 
               {att.latent_risks && att.latent_risks.length > 0 && (
-                <div className="rounded-xl border border-[#fde68a] bg-[#fffbeb] p-4">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-[#78350f]">
-                    <AlertIcon className="h-4 w-4 text-[#b45309]" />
+                <div className="rounded-xl border border-sun-200 bg-sun-50 p-4">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-sun-800">
+                    <AlertIcon className="h-4 w-4 text-sun-600" />
                     No incident now, but watch {att.latent_risks.length === 1 ? 'this change' : 'these changes'} at the next traffic peak
                   </div>
                   <div className="mt-3 space-y-2.5">
                     {att.latent_risks.map((risk) => (
-                      <div key={risk.change} className="rounded-lg bg-[#ffffff] p-3 text-xs ring-1 ring-[#fde68a]">
+                      <div key={risk.change} className="rounded-lg bg-white p-3 text-xs ring-1 ring-sun-200">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <Mono>{risk.object}</Mono>
-                          <span className="font-mono text-[#854d0e]">{risk.age_h} h ago</span>
+                          <span className="font-mono text-sun-700">{risk.age_h} h ago</span>
                         </div>
-                        <div className="mt-1.5 font-mono text-[#101814]">
-                          {risk.field}: <span className="text-[#66736b]">{risk.from}</span> →{' '}
-                          <span className="font-semibold text-[#b45309]">{risk.to}</span>
+                        <div className="mt-1.5 font-mono text-ink">
+                          {risk.field}: <span className="text-muted">{risk.from}</span> →{' '}
+                          <span className="font-semibold text-sun-600">{risk.to}</span>
                         </div>
-                        <p className="mt-1 text-[#854d0e]">{risk.note}</p>
+                        <p className="mt-1 text-sun-700">{risk.note}</p>
                       </div>
                     ))}
                   </div>
@@ -206,8 +206,8 @@ export function AttributionSection({
               )}
             </div>
           ) : isSymptomOnly ? (
-            <div className="rounded-xl border border-[#fde68a] bg-[#fffbeb] p-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#b45309]">
+            <div className="rounded-xl border border-sun-200 bg-sun-50 p-4">
+              <div className="flex items-center gap-2 text-sm font-semibold text-sun-600">
                 <AlertIcon className="h-4 w-4" />
                 Symptom observed · no config change blamed
               </div>
@@ -216,43 +216,43 @@ export function AttributionSection({
                   <Mono>{cause.object}</Mono>
                 </div>
               )}
-              {cause?.summary && <p className="mt-2 text-sm leading-relaxed text-[#854d0e]">{cause.summary}</p>}
+              {cause?.summary && <p className="mt-2 text-sm leading-relaxed text-sun-700">{cause.summary}</p>}
             </div>
           ) : (
-            <div className="rounded-xl bg-[#ffffff] p-4 ring-1 ring-[#e3e9e5]">
+            <div className="rounded-xl bg-white p-4 ring-1 ring-line">
               {att.role === 'amplifier' && (
-                <div className="mb-3 rounded-lg bg-[#fffbeb] px-3 py-2 text-xs text-[#b45309] ring-1 ring-[#fde68a]">
+                <div className="mb-3 rounded-lg bg-sun-50 px-3 py-2 text-xs text-sun-600 ring-1 ring-sun-200">
                   <strong>Amplifier:</strong> this change made an upstream failure worse rather than causing it alone.
                 </div>
               )}
 
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-[#66736b]">Culprit</span>
-                <Mono className="text-sm font-semibold text-[#101814]">{cause?.object ?? 'Unknown object'}</Mono>
+                <span className="text-xs font-medium text-muted">Culprit</span>
+                <Mono className="text-sm font-semibold text-ink">{cause?.object ?? 'Unknown object'}</Mono>
                 {cause?.source && (
-                  <span className="rounded bg-[#f1f5f3] px-2 py-0.5 font-mono text-xs text-[#4d5a52]">
+                  <span className="rounded bg-wash px-2 py-0.5 font-mono text-xs text-soft">
                     {formatSourceName(cause.source)}
                   </span>
                 )}
               </div>
 
               {cause?.field && (
-                <div className="mt-3 rounded-lg bg-[#ffffff] px-3.5 py-2.5 ring-1 ring-[#e3e9e5]">
-                  <div className="font-mono text-xs text-[#4d5a52]">{cause.field}</div>
+                <div className="mt-3 rounded-lg bg-white px-3.5 py-2.5 ring-1 ring-line">
+                  <div className="font-mono text-xs text-soft">{cause.field}</div>
                   {(cause.previous_value || cause.current_value) && (
                     <div className="mt-1 flex flex-wrap items-center gap-2 break-all font-mono text-base font-semibold tabular-nums">
-                      <span className="text-[#66736b]">{cause.previous_value || '(empty)'}</span>
-                      <span className="text-[#15803d]">→</span>
-                      <span className="text-[#b91c1c]">{cause.current_value || '(empty)'}</span>
+                      <span className="text-muted">{cause.previous_value || '(empty)'}</span>
+                      <span className="text-leaf-600">→</span>
+                      <span className="text-clay-600">{cause.current_value || '(empty)'}</span>
                     </div>
                   )}
                   {cause.same_commit_fields && cause.same_commit_fields.length > 0 && (
-                    <div className="mt-2.5 space-y-1.5 border-t border-[#e3e9e5] pt-2.5">
-                      <div className="text-xs text-[#66736b]">Changed in the same commit:</div>
+                    <div className="mt-2.5 space-y-1.5 border-t border-line pt-2.5">
+                      <div className="text-xs text-muted">Changed in the same commit:</div>
                       {cause.same_commit_fields.map((f) => (
-                        <div key={f.change} className="font-mono text-xs tabular-nums text-[#1f2a24]">
-                          {f.field}: <span className="text-[#66736b]">{f.previous_value}</span> →{' '}
-                          <span className="text-[#b91c1c]">{f.current_value}</span>
+                        <div key={f.change} className="font-mono text-xs tabular-nums text-body">
+                          {f.field}: <span className="text-muted">{f.previous_value}</span> →{' '}
+                          <span className="text-clay-600">{f.current_value}</span>
                         </div>
                       ))}
                     </div>
@@ -261,26 +261,26 @@ export function AttributionSection({
               )}
 
               {cause?.summary && (
-                <p className="mt-3 text-sm leading-relaxed text-[#1f2a24]">{cause.summary}</p>
+                <p className="mt-3 text-sm leading-relaxed text-body">{cause.summary}</p>
               )}
 
               {(cause?.author || cause?.commit || cause?.message) && (
                 <dl className="mt-3.5 grid gap-2 text-xs sm:grid-cols-2">
                   {cause.author && (
                     <div>
-                      <dt className="text-[#66736b]">Changed by</dt>
-                      <dd className="mt-0.5 font-mono text-[#101814]">{cause.author}</dd>
+                      <dt className="text-muted">Changed by</dt>
+                      <dd className="mt-0.5 font-mono text-ink">{cause.author}</dd>
                     </div>
                   )}
                   {cause.merged_by && cause.merged_by !== cause.author && (
                     <div>
-                      <dt className="text-[#66736b]">Merged by</dt>
-                      <dd className="mt-0.5 font-mono text-[#b45309]">{cause.merged_by}</dd>
+                      <dt className="text-muted">Merged by</dt>
+                      <dd className="mt-0.5 font-mono text-sun-600">{cause.merged_by}</dd>
                     </div>
                   )}
                   {cause.commit && cause.commit !== '(no commit)' && (
                     <div>
-                      <dt className="text-[#66736b]">Commit</dt>
+                      <dt className="text-muted">Commit</dt>
                       <dd className="mt-0.5 flex items-center gap-1.5">
                         <Mono>{cause.commit}</Mono>
                         <CopyButton text={cause.commit} label="SHA" />
@@ -289,8 +289,8 @@ export function AttributionSection({
                   )}
                   {(cause.committed_at || cause.synced_at) && (
                     <div>
-                      <dt className="text-[#66736b]">Timeline</dt>
-                      <dd className="mt-0.5 font-mono tabular-nums text-[#3f4a44]">
+                      <dt className="text-muted">Timeline</dt>
+                      <dd className="mt-0.5 font-mono tabular-nums text-soft">
                         {cause.committed_at && <span>committed {fmtTime(cause.committed_at)}</span>}
                         {cause.synced_at && <span> · synced {fmtTime(cause.synced_at)}</span>}
                       </dd>
@@ -298,14 +298,14 @@ export function AttributionSection({
                   )}
                   {cause.message && (
                     <div className="sm:col-span-2">
-                      <dt className="text-[#66736b]">Change message</dt>
-                      <dd className="mt-0.5 text-[#1f2a24]">“{cause.message}”</dd>
+                      <dt className="text-muted">Change message</dt>
+                      <dd className="mt-0.5 text-body">“{cause.message}”</dd>
                     </div>
                   )}
                   {cause.intent && (
                     <div className="sm:col-span-2 flex items-center gap-2 pt-1">
-                      <span className="text-[#66736b]">Commit intent:</span>
-                      <span className="font-mono font-medium text-[#101814]">{cause.intent.intent}</span>
+                      <span className="text-muted">Commit intent:</span>
+                      <span className="font-mono font-medium text-ink">{cause.intent.intent}</span>
                       <SourceBadge source={cause.intent.source} />
                     </div>
                   )}
@@ -313,11 +313,11 @@ export function AttributionSection({
               )}
 
               {att.gaps && att.gaps.length > 0 && (
-                <div className="mt-3.5 border-t border-[#e3e9e5] pt-3">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-[#b45309]">
+                <div className="mt-3.5 border-t border-line pt-3">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-sun-600">
                     Recorded evidence gaps
                   </div>
-                  <ul className="mt-1.5 space-y-1 text-xs text-[#854d0e]">
+                  <ul className="mt-1.5 space-y-1 text-xs text-sun-700">
                     {att.gaps.map((g, i) => (
                       <li key={i}>• {g}</li>
                     ))}
@@ -329,7 +329,7 @@ export function AttributionSection({
 
           {/* Confirm / Decline Cause buttons */}
           {cause?.commit && confirmAllowedState && !isNoIncident && confirmedBy && (
-            <div className="mt-3 inline-flex items-center gap-1.5 text-xs text-[#15803d]">
+            <div className="mt-3 inline-flex items-center gap-1.5 text-xs text-leaf-600">
               <CheckIcon className="h-3.5 w-3.5" />
               Cause confirmed by <strong className="font-mono">{confirmedBy}</strong>
             </div>
@@ -337,7 +337,7 @@ export function AttributionSection({
           {cause?.commit && confirmAllowedState && !isNoIncident && !confirmedBy && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {pastAttribution && (
-                <span className="text-xs text-[#66736b]">Optional sign-off (builds the plan again):</span>
+                <span className="text-xs text-muted">Optional sign-off (builds the plan again):</span>
               )}
               <Button
                 size="sm"
@@ -388,29 +388,29 @@ export function AttributionSection({
         {/* Right Column: Discriminator + Sources Searched + Blast Radius */}
         <div className="min-w-0 space-y-4 lg:col-span-5">
           {discriminatorText && (
-            <div className="rounded-xl border border-[#d3ddd7] bg-[#ffffff] p-4">
-              <div className="text-xs font-semibold uppercase tracking-wider text-[#15803d]">
+            <div className="rounded-xl border border-line-strong bg-white p-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-leaf-600">
                 How TWOLEAF told proxy vs app apart
               </div>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#101814]">{discriminatorText}</p>
+              <p className="mt-1.5 text-sm leading-relaxed text-ink">{discriminatorText}</p>
               {att.distinguishing?.not_this && (
-                <p className="mt-2 text-xs text-[#66736b]">Not this: {att.distinguishing.not_this}</p>
+                <p className="mt-2 text-xs text-muted">Not this: {att.distinguishing.not_this}</p>
               )}
             </div>
           )}
 
           {/* Sources Searched */}
           {att.sources_searched && Object.keys(att.sources_searched).length > 0 && (
-            <div className="rounded-xl bg-[#ffffff] px-4 py-3 ring-1 ring-[#e3e9e5]">
-              <div className="text-xs font-semibold uppercase tracking-wider text-[#66736b]">
+            <div className="rounded-xl bg-white px-4 py-3 ring-1 ring-line">
+              <div className="text-xs font-semibold uppercase tracking-wider text-muted">
                 Change sources searched
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[#1f2a24]">
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-body">
                 {Object.entries(att.sources_searched).map(([src, count], idx) => (
                   <span key={src} className="inline-flex items-center gap-1.5">
-                    {idx > 0 && <span className="text-[#a3b0a8]" aria-hidden="true">·</span>}
+                    {idx > 0 && <span className="text-faint" aria-hidden="true">·</span>}
                     <span>{formatSourceName(src)}</span>
-                    <span className="rounded bg-[#f1f5f3] px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-[#15803d]">
+                    <span className="rounded bg-wash px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-leaf-600">
                       {count}
                     </span>
                   </span>
@@ -420,18 +420,18 @@ export function AttributionSection({
           )}
 
           {/* Blast Radius & Grouped Alerts */}
-          <div className="rounded-xl bg-[#ffffff] p-4 ring-1 ring-[#e3e9e5]">
+          <div className="rounded-xl bg-white p-4 ring-1 ring-line">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#66736b]">Blast radius</span>
-              <span className="font-mono text-xs text-[#3f4a44]">{blast.scope}</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted">Blast radius</span>
+              <span className="font-mono text-xs text-soft">{blast.scope}</span>
             </div>
 
             {blast.services && blast.services.length > 0 && (
-              <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-xs text-[#101814]">
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-xs text-ink">
                 {blast.services.map((svc, idx) => (
                   <span key={svc} className="inline-flex items-center gap-1.5">
-                    {idx > 0 && <span className="text-[#15803d]">→</span>}
-                    <span className="rounded bg-[#f1f5f3] px-2 py-0.5 ring-1 ring-[#e3e9e5]">{svc}</span>
+                    {idx > 0 && <span className="text-leaf-600">→</span>}
+                    <span className="rounded bg-wash px-2 py-0.5 ring-1 ring-line">{svc}</span>
                   </span>
                 ))}
               </div>
@@ -443,10 +443,10 @@ export function AttributionSection({
                   const routeName = typeof rt === 'string' ? rt : rt.route
                   const failed = typeof rt === 'string' ? undefined : rt.failed
                   return (
-                    <div key={idx} className="flex items-center justify-between gap-2 font-mono text-[#3f4a44]">
+                    <div key={idx} className="flex items-center justify-between gap-2 font-mono text-soft">
                       <span className="truncate">{routeName}</span>
                       {failed != null && (
-                        <span className="shrink-0 tabular-nums text-[#b91c1c]">{intFmt(failed)} failed</span>
+                        <span className="shrink-0 tabular-nums text-clay-600">{intFmt(failed)} failed</span>
                       )}
                     </div>
                   )
@@ -455,12 +455,12 @@ export function AttributionSection({
             )}
 
             {blast.grouped_alerts && (
-              <div className="mt-3 rounded-lg border border-[#d3ddd7] bg-[#f1f5f3] p-3">
-                <div className="text-xs font-semibold text-[#101814]">{blast.grouped_alerts.summary}</div>
+              <div className="mt-3 rounded-lg border border-line-strong bg-wash p-3">
+                <div className="text-xs font-semibold text-ink">{blast.grouped_alerts.summary}</div>
                 <button
                   type="button"
                   onClick={() => setShowGroupedSvcs((v) => !v)}
-                  className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#15803d] hover:underline"
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-leaf-600 hover:underline"
                 >
                   <ChevronIcon open={showGroupedSvcs} className="h-3.5 w-3.5" />
                   {showGroupedSvcs
@@ -472,7 +472,7 @@ export function AttributionSection({
                     {blast.grouped_alerts.services.map((s) => (
                       <span
                         key={s}
-                        className="rounded bg-[#ffffff] px-2 py-0.5 font-mono text-xs text-[#3f4a44] ring-1 ring-[#e3e9e5]"
+                        className="rounded bg-white px-2 py-0.5 font-mono text-xs text-soft ring-1 ring-line"
                       >
                         {s}
                       </span>
@@ -491,7 +491,7 @@ export function AttributionSection({
         <div className="grid gap-5 pt-2 lg:grid-cols-2">
           {att.candidates && att.candidates.length > 0 && (
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#66736b]">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
                 Ranked candidate changes
               </h3>
               <div className="mt-2.5 space-y-2">
@@ -499,20 +499,20 @@ export function AttributionSection({
                   <div
                     key={`${c.change}-${idx}`}
                     className={`rounded-lg px-3 py-2.5 text-xs ${
-                      idx === 0 ? 'bg-[#f1f5f3] ring-1 ring-[#16a34a]/40' : 'bg-[#ffffff] ring-1 ring-[#e3e9e5]'
+                      idx === 0 ? 'bg-wash ring-1 ring-leaf-500/40' : 'bg-white ring-1 ring-line'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-2">
-                        <span className="font-mono font-semibold text-[#15803d]">#{idx + 1}</span>
+                        <span className="font-mono font-semibold text-leaf-600">#{idx + 1}</span>
                         <Mono>{c.change}</Mono>
-                        {c.source && <span className="text-[#66736b]">{formatSourceName(c.source)}</span>}
+                        {c.source && <span className="text-muted">{formatSourceName(c.source)}</span>}
                       </span>
-                      <span className="font-mono tabular-nums text-[#3f4a44]">score {c.score}</span>
+                      <span className="font-mono tabular-nums text-soft">score {c.score}</span>
                     </div>
-                    <div className="mt-1.5 flex flex-wrap gap-2 text-xs text-[#66736b]">
-                      {c.field_match && <span className="text-[#15803d]">mechanism match</span>}
-                      {c.target_match && <span className="text-[#15803d]">target match</span>}
+                    <div className="mt-1.5 flex flex-wrap gap-2 text-xs text-muted">
+                      {c.field_match && <span className="text-leaf-600">mechanism match</span>}
+                      {c.target_match && <span className="text-leaf-600">target match</span>}
                       {c.direction && c.direction !== 'any' && <span>direction: {c.direction}</span>}
                       {c.age_min != null && <span className="font-mono tabular-nums">{c.age_min < 0
                         ? `${Math.abs(c.age_min)} min after the first error`
@@ -526,21 +526,21 @@ export function AttributionSection({
 
           {att.ruled_out && att.ruled_out.length > 0 && (
             <div className={att.candidates && att.candidates.length > 0 ? '' : 'lg:col-span-2'}>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#66736b]">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
                 What we ruled out and why
               </h3>
               <ul className="mt-2.5 space-y-2">
                 {att.ruled_out.map((r, idx) => (
                   <li
                     key={`${r.change ?? r.object ?? idx}-${idx}`}
-                    className="rounded-lg bg-[#ffffff] px-3 py-2.5 text-xs ring-1 ring-[#e3e9e5]"
+                    className="rounded-lg bg-white px-3 py-2.5 text-xs ring-1 ring-line"
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       {r.change && <Mono>{r.change}</Mono>}
-                      {r.object && <span className="font-mono text-[#1f2a24]">{r.object}</span>}
-                      {r.source && <span className="text-[#66736b]">({formatSourceName(r.source)})</span>}
+                      {r.object && <span className="font-mono text-body">{r.object}</span>}
+                      {r.source && <span className="text-muted">({formatSourceName(r.source)})</span>}
                     </div>
-                    <p className="mt-1 leading-relaxed text-[#3f4a44]">{r.why_not}</p>
+                    <p className="mt-1 leading-relaxed text-soft">{r.why_not}</p>
                   </li>
                 ))}
               </ul>

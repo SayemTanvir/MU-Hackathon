@@ -57,30 +57,32 @@ export function ObserveSection({ inc }: { inc: IncidentDetail }) {
 
   return (
     <Surface
+      step={1}
+      tour="observe"
       title="What is happening"
-      subtitle={
+      subtitle={`How many users fail, measured from ${
         isSeries
-          ? `72-hour counter view · ${obs.points ? `${intFmt(obs.points)} one-minute points` : '1-minute resolution'} · objective ${pct(obs.objective, 1)}`
-          : `Edge user-visible SLI · ${obs.window_minutes ?? 5}-minute window · objective ${pct(obs.objective, 1)}`
-      }
+          ? `72 hours of stored traffic (${obs.points ? `${intFmt(obs.points)} one-minute points` : 'one-minute points'})`
+          : `the last ${obs.window_minutes ?? 5} minutes of stored traffic`
+      }. The goal is ${pct(obs.objective, 1)} of requests succeeding.`}
       right={
         obs.onset ? (
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-[#f1f5f3] px-2.5 py-1 font-mono text-xs text-[#1f2a24] ring-1 ring-[#d3ddd7]">
-            <ClockIcon className="h-3.5 w-3.5 text-[#66736b]" />
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-wash px-2.5 py-1 font-mono text-xs text-body ring-1 ring-line-strong">
+            <ClockIcon className="h-3.5 w-3.5 text-muted" />
             onset {fmtTime(obs.onset)}
           </span>
         ) : undefined
       }
     >
       {/* Plain-language lead */}
-      <p className="max-w-[74ch] text-base leading-relaxed text-[#101814]">{headline}</p>
+      <p className="max-w-[74ch] text-base leading-relaxed text-ink">{headline}</p>
 
       {/* Gray failure callout when latency fires without availability */}
       {isGrayFailure && (
-        <div className="mt-4 flex items-start gap-3 rounded-lg border border-[#fde68a] bg-[#fffbeb] px-4 py-3 text-sm text-[#78350f]">
-          <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#b45309]" />
+        <div className="mt-4 flex items-start gap-3 rounded-lg border border-sun-200 bg-sun-50 px-4 py-3 text-sm text-sun-800">
+          <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-sun-600" />
           <div>
-            <span className="font-semibold text-[#78350f]">Requests succeed, but slowly: gray failure.</span>{' '}
+            <span className="font-semibold text-sun-800">Requests succeed, but slowly: gray failure.</span>{' '}
             Availability stays green while user latency crosses the SLO threshold on{' '}
             <span className="font-mono">{latFiring.map((l) => l.route).join(', ')}</span>.
           </div>
@@ -127,12 +129,12 @@ export function ObserveSection({ inc }: { inc: IncidentDetail }) {
       <More label="how it was measured (burn rate, exclusions, per-route and per-merchant checks)">
       {/* Part I: Truth Waterfall + Exclusions */}
       {!isSeries && obs.removed && obs.removed.length > 0 && (
-        <div className="mt-6 border-t border-[#e3e9e5] pt-5">
+        <div className="mt-6 border-t border-line pt-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#66736b]">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
               Truth waterfall · from raw dashboard to user-visible SLI
             </h3>
-            <span className="text-xs text-[#66736b]">
+            <span className="text-xs text-muted">
               Each exclusion removes non-user noise and shows the rate without it
             </span>
           </div>
@@ -146,19 +148,19 @@ export function ObserveSection({ inc }: { inc: IncidentDetail }) {
                 <div
                   key={r.rule}
                   className={`flex flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-2 text-xs ${
-                    activeImpact ? 'bg-[#f1f5f3] ring-1 ring-[#d3ddd7]' : 'bg-[#ffffff]'
+                    activeImpact ? 'bg-wash ring-1 ring-line-strong' : 'bg-white'
                   }`}
                 >
                   <div className="min-w-0">
-                    <span className="font-mono font-medium text-[#1f2a24]">{r.rule}</span>
-                    <span className="ml-2 text-[#66736b]">{r.why}</span>
+                    <span className="font-mono font-medium text-body">{r.rule}</span>
+                    <span className="ml-2 text-muted">{r.why}</span>
                   </div>
                   <div className="flex items-center gap-4 font-mono tabular-nums">
-                    <span className={activeImpact ? 'font-semibold text-[#b45309]' : 'text-[#7c8a82]'}>
+                    <span className={activeImpact ? 'font-semibold text-sun-600' : 'text-muted'}>
                       −{intFmt(r.requests)} req
                     </span>
-                    <span className="text-[#66736b]" title="SLI error rate if this exclusion were turned off">
-                      without rule: <strong className="text-[#1f2a24]">{pct(without)}</strong>
+                    <span className="text-muted" title="SLI error rate if this exclusion were turned off">
+                      without rule: <strong className="text-body">{pct(without)}</strong>
                     </span>
                   </div>
                 </div>
@@ -176,36 +178,36 @@ export function ObserveSection({ inc }: { inc: IncidentDetail }) {
           {(obs.canary.total > 0 || obs.shed.requests > 0 || amp) && (
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {obs.canary.total > 0 && (
-                <div className="rounded-lg bg-[#f1f5f3] px-3.5 py-2.5 text-xs ring-1 ring-[#d3ddd7]">
-                  <div className="font-semibold text-[#b45309]">Canary traffic (judged separately)</div>
-                  <div className="mt-1 font-mono tabular-nums text-[#101814]">
+                <div className="rounded-lg bg-wash px-3.5 py-2.5 text-xs ring-1 ring-line-strong">
+                  <div className="font-semibold text-sun-600">Canary traffic (judged separately)</div>
+                  <div className="mt-1 font-mono tabular-nums text-ink">
                     {intFmt(obs.canary.errors)} / {intFmt(obs.canary.total)} failing ({pct(obs.canary.rate, 1)})
                   </div>
                 </div>
               )}
               {obs.shed.requests > 0 && (
-                <div className="rounded-lg bg-[#f1f5f3] px-3.5 py-2.5 text-xs ring-1 ring-[#d3ddd7]">
-                  <div className="font-semibold text-[#b45309]">Mesh rate-limit shedding</div>
-                  <div className="mt-1 font-mono tabular-nums text-[#101814]">
+                <div className="rounded-lg bg-wash px-3.5 py-2.5 text-xs ring-1 ring-line-strong">
+                  <div className="font-semibold text-sun-600">Mesh rate-limit shedding</div>
+                  <div className="mt-1 font-mono tabular-nums text-ink">
                     {intFmt(obs.shed.requests)} requests shed ({pct(obs.shed.rate, 1)}) — 429 RL, not app 503
                   </div>
                 </div>
               )}
               {amp && (
-                <div className="rounded-lg bg-[#f1f5f3] px-3.5 py-2.5 text-xs ring-1 ring-[#d3ddd7] sm:col-span-2">
-                  <div className="font-semibold text-[#1f2a24]">Retry amplification (charged on user-visible rate)</div>
-                  <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 font-mono tabular-nums text-[#3f4a44]">
+                <div className="rounded-lg bg-wash px-3.5 py-2.5 text-xs ring-1 ring-line-strong sm:col-span-2">
+                  <div className="font-semibold text-body">Retry amplification (charged on user-visible rate)</div>
+                  <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 font-mono tabular-nums text-soft">
                     <span>
-                      load amplification <strong className="text-[#101814]">{num(amp.corrected.load_amplification, 2)}×</strong>
+                      load amplification <strong className="text-ink">{num(amp.corrected.load_amplification, 2)}×</strong>
                     </span>
                     <span>
-                      attempts/failed req <strong className="text-[#101814]">{num(amp.corrected.attempts_per_failed_request, 1)}</strong>
+                      attempts/failed req <strong className="text-ink">{num(amp.corrected.attempts_per_failed_request, 1)}</strong>
                     </span>
                     <span>
-                      failed attempt rate <strong className="text-[#101814]">{pct(amp.corrected.failed_attempt_rate, 1)}</strong>
+                      failed attempt rate <strong className="text-ink">{pct(amp.corrected.failed_attempt_rate, 1)}</strong>
                     </span>
                     {amp.counters && (
-                      <span className="text-[#66736b]">
+                      <span className="text-muted">
                         ({intFmt(amp.counters.upstream_rq_retry)} retries / {intFmt(amp.counters.upstream_rq_total)} total)
                       </span>
                     )}
@@ -219,18 +221,18 @@ export function ObserveSection({ inc }: { inc: IncidentDetail }) {
 
       {/* Part II: Timeslices visual bar */}
       {isSeries && obs.timeslices && obs.timeslices.minutes > 0 && (
-        <div className="mt-5 border-t border-[#e3e9e5] pt-4">
-          <div className="flex items-center justify-between text-xs text-[#66736b]">
+        <div className="mt-5 border-t border-line pt-4">
+          <div className="flex items-center justify-between text-xs text-muted">
             <span>72-hour minute quality ({intFmt(obs.timeslices.minutes - obs.timeslices.bad_minutes)} good · {intFmt(obs.timeslices.bad_minutes)} bad)</span>
-            <span className="font-mono tabular-nums text-[#1f2a24]">{pct(obs.timeslices.good_fraction, 2)} good</span>
+            <span className="font-mono tabular-nums text-body">{pct(obs.timeslices.good_fraction, 2)} good</span>
           </div>
-          <div className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-[#f1f5f3]">
+          <div className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-wash">
             <div
-              className="bg-[#16a34a]"
+              className="bg-leaf-500"
               style={{ width: `${Math.max(0, Math.min(100, obs.timeslices.good_fraction * 100))}%` }}
             />
             <div
-              className="bg-[#dc2626]"
+              className="bg-clay-500"
               style={{ width: `${Math.max(0, Math.min(100, (1 - obs.timeslices.good_fraction) * 100))}%` }}
             />
           </div>
@@ -238,18 +240,18 @@ export function ObserveSection({ inc }: { inc: IncidentDetail }) {
       )}
 
       {/* Multi-window Burn Ladder */}
-      <div className="mt-6 border-t border-[#e3e9e5] pt-5">
+      <div className="mt-6 border-t border-line pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#66736b]">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
             Multi-window burn ladder (both short and long windows must exceed factor)
           </h3>
           {!isSeries && (
-            <div className="flex items-center gap-1 rounded-lg bg-[#f6f8f7] p-0.5 text-xs ring-1 ring-[#e3e9e5]">
+            <div className="flex items-center gap-1 rounded-lg bg-canvas p-0.5 text-xs ring-1 ring-line">
               <button
                 type="button"
                 onClick={() => setAssumptionView('active')}
                 className={`rounded-md px-2.5 py-1 transition-colors ${
-                  assumptionView === 'active' ? 'bg-[#e8efeb] text-[#101814]' : 'text-[#66736b] hover:text-[#1f2a24]'
+                  assumptionView === 'active' ? 'bg-wash-strong text-ink' : 'text-muted hover:text-body'
                 }`}
               >
                 Active ({obs.active_assumption})
@@ -258,7 +260,7 @@ export function ObserveSection({ inc }: { inc: IncidentDetail }) {
                 type="button"
                 onClick={() => setAssumptionView('compare')}
                 className={`rounded-md px-2.5 py-1 transition-colors ${
-                  assumptionView === 'compare' ? 'bg-[#e8efeb] text-[#101814]' : 'text-[#66736b] hover:text-[#1f2a24]'
+                  assumptionView === 'compare' ? 'bg-wash-strong text-ink' : 'text-muted hover:text-body'
                 }`}
               >
                 Compare both readings
@@ -296,11 +298,11 @@ export function ObserveSection({ inc }: { inc: IncidentDetail }) {
 
       {/* Part II Signal Health: No-Data Gaps & Counter Resets */}
       {isSeries && ((obs.no_data && obs.no_data.length > 0) || (obs.counter_resets && obs.counter_resets.length > 0)) && (
-        <div className="mt-6 flex flex-wrap gap-2.5 border-t border-[#e3e9e5] pt-5">
+        <div className="mt-6 flex flex-wrap gap-2.5 border-t border-line pt-5">
           {obs.no_data?.map((g, i) => (
             <div
               key={`gap-${i}`}
-              className="inline-flex items-center gap-2 rounded-lg border border-[#fde68a] bg-[#fffbeb] px-3 py-2 text-xs text-[#b45309]"
+              className="inline-flex items-center gap-2 rounded-lg border border-sun-200 bg-sun-50 px-3 py-2 text-xs text-sun-600"
               title={g.alert}
             >
               <AlertIcon className="h-3.5 w-3.5 shrink-0" />
@@ -309,20 +311,20 @@ export function ObserveSection({ inc }: { inc: IncidentDetail }) {
                 <span className="font-mono tabular-nums">
                   {fmtShortTime(g.from)}–{fmtShortTime(g.to)} ({g.minutes} min)
                 </span>
-                <span className="ml-1.5 text-[#854d0e]">· scrape gap is not recovery</span>
+                <span className="ml-1.5 text-sun-700">· scrape gap is not recovery</span>
               </span>
             </div>
           ))}
           {obs.counter_resets?.map((r, i) => (
             <div
               key={`reset-${i}`}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#f1f5f3] px-3 py-2 text-xs text-[#3f4a44] ring-1 ring-[#e3e9e5]"
+              className="inline-flex items-center gap-2 rounded-lg bg-wash px-3 py-2 text-xs text-soft ring-1 ring-line"
               title={r.series}
             >
-              <InfoIcon className="h-3.5 w-3.5 shrink-0 text-[#15803d]" />
+              <InfoIcon className="h-3.5 w-3.5 shrink-0 text-leaf-600" />
               <span>
-                Counter reset at <span className="font-mono tabular-nums text-[#101814]">{fmtShortTime(r.at)}</span>
-                <span className="ml-1.5 text-[#66736b]">· pod restarted; counted correctly</span>
+                Counter reset at <span className="font-mono tabular-nums text-ink">{fmtShortTime(r.at)}</span>
+                <span className="ml-1.5 text-muted">· pod restarted; counted correctly</span>
               </span>
             </div>
           ))}
@@ -334,11 +336,11 @@ export function ObserveSection({ inc }: { inc: IncidentDetail }) {
         ((obs.latency && obs.latency.length > 0) ||
           (obs.merchants && obs.merchants.length > 0) ||
           (obs.low_traffic && obs.low_traffic.length > 0)) && (
-          <div className="mt-6 grid gap-5 border-t border-[#e3e9e5] pt-5 lg:grid-cols-3">
+          <div className="mt-6 grid gap-5 border-t border-line pt-5 lg:grid-cols-3">
             {/* Latency SLI */}
             {obs.latency && obs.latency.length > 0 && (
               <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#66736b]">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
                   Latency SLI by route
                 </h3>
                 <div className="mt-2.5 space-y-2">
@@ -347,26 +349,26 @@ export function ObserveSection({ inc }: { inc: IncidentDetail }) {
                       key={l.route}
                       className={`rounded-lg px-3 py-2.5 text-xs ${
                         l.fires
-                          ? 'bg-[#fffbeb] ring-1 ring-[#fde68a]'
-                          : 'bg-[#ffffff] ring-1 ring-[#e3e9e5]'
+                          ? 'bg-sun-50 ring-1 ring-sun-200'
+                          : 'bg-white ring-1 ring-line'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-medium text-[#101814]">{l.route}</span>
+                        <span className="font-mono font-medium text-ink">{l.route}</span>
                         {l.fires ? (
-                          <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#b45309]">
+                          <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-sun-600">
                             <AlertIcon className="h-3 w-3" /> FIRES
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 font-mono text-xs text-[#15803d]">
+                          <span className="inline-flex items-center gap-1 font-mono text-xs text-leaf-600">
                             <CheckIcon className="h-3 w-3" /> ok
                           </span>
                         )}
                       </div>
-                      <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums text-[#3f4a44]">
-                        <span>slow (&gt;{l.threshold_ms} ms): <strong className="text-[#101814]">{pct(l.slow_share_now, 1)}</strong></span>
+                      <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums text-soft">
+                        <span>slow (&gt;{l.threshold_ms} ms): <strong className="text-ink">{pct(l.slow_share_now, 1)}</strong></span>
                         {l.slow_share_baseline != null && (
-                          <span className="text-[#66736b]">base {pct(l.slow_share_baseline, 1)}</span>
+                          <span className="text-muted">base {pct(l.slow_share_baseline, 1)}</span>
                         )}
                       </div>
                     </div>
@@ -378,7 +380,7 @@ export function ObserveSection({ inc }: { inc: IncidentDetail }) {
             {/* Per-Merchant SLI */}
             {obs.merchants && obs.merchants.length > 0 && (
               <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#66736b]">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
                   Per-merchant SLI
                 </h3>
                 <div className="mt-2.5 space-y-2">
@@ -387,25 +389,25 @@ export function ObserveSection({ inc }: { inc: IncidentDetail }) {
                       key={m.merchant}
                       className={`rounded-lg px-3 py-2.5 text-xs ${
                         m.fires
-                          ? 'bg-[#fef2f2] ring-1 ring-[#fecaca]'
-                          : 'bg-[#ffffff] ring-1 ring-[#e3e9e5]'
+                          ? 'bg-clay-50 ring-1 ring-clay-200'
+                          : 'bg-white ring-1 ring-line'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-semibold text-[#101814]">{m.merchant}</span>
+                        <span className="font-mono font-semibold text-ink">{m.merchant}</span>
                         <span
                           className={`font-mono font-semibold tabular-nums ${
-                            m.fires ? 'text-[#b91c1c]' : 'text-[#15803d]'
+                            m.fires ? 'text-clay-600' : 'text-leaf-600'
                           }`}
                         >
                           {pct(m.rate, 0)} fail
                         </span>
                       </div>
-                      <div className="mt-1 font-mono text-xs tabular-nums text-[#3f4a44]">
+                      <div className="mt-1 font-mono text-xs tabular-nums text-soft">
                         {intFmt(m.errors)} / {intFmt(m.total)} req ({m.window_min} min)
                       </div>
                       {m.note && (
-                        <div className="mt-1 text-xs text-[#b45309]">{m.note}</div>
+                        <div className="mt-1 text-xs text-sun-600">{m.note}</div>
                       )}
                     </div>
                   ))}
@@ -416,24 +418,24 @@ export function ObserveSection({ inc }: { inc: IncidentDetail }) {
             {/* Low-Traffic Guard */}
             {obs.low_traffic && obs.low_traffic.length > 0 && (
               <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#66736b]">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
                   Low-traffic guard
                 </h3>
                 <div className="mt-2.5 space-y-2">
                   {obs.low_traffic.map((lt) => (
                     <div
                       key={lt.route}
-                      className="rounded-lg bg-[#ffffff] px-3 py-2.5 text-xs ring-1 ring-[#e3e9e5]"
+                      className="rounded-lg bg-white px-3 py-2.5 text-xs ring-1 ring-line"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-medium text-[#101814]">{lt.route}</span>
+                        <span className="font-mono font-medium text-ink">{lt.route}</span>
                         {lt.guarded && (
-                          <span className="inline-flex items-center gap-1 rounded bg-[#e8efeb] px-1.5 py-0.5 font-mono text-xs font-semibold uppercase text-[#15803d]">
+                          <span className="inline-flex items-center gap-1 rounded bg-wash-strong px-1.5 py-0.5 font-mono text-xs font-semibold uppercase text-leaf-600">
                             <ShieldIcon className="h-3 w-3" /> guarded
                           </span>
                         )}
                       </div>
-                      <div className="mt-1 text-xs text-[#66736b]">
+                      <div className="mt-1 text-xs text-muted">
                         {lt.note || `${intFmt(lt.errors)} of ${intFmt(lt.requests)} requests (floor ${lt.floor})`}
                       </div>
                     </div>
@@ -461,17 +463,17 @@ function MetricCell({
 }) {
   const valueCls =
     tone === 'bad'
-      ? 'text-[#b91c1c]'
+      ? 'text-clay-600'
       : tone === 'warn'
-        ? 'text-[#b45309]'
+        ? 'text-sun-600'
         : tone === 'good'
-          ? 'text-[#15803d]'
-          : 'text-[#101814]'
+          ? 'text-leaf-600'
+          : 'text-ink'
   return (
-    <div className="rounded-lg bg-[#ffffff] px-4 py-3 ring-1 ring-[#e3e9e5]">
-      <div className="text-xs text-[#66736b]">{label}</div>
+    <div className="rounded-lg bg-white px-4 py-3 ring-1 ring-line">
+      <div className="text-xs text-muted">{label}</div>
       <div className={`mt-1 font-mono text-2xl font-semibold tabular-nums tracking-tight ${valueCls}`}>{value}</div>
-      <div className="mt-1 font-mono text-xs tabular-nums text-[#66736b]">{detail}</div>
+      <div className="mt-1 font-mono text-xs tabular-nums text-muted">{detail}</div>
     </div>
   )
 }
@@ -492,22 +494,22 @@ function WaterfallBar({
   const widthPct = Math.min(100, Math.max(rate > 0 ? 1.5 : 0, rate * 100 * 3.5))
   const barCls =
     tone === 'bad'
-      ? 'bg-[#dc2626]'
+      ? 'bg-clay-500'
       : tone === 'good'
-        ? 'bg-[#16a34a]'
-        : 'bg-[#9aa8a0]'
+        ? 'bg-leaf-500'
+        : 'bg-faint'
   return (
-    <div className="rounded-lg bg-[#ffffff] px-3 py-2.5 ring-1 ring-[#e3e9e5]">
+    <div className="rounded-lg bg-white px-3 py-2.5 ring-1 ring-line">
       <div className="flex items-center justify-between gap-3 text-xs">
-        <span className={muted ? 'text-[#3f4a44]' : 'font-semibold text-[#101814]'}>{label}</span>
+        <span className={muted ? 'text-soft' : 'font-semibold text-ink'}>{label}</span>
         <span className="font-mono tabular-nums">
-          <strong className={tone === 'bad' ? 'text-[#b91c1c]' : tone === 'good' ? 'text-[#15803d]' : 'text-[#101814]'}>
+          <strong className={tone === 'bad' ? 'text-clay-600' : tone === 'good' ? 'text-leaf-600' : 'text-ink'}>
             {pct(rate)}
           </strong>{' '}
-          <span className="text-[#66736b]">({sub})</span>
+          <span className="text-muted">({sub})</span>
         </span>
       </div>
-      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#f1f5f3]">
+      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-wash">
         <div className={`h-full rounded-full ${barCls}`} style={{ width: `${widthPct}%` }} />
       </div>
     </div>
@@ -526,11 +528,11 @@ function TierTable({
   highlighted?: boolean
 }) {
   return (
-    <div className={`mt-2.5 overflow-x-auto rounded-lg bg-[#ffffff] p-3 ring-1 ${highlighted ? 'ring-[#16a34a]/45' : 'ring-[#e3e9e5]'}`}>
-      {caption && <div className="mb-2 text-xs text-[#4d5a52]">{caption}</div>}
+    <div className={`mt-2.5 overflow-x-auto rounded-lg bg-white p-3 ring-1 ${highlighted ? 'ring-leaf-500/45' : 'ring-line'}`}>
+      {caption && <div className="mb-2 text-xs text-soft">{caption}</div>}
       <table className="w-full text-left text-xs">
         <thead>
-          <tr className="border-b border-[#e3e9e5] text-[#66736b]">
+          <tr className="border-b border-line text-muted">
             <th className="py-1.5 pr-3 font-medium">Tier</th>
             {showWindows && <th className="py-1.5 pr-3 font-medium">Windows</th>}
             <th className="py-1.5 pr-3 text-right font-medium">Threshold</th>
@@ -542,33 +544,33 @@ function TierTable({
         </thead>
         <tbody className="font-mono tabular-nums">
           {tiers.map((t) => (
-            <tr key={t.tier} className="border-t border-[#e3e9e5]">
-              <td className="py-2 pr-3 text-[#1f2a24]">
-                T{t.tier} <span className="text-[#66736b]">({t.action})</span>
+            <tr key={t.tier} className="border-t border-line">
+              <td className="py-2 pr-3 text-body">
+                T{t.tier} <span className="text-muted">({t.action})</span>
               </td>
               {showWindows && (
-                <td className="py-2 pr-3 text-[#66736b]">
+                <td className="py-2 pr-3 text-muted">
                   {t.short_min ?? '–'}m / {t.long_min ?? '–'}m
                 </td>
               )}
-              <td className="py-2 pr-3 text-right text-[#3f4a44]">{num(t.threshold, 1)}×</td>
-              <td className={`py-2 pr-3 text-right ${t.burn_short > t.threshold ? 'text-[#b45309]' : 'text-[#3f4a44]'}`}>
+              <td className="py-2 pr-3 text-right text-soft">{num(t.threshold, 1)}×</td>
+              <td className={`py-2 pr-3 text-right ${t.burn_short > t.threshold ? 'text-sun-600' : 'text-soft'}`}>
                 {num(t.burn_short, 1)}×
               </td>
-              <td className={`py-2 pr-3 text-right ${t.burn_long > t.threshold ? 'text-[#b45309]' : 'text-[#3f4a44]'}`}>
+              <td className={`py-2 pr-3 text-right ${t.burn_long > t.threshold ? 'text-sun-600' : 'text-soft'}`}>
                 {num(t.burn_long, 1)}×
               </td>
               <td className="py-2 pr-3 text-right">
                 {t.fires ? (
-                  <span className="inline-flex items-center gap-1 rounded bg-[#dc2626]/15 px-1.5 py-0.5 text-xs font-semibold text-[#b91c1c]">
+                  <span className="inline-flex items-center gap-1 rounded bg-clay-500/15 px-1.5 py-0.5 text-xs font-semibold text-clay-600">
                     <AlertIcon className="h-3 w-3" /> FIRES
                   </span>
                 ) : (
-                  <span className="text-[#7c8a82]">clear</span>
+                  <span className="text-muted">clear</span>
                 )}
               </td>
               {!showWindows && (
-                <td className="py-2 text-right text-[#3f4a44]">
+                <td className="py-2 text-right text-soft">
                   {t.minutes_to_fire != null ? `${num(t.minutes_to_fire, 1)} min` : '–'}
                 </td>
               )}

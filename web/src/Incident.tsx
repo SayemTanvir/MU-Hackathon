@@ -84,9 +84,9 @@ export default function Incident({
   if (missing) {
     return (
       <div className="mx-auto max-w-3xl p-8">
-        <div className="rounded-xl border border-[#fecaca] bg-[#fef2f2] p-6 text-sm text-[#7f1d1d]">
-          <div className="font-semibold text-[#b91c1c]">Incident {id} was not found</div>
-          <p className="mt-1 text-[#7f1d1d]">Select another incident from the queue on the left or replay a telemetry fixture.</p>
+        <div className="rounded-xl border border-clay-200 bg-clay-50 p-6 text-sm text-clay-800">
+          <div className="font-semibold text-clay-600">Incident {id} was not found</div>
+          <p className="mt-1 text-clay-800">Select another incident from the queue on the left or replay a telemetry fixture.</p>
         </div>
       </div>
     )
@@ -95,9 +95,9 @@ export default function Incident({
   if (loadError && !inc) {
     return (
       <div className="mx-auto max-w-3xl p-8">
-        <div className="rounded-xl border border-[#fecaca] bg-[#fef2f2] p-6 text-sm text-[#7f1d1d]">
-          <div className="font-semibold text-[#b91c1c]">Could not load incident {id}</div>
-          <p className="mt-1 text-[#7f1d1d]">{loadError}</p>
+        <div className="rounded-xl border border-clay-200 bg-clay-50 p-6 text-sm text-clay-800">
+          <div className="font-semibold text-clay-600">Could not load incident {id}</div>
+          <p className="mt-1 text-clay-800">{loadError}</p>
         </div>
       </div>
     )
@@ -128,17 +128,17 @@ export default function Incident({
               <SeverityBadge level={inc.severity} />
             </span>
             <StateBadge state={inc.state} />
-            <span className="font-mono text-xs text-[#66736b]">
+            <span className="font-mono text-xs text-muted">
               {inc.id} · {inc.scenario_key}
               {an.decision_time ? ` · decision ${fmtTime(an.decision_time)}` : ''}
             </span>
           </div>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#101814]">{inc.title}</h1>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink">{inc.title}</h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <label
-            className="flex items-center gap-2 rounded-lg bg-[#ffffff] px-3 py-1.5 text-[#4d5a52] ring-1 ring-[#e3e9e5]"
+            className="flex items-center gap-2 rounded-lg bg-white px-3 py-1.5 text-soft ring-1 ring-line"
             title={
               killSwitch
                 ? 'The kill switch holds every incident at L0. Release it in the top bar first.'
@@ -149,7 +149,7 @@ export default function Incident({
           >
             <span>This incident</span>
             {killSwitch ? (
-              <span className="rounded bg-[#fef2f2] px-2.5 py-1.5 font-mono text-xs text-[#b91c1c] ring-1 ring-[#fecaca]">
+              <span className="rounded bg-clay-50 px-2.5 py-1.5 font-mono text-xs text-clay-600 ring-1 ring-clay-200">
                 L0 · kill switch
               </span>
             ) : (
@@ -158,7 +158,7 @@ export default function Incident({
                 disabled={!canSetAutonomy || busy || inc.state === 'RESOLVED'}
                 title={inc.state === 'RESOLVED' ? 'The incident is resolved: nothing left to run' : undefined}
                 onChange={(e) => act('/autonomy', 'POST', { incident: inc.id, level: e.target.value })}
-                className="h-8 appearance-none rounded bg-[#f1f5f3] pl-2.5 pr-7 font-mono text-xs leading-normal text-[#101814] ring-1 ring-[#d3ddd7] disabled:opacity-50"
+                className="h-8 appearance-none rounded bg-wash pl-2.5 pr-7 font-mono text-xs leading-normal text-ink ring-1 ring-line-strong disabled:opacity-50"
               >
                 <option value="platform">Platform · {platformAutonomy}</option>
                 <option value="L0">L0 · observe</option>
@@ -215,11 +215,13 @@ export default function Incident({
       />
 
       {/* 5. Details on Demand: Evidence & Queries, AI Trajectory, Readable Timeline */}
-      <DetailsSection
-        inc={inc}
-        onRunFault={() => act(`/incidents/${inc.id}/agent?adapter=fault`, 'POST')}
-        busy={busy}
-      />
+      <div data-tour="details" className="space-y-4">
+        <DetailsSection
+          inc={inc}
+          onRunFault={() => act(`/incidents/${inc.id}/agent?adapter=fault`, 'POST')}
+          busy={busy}
+        />
+      </div>
     </div>
   )
 }
@@ -266,16 +268,16 @@ function ActionFeedback({ r, onClose }: { r: ApiResult & { note?: string }; onCl
       role="status"
       className={`animate-state-settle rounded-xl border px-4 py-3 text-sm ${
         r.ok
-          ? 'border-[#bbf7d0] bg-[#ecfdf3] text-[#14532d]'
-          : 'border-[#fecaca] bg-[#fef2f2] text-[#7f1d1d]'
+          ? 'border-leaf-200 bg-leaf-50 text-leaf-800'
+          : 'border-clay-200 bg-clay-50 text-clay-800'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5">
           {r.ok ? (
-            <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#15803d]" />
+            <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-leaf-600" />
           ) : (
-            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#b91c1c]" />
+            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-clay-600" />
           )}
           <div>
             {r.ok ? (
@@ -294,11 +296,11 @@ function ActionFeedback({ r, onClose }: { r: ApiResult & { note?: string }; onCl
               </div>
             ) : (
               <div>
-                <div className="font-semibold text-[#b91c1c]">
+                <div className="font-semibold text-clay-600">
                   {err?.headline} <span className="ml-1 font-mono text-xs font-normal opacity-80">(HTTP {r.status || 'network'})</span>
                 </div>
                 {err && err.details.length > 0 && (
-                  <ul className="mt-1 space-y-0.5 text-xs text-[#7f1d1d]">
+                  <ul className="mt-1 space-y-0.5 text-xs text-clay-800">
                     {err.details.map((line, i) => (
                       <li key={i}>• {line}</li>
                     ))}
@@ -312,7 +314,7 @@ function ActionFeedback({ r, onClose }: { r: ApiResult & { note?: string }; onCl
           type="button"
           onClick={onClose}
           aria-label="Dismiss notification"
-          className="rounded p-1 text-[#4d5a52] hover:bg-black/5 hover:text-[#101814]"
+          className="rounded p-1 text-soft hover:bg-black/5 hover:text-ink"
         >
           <XIcon className="h-4 w-4" />
         </button>

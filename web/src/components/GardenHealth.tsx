@@ -2,7 +2,7 @@
 // own resilience controls, on the page an operator (or a judge) sees first.
 import { useCallback, useEffect, useState } from 'react'
 import { api, canRole, fmtShortTime, num, rolesFor } from '../api'
-import { AlertIcon, BudIndicator, ChevronIcon, TwoleafLogo } from '../Icons'
+import { AlertIcon, BudIndicator, ChevronIcon, GuideIcon, TwoleafLogo } from '../Icons'
 import type { Operator, ScenarioItem, SystemStatus } from '../types'
 import { Button, SeverityBadge, StateBadge } from '../ui'
 
@@ -38,7 +38,7 @@ const LANES: { task: string; label: string; chain: string[] }[] = [
 ]
 
 const rateText = (x: number) => (x >= 0.1 ? `${(x * 100).toFixed(1)}%` : x >= 0.001 ? `${(x * 100).toFixed(2)}%` : `${(x * 100).toFixed(3)}%`)
-const burnTone = (b: number) => (b >= 14.4 ? 'text-[#b91c1c]' : b >= 1 ? 'text-[#b45309]' : 'text-[#15803d]')
+const burnTone = (b: number) => (b >= 14.4 ? 'text-clay-600' : b >= 1 ? 'text-sun-600' : 'text-leaf-600')
 const minutes = (m: number | null) => (m == null ? '?' : m >= 1440 ? `${m / 1440}d` : m >= 60 ? `${m / 60}h` : `${m}m`)
 const ago = (epoch?: number) => {
   if (!epoch) return ''
@@ -46,11 +46,20 @@ const ago = (epoch?: number) => {
   return s < 60 ? `${Math.round(s)}s ago` : s < 3600 ? `${Math.round(s / 60)}m ago` : `${Math.round(s / 3600)}h ago`
 }
 
+const HOW: [string, string][] = [
+  ['Watch', 'Counts how many users fail, from stored traffic, against each service’s goal.'],
+  ['Find the cause', 'Matches the failure to one recorded change: a commit, config, flag or deploy.'],
+  ['Plan, smallest first', 'Proposes the least risky fix first, such as switching a flag back.'],
+  ['8 safety checks', 'Code, not the AI, decides whether the fix may run. Any doubt goes to a person.'],
+  ['You approve', 'Depending on the autonomy level, it waits for your OK or acts within the checks.'],
+  ['Verify and close', 'Confirms the cause is gone and users recovered before the incident closes.'],
+]
+
 export default function GardenHealth({
-  op, status, scenarios, onOpen, onQuickReplay,
+  op, status, scenarios, onOpen, onQuickReplay, onTour,
 }: {
   op: Operator; status: SystemStatus | null; scenarios: ScenarioItem[]
-  onOpen: (id: string) => void; onQuickReplay: (scenario: string, reading: string) => void
+  onOpen: (id: string) => void; onQuickReplay: (scenario: string, reading: string) => void; onTour: () => void
 }) {
   const [dash, setDash] = useState<Dashboard | null>(null)
   const [alerts, setAlerts] = useState<{ alerts: Alert[]; history: AlertEvent[] } | null>(null)
@@ -92,20 +101,20 @@ export default function GardenHealth({
   return (
     <div className="mx-auto max-w-[1240px] space-y-5 px-4 py-6 sm:px-6">
       {/* Headline: the one finding, then the four numbers that matter */}
-      <section className="overflow-hidden rounded-2xl border border-[#e3e9e5] bg-white shadow-[0_1px_2px_rgba(16,24,20,0.04)]">
+      <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
         <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           <div>
             <div className="flex items-center gap-3">
               <TwoleafLogo className="h-11 w-11" />
               <div>
-                <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[#101814]">Garden health</h1>
-                <p className="text-sm text-[#4d5a52]">The incident commander that knows when not to act, and proves it.</p>
+                <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-ink">Garden health</h1>
+                <p className="text-sm text-soft">The incident commander that knows when not to act, and proves it.</p>
               </div>
             </div>
-            <p className="mt-5 max-w-[60ch] text-[15px] leading-relaxed text-[#1f2a24]">
+            <p className="mt-5 max-w-[60ch] text-[15px] leading-relaxed text-body">
               {worst ? (
                 <>
-                  <span className="font-semibold text-[#101814]">{worst.service}</span> users see{' '}
+                  <span className="font-semibold text-ink">{worst.service}</span> users see{' '}
                   <span className={`font-semibold ${burnTone(worst.burn_rate)}`}>{rateText(worst.user_visible_error_rate)}</span> failures,
                   burning the error budget <span className={`font-semibold ${burnTone(worst.burn_rate)}`}>{num(worst.burn_rate, 1)}×</span> too fast.
                   TWOLEAF has a cause and a plan; the 8 code guards decide what may run.
@@ -132,22 +141,53 @@ export default function GardenHealth({
         </div>
       </section>
 
+      {/* How it works: the six steps every incident follows, and the tour that shows them on a real one */}
+      <section className="rounded-2xl border border-line bg-white shadow-card">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+          <div>
+            <h2 className="text-[15px] font-semibold text-ink">How TWOLEAF works</h2>
+            <p className="mt-0.5 text-sm text-muted">Every incident follows these six steps. The guided tour shows each one on a real incident.</p>
+          </div>
+          <button
+            type="button"
+            onClick={onTour}
+            disabled={!services.length}
+            title={services.length ? undefined : 'Replay a scenario first: the tour walks through an incident'}
+            className="flex min-h-[40px] cursor-pointer items-center gap-2 rounded-xl bg-mist-50 px-4 text-sm font-semibold text-mist-700 ring-1 ring-mist-200 transition-colors duration-150 hover:bg-mist-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <GuideIcon className="h-4 w-4" />
+            Take the guided tour
+          </button>
+        </header>
+        <ol className="grid gap-px overflow-hidden rounded-b-2xl bg-divider sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+          {HOW.map(([title, text], n) => (
+            <li key={title} className="bg-white px-5 py-4">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-leaf-50 text-xs font-bold text-leaf-700 ring-1 ring-leaf-200">
+                {n + 1}
+              </span>
+              <div className="mt-2.5 text-sm font-semibold text-ink">{title}</div>
+              <p className="mt-1 text-sm leading-relaxed text-muted">{text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         {/* Per-service SLO board */}
-        <section className="rounded-2xl border border-[#e3e9e5] bg-white shadow-[0_1px_2px_rgba(16,24,20,0.04)]">
-          <header className="flex flex-wrap items-end justify-between gap-2 border-b border-[#e3e9e5] px-5 py-3.5">
+        <section className="rounded-2xl border border-line bg-white shadow-card">
+          <header className="flex flex-wrap items-end justify-between gap-2 border-b border-line px-5 py-3.5">
             <div>
-              <h2 className="text-sm font-semibold text-[#101814]">User-visible SLO by service</h2>
-              <p className="mt-0.5 text-xs text-[#66736b]">Objective 99.9% at the edge · a tier pages only when its short and long windows both cross the line</p>
+              <h2 className="text-sm font-semibold text-ink">User-visible SLO by service</h2>
+              <p className="mt-0.5 text-xs text-muted">Objective 99.9% at the edge · a tier pages only when its short and long windows both cross the line</p>
             </div>
             <Legend />
           </header>
           {services.length === 0 ? (
-            <div className="flex items-center gap-3 p-6 text-sm text-[#4d5a52]">
+            <div className="flex items-center gap-3 p-6 text-sm text-soft">
               <BudIndicator state="open" className="h-7 w-7" /> Every service is inside its budget.
             </div>
           ) : (
-            <div className="divide-y divide-[#e3e9e5]">
+            <div className="divide-y divide-line">
               {services.map((s) => <ServiceLine key={s.incident} s={s} onOpen={onOpen} />)}
             </div>
           )}
@@ -156,21 +196,21 @@ export default function GardenHealth({
         <div className="space-y-5">
           <Engines status={status} />
           {/* Resilience: fail-closed mode, telemetry failover, worker */}
-          <section className="rounded-2xl border border-[#e3e9e5] bg-white shadow-[0_1px_2px_rgba(16,24,20,0.04)] p-4">
+          <section className="rounded-2xl border border-line bg-white shadow-card p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#101814]">Resilience</h2>
-              <span className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold ring-1 ${p?.mode === 'read-only' ? 'bg-[#dc2626]/15 text-[#b91c1c] ring-[#dc2626]/40' : 'bg-[#16a34a]/12 text-[#15803d] ring-[#16a34a]/35'}`}>
+              <h2 className="text-sm font-semibold text-ink">Resilience</h2>
+              <span className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold ring-1 ${p?.mode === 'read-only' ? 'bg-clay-500/15 text-clay-600 ring-clay-500/40' : 'bg-leaf-500/12 text-leaf-600 ring-leaf-500/35'}`}>
                 {p?.mode ?? '…'}
               </span>
             </div>
-            <p className="mt-1 text-xs text-[#66736b]">Fault injection: take a telemetry path down and watch TWOLEAF fail over, then fail closed.</p>
+            <p className="mt-1 text-xs text-muted">Fault injection: take a telemetry path down and watch TWOLEAF fail over, then fail closed.</p>
             <div className="mt-3 space-y-2">
               {Object.entries(p?.telemetry_paths ?? {}).map(([path, state]) => (
-                <div key={path} className="flex items-center justify-between gap-2 rounded-lg bg-[#ffffff] px-3 py-2 ring-1 ring-[#e3e9e5]">
+                <div key={path} className="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 ring-1 ring-line">
                   <div className="flex items-center gap-2 text-xs">
-                    <span className={`h-2.5 w-2.5 rounded-full ${state === 'up' ? 'bg-[#16a34a]' : 'animate-pulse bg-[#dc2626]'}`} />
-                    <span className="font-medium text-[#101814]">{path === 'database' ? 'Database copy' : 'File copy'}</span>
-                    <span className="text-[#66736b]">{path === 'database' ? 'preferred' : 'backup'}</span>
+                    <span className={`h-2.5 w-2.5 rounded-full ${state === 'up' ? 'bg-leaf-500' : 'animate-pulse bg-clay-500'}`} />
+                    <span className="font-medium text-ink">{path === 'database' ? 'Database copy' : 'File copy'}</span>
+                    <span className="text-muted">{path === 'database' ? 'preferred' : 'backup'}</span>
                   </div>
                   <Button size="sm" kind={state === 'up' ? 'ghost' : 'amber'} disabled={!canChaos || busy}
                     title={canChaos ? undefined : `Requires ${rolesFor('kill_switch')}`} onClick={() => toggleTelemetry(path)}>
@@ -179,10 +219,10 @@ export default function GardenHealth({
                 </div>
               ))}
             </div>
-            <dl className="mt-3 grid grid-cols-3 gap-2 text-center text-xs text-[#66736b]">
-              <div className="rounded-lg bg-[#ffffff] py-2 ring-1 ring-[#e3e9e5]"><dt>worker</dt><dd className="font-mono text-sm text-[#101814]">{p?.worker_heartbeat_age_s != null ? `${num(p.worker_heartbeat_age_s, 1)}s` : '–'}</dd></div>
-              <div className="rounded-lg bg-[#ffffff] py-2 ring-1 ring-[#e3e9e5]"><dt>queue</dt><dd className="font-mono text-sm text-[#101814]">{p?.queue.depth ?? '–'}</dd></div>
-              <div className="rounded-lg bg-[#ffffff] py-2 ring-1 ring-[#e3e9e5]"><dt>failed jobs</dt><dd className="font-mono text-sm text-[#101814]">{p?.queue.failed ?? '–'}</dd></div>
+            <dl className="mt-3 grid grid-cols-3 gap-2 text-center text-xs text-muted">
+              <div className="rounded-lg bg-white py-2 ring-1 ring-line"><dt>worker</dt><dd className="font-mono text-sm text-ink">{p?.worker_heartbeat_age_s != null ? `${num(p.worker_heartbeat_age_s, 1)}s` : '–'}</dd></div>
+              <div className="rounded-lg bg-white py-2 ring-1 ring-line"><dt>queue</dt><dd className="font-mono text-sm text-ink">{p?.queue.depth ?? '–'}</dd></div>
+              <div className="rounded-lg bg-white py-2 ring-1 ring-line"><dt>failed jobs</dt><dd className="font-mono text-sm text-ink">{p?.queue.failed ?? '–'}</dd></div>
             </dl>
           </section>
           <Alerts data={alerts} onOpen={onOpen} />
@@ -193,22 +233,22 @@ export default function GardenHealth({
 }
 
 function Kpi({ label, value, sub, tone, title }: { label: string; value: string; sub: string; tone: 'good' | 'warn' | 'bad'; title?: string }) {
-  const c = tone === 'bad' ? 'text-[#b91c1c]' : tone === 'warn' ? 'text-[#b45309]' : 'text-[#15803d]'
+  const c = tone === 'bad' ? 'text-clay-600' : tone === 'warn' ? 'text-sun-600' : 'text-leaf-600'
   return (
-    <div className="rounded-xl bg-[#f8faf9] p-4 ring-1 ring-[#eef2ef]" title={title}>
-      <div className="text-xs text-[#66736b]">{label}</div>
+    <div className="rounded-xl bg-canvas p-4 ring-1 ring-divider" title={title}>
+      <div className="text-xs text-muted">{label}</div>
       <div className={`mt-1 whitespace-nowrap font-mono text-[30px] font-semibold leading-none tabular-nums ${c}`}>{value}</div>
-      <div className="mt-2 text-xs leading-snug text-[#4d5a52]">{sub}</div>
+      <div className="mt-2 text-xs leading-snug text-soft">{sub}</div>
     </div>
   )
 }
 
 function Legend() {
   return (
-    <div className="flex items-center gap-3 text-xs text-[#66736b]">
-      <span className="flex items-center gap-1"><i className="inline-block h-2 w-3 rounded-sm bg-[#16a34a]" />short window</span>
-      <span className="flex items-center gap-1"><i className="inline-block h-2 w-3 rounded-sm bg-[#d5e2da]" />long window</span>
-      <span className="flex items-center gap-1"><i className="inline-block h-2 w-0.5 bg-[#f59e0b]" />page line</span>
+    <div className="flex items-center gap-3 text-xs text-muted">
+      <span className="flex items-center gap-1"><i className="inline-block h-2 w-3 rounded-sm bg-leaf-500" />short window</span>
+      <span className="flex items-center gap-1"><i className="inline-block h-2 w-3 rounded-sm bg-line" />long window</span>
+      <span className="flex items-center gap-1"><i className="inline-block h-2 w-0.5 bg-sun-400" />page line</span>
     </div>
   )
 }
@@ -218,18 +258,18 @@ function ServiceLine({ s, onOpen }: { s: ServiceRow; onOpen: (id: string) => voi
   const excluded = Object.entries(s.excluded_by_rule).filter(([, n]) => n > 0)
   return (
     <button type="button" onClick={() => onOpen(s.incident)}
-      className="grid w-full gap-4 px-5 py-4 text-left transition-colors hover:bg-[#f8faf9] md:grid-cols-[minmax(0,1fr)_112px_minmax(280px,1.7fr)_64px]">
+      className="grid w-full gap-4 px-5 py-4 text-left transition-colors hover:bg-canvas md:grid-cols-[minmax(0,1fr)_112px_minmax(280px,1.7fr)_64px]">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <SeverityBadge level={s.severity} />
           <StateBadge state={s.state} />
         </div>
-        <div className="mt-2 truncate font-mono text-[15px] font-semibold text-[#101814]">{s.service}</div>
-        <div className="mt-0.5 font-mono text-xs text-[#66736b]">{s.incident} · {num(s.requests_per_min, 0)} req/min</div>
+        <div className="mt-2 truncate font-mono text-[15px] font-semibold text-ink">{s.service}</div>
+        <div className="mt-0.5 font-mono text-xs text-muted">{s.incident} · {num(s.requests_per_min, 0)} req/min</div>
         {excluded.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1">
             {excluded.map(([rule, n]) => (
-              <span key={rule} className="rounded bg-[#f1f5f3] px-1.5 py-0.5 font-mono text-xs text-[#4d5a52] ring-1 ring-[#d3ddd7]" title="removed from the indicator by this rule">
+              <span key={rule} className="rounded bg-wash px-1.5 py-0.5 font-mono text-xs text-soft ring-1 ring-line-strong" title="removed from the indicator by this rule">
                 −{n.toLocaleString()} {rule}
               </span>
             ))}
@@ -237,7 +277,7 @@ function ServiceLine({ s, onOpen }: { s: ServiceRow; onOpen: (id: string) => voi
         )}
       </div>
       <div>
-        <div className="text-xs text-[#66736b]">users failing</div>
+        <div className="text-xs text-muted">users failing</div>
         <div className={`font-mono text-xl font-semibold tabular-nums ${burnTone(s.burn_rate)}`}>{rateText(s.user_visible_error_rate)}</div>
         <div className={`font-mono text-sm tabular-nums ${burnTone(s.burn_rate)}`}>{num(s.burn_rate, 1)}× burn</div>
       </div>
@@ -246,7 +286,7 @@ function ServiceLine({ s, onOpen }: { s: ServiceRow; onOpen: (id: string) => voi
       </div>
       <div className="flex flex-col items-center justify-center" title="30-day error budget left">
         <Ring frac={left} />
-        <div className="mt-1 text-xs text-[#66736b]">budget left</div>
+        <div className="mt-1 text-xs text-muted">budget left</div>
       </div>
     </button>
   )
@@ -256,19 +296,19 @@ function TierGauge({ w }: { w: BurnWindow }) {
   // log scale so 0.1× and 600× both read: the page line sits at 60% of the track.
   const pos = (b: number) => Math.max(2, Math.min(100, 60 + 25 * Math.log10(Math.max(b, 0.01) / w.threshold)))
   return (
-    <div className={`rounded-lg p-2 ring-1 ${w.fires ? 'bg-[#fef2f2] ring-[#fecaca]' : 'bg-[#ffffff] ring-[#e3e9e5]'}`}
+    <div className={`rounded-lg p-2 ring-1 ${w.fires ? 'bg-clay-50 ring-clay-200' : 'bg-white ring-line'}`}
       title={`Tier ${w.tier}: short ${minutes(w.short_min)} ${num(w.burn_short, 1)}×, long ${minutes(w.long_min)} ${num(w.burn_long, 1)}×, page at ${w.threshold}×`}>
       <div className="flex items-baseline justify-between text-xs">
-        <span className={`font-semibold ${w.fires ? 'text-[#b91c1c]' : 'text-[#3f4a44]'}`}>T{w.tier}</span>
-        <span className={`font-mono ${w.fires ? 'font-semibold text-[#b91c1c]' : 'text-[#7c8a82]'}`}>{w.fires ? 'PAGE' : `${w.threshold}×`}</span>
+        <span className={`font-semibold ${w.fires ? 'text-clay-600' : 'text-soft'}`}>T{w.tier}</span>
+        <span className={`font-mono ${w.fires ? 'font-semibold text-clay-600' : 'text-muted'}`}>{w.fires ? 'PAGE' : `${w.threshold}×`}</span>
       </div>
       {[w.burn_short, w.burn_long].map((b, i) => (
-        <div key={i} className="relative mt-1.5 h-2 rounded-sm bg-[#f1f5f3]">
-          <div className={`h-2 rounded-sm ${b >= w.threshold ? 'bg-[#dc2626]' : i === 0 ? 'bg-[#16a34a]' : 'bg-[#d5e2da]'}`} style={{ width: `${pos(b)}%` }} />
-          <div className="absolute inset-y-[-2px] left-[60%] w-0.5 bg-[#f59e0b]" />
+        <div key={i} className="relative mt-1.5 h-2 rounded-sm bg-wash">
+          <div className={`h-2 rounded-sm ${b >= w.threshold ? 'bg-clay-500' : i === 0 ? 'bg-leaf-500' : 'bg-line'}`} style={{ width: `${pos(b)}%` }} />
+          <div className="absolute inset-y-[-2px] left-[60%] w-0.5 bg-sun-400" />
         </div>
       ))}
-      <div className="mt-1.5 truncate text-center font-mono text-[11px] text-[#7c8a82]">{minutes(w.short_min)} · {minutes(w.long_min)}</div>
+      <div className="mt-1.5 truncate text-center font-mono text-[11px] text-muted">{minutes(w.short_min)} · {minutes(w.long_min)}</div>
     </div>
   )
 }
@@ -277,13 +317,13 @@ function Ring({ frac }: { frac: number }) {
   const r = 20
   const c = 2 * Math.PI * r
   const f = Math.max(0, Math.min(1, frac))
-  const color = f > 0.75 ? '#16a34a' : f > 0.25 ? '#d97706' : '#dc2626'
+  const color = f > 0.75 ? 'var(--color-leaf-500)' : f > 0.25 ? 'var(--color-sun-500)' : 'var(--color-clay-500)'
   return (
     <svg viewBox="0 0 52 52" className="h-14 w-14" role="img" aria-label={`${(f * 100).toFixed(1)}% budget left`}>
-      <circle cx="26" cy="26" r={r} fill="none" stroke="#e8efeb" strokeWidth="6" />
+      <circle cx="26" cy="26" r={r} fill="none" stroke="var(--color-wash-strong)" strokeWidth="6" />
       <circle cx="26" cy="26" r={r} fill="none" stroke={color} strokeWidth="6" strokeLinecap="round"
         strokeDasharray={`${c * f} ${c}`} transform="rotate(-90 26 26)" />
-      <text x="26" y="30" textAnchor="middle" fontSize="11" fontFamily="ui-monospace,monospace" fill="#101814">{Math.round(f * 100)}%</text>
+      <text x="26" y="30" textAnchor="middle" fontSize="11" fontFamily="ui-monospace,monospace" fill="var(--color-ink)">{Math.round(f * 100)}%</text>
     </svg>
   )
 }
@@ -291,17 +331,17 @@ function Ring({ frac }: { frac: number }) {
 function Engines({ status }: { status: SystemStatus | null }) {
   const ai = status?.ai
   return (
-    <section className="rounded-2xl border border-[#e3e9e5] bg-white shadow-[0_1px_2px_rgba(16,24,20,0.04)] p-4">
-      <h2 className="text-sm font-semibold text-[#101814]">AI engines</h2>
-      <p className="mt-1 text-xs text-[#66736b]">The model only proposes. Each task falls to the next engine, then to rules, and says so.</p>
+    <section className="rounded-2xl border border-line bg-white shadow-card p-4">
+      <h2 className="text-sm font-semibold text-ink">AI engines</h2>
+      <p className="mt-1 text-xs text-muted">The model only proposes. Each task falls to the next engine, then to rules, and says so.</p>
       <div className="mt-3 space-y-3">
         {LANES.map((lane) => {
           const last = ai?.last_used?.[lane.task]
           return (
             <div key={lane.task}>
               <div className="flex items-baseline justify-between text-xs">
-                <span className="font-medium text-[#1f2a24]">{lane.label}</span>
-                {last && <span className="text-xs text-[#7c8a82]">{ago(last.at)}</span>}
+                <span className="font-medium text-body">{lane.label}</span>
+                {last && <span className="text-xs text-muted">{ago(last.at)}</span>}
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-1">
                 {lane.chain.map((b, i) => {
@@ -310,10 +350,10 @@ function Engines({ status }: { status: SystemStatus | null }) {
                   const used = last?.source === b
                   return (
                     <span key={b} className="flex items-center gap-1">
-                      {i > 0 && <span className="text-[#a3b0a8]">›</span>}
+                      {i > 0 && <span className="text-faint">›</span>}
                       <span title={`${ENGINE[b]?.where ?? b} · circuit ${st}${off ? ' · disabled' : ''}`}
-                        className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs ring-1 ${used ? 'bg-[#e8efeb] font-semibold text-[#101814] ring-[#16a34a]/60' : 'bg-[#ffffff] text-[#4d5a52] ring-[#e3e9e5]'}`}>
-                        <span className={`h-1.5 w-1.5 rounded-full ${off ? 'bg-[#9aa8a0]' : st === 'open' ? 'bg-[#dc2626]' : st === 'half_open' ? 'bg-[#d97706]' : 'bg-[#16a34a]'}`} />
+                        className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs ring-1 ${used ? 'bg-wash-strong font-semibold text-ink ring-leaf-500/60' : 'bg-white text-soft ring-line'}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${off ? 'bg-faint' : st === 'open' ? 'bg-clay-500' : st === 'half_open' ? 'bg-sun-500' : 'bg-leaf-500'}`} />
                         {ENGINE[b]?.name ?? b}
                       </span>
                     </span>
@@ -333,31 +373,31 @@ function Alerts({ data, onOpen }: { data: { alerts: Alert[]; history: AlertEvent
   const list = data?.alerts ?? []
   const hist = [...(data?.history ?? [])].reverse().slice(0, 6)
   return (
-    <section className="rounded-2xl border border-[#e3e9e5] bg-white shadow-[0_1px_2px_rgba(16,24,20,0.04)] p-4">
+    <section className="rounded-2xl border border-line bg-white shadow-card p-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-[#101814]">Alerts</h2>
-        <span className="font-mono text-xs text-[#66736b]">{list.filter((a) => a.state === 'firing').length} firing · {list.filter((a) => a.state === 'pending').length} pending</span>
+        <h2 className="text-sm font-semibold text-ink">Alerts</h2>
+        <span className="font-mono text-xs text-muted">{list.filter((a) => a.state === 'firing').length} firing · {list.filter((a) => a.state === 'pending').length} pending</span>
       </div>
-      {list.length === 0 && <p className="mt-2 text-xs text-[#66736b]">Nothing firing. SLO burn, worker stall and self-heal reverts are watched.</p>}
+      {list.length === 0 && <p className="mt-2 text-xs text-muted">Nothing firing. SLO burn, worker stall and self-heal reverts are watched.</p>}
       <div className="mt-2 space-y-2">
         {list.map((a, i) => {
           const k = `${a.alert}:${a.incident ?? i}`
           return (
-            <div key={k} className={`rounded-lg p-2.5 ring-1 ${a.state === 'firing' ? 'bg-[#fef2f2] ring-[#fecaca]' : 'bg-[#fffbeb] ring-[#fde68a]'}`}>
+            <div key={k} className={`rounded-lg p-2.5 ring-1 ${a.state === 'firing' ? 'bg-clay-50 ring-clay-200' : 'bg-sun-50 ring-sun-200'}`}>
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="flex items-center gap-1.5 font-semibold text-[#101814]"><AlertIcon className={`h-3.5 w-3.5 ${a.state === 'firing' ? 'text-[#b91c1c]' : 'text-[#b45309]'}`} />{a.alert}</span>
-                <span className={`font-mono text-xs font-semibold uppercase ${a.state === 'firing' ? 'text-[#b91c1c]' : 'text-[#b45309]'}`}>
+                <span className="flex items-center gap-1.5 font-semibold text-ink"><AlertIcon className={`h-3.5 w-3.5 ${a.state === 'firing' ? 'text-clay-600' : 'text-sun-600'}`} />{a.alert}</span>
+                <span className={`font-mono text-xs font-semibold uppercase ${a.state === 'firing' ? 'text-clay-600' : 'text-sun-600'}`}>
                   {a.state}{a.state === 'pending' && a.minutes_to_page != null ? ` · pages in ${num(a.minutes_to_page, 1)} min` : ''}
                 </span>
               </div>
-              <div className="mt-1 text-xs text-[#1f2a24]">
+              <div className="mt-1 text-xs text-body">
                 {a.summary}{a.incident && <> · <button type="button" className="font-mono underline decoration-dotted" onClick={() => onOpen(a.incident!)}>{a.incident}</button></>}
               </div>
-              <button type="button" onClick={() => setOpenRule(openRule === k ? null : k)} className="mt-1 flex items-center gap-1 text-xs text-[#66736b] hover:text-[#1f2a24]">
+              <button type="button" onClick={() => setOpenRule(openRule === k ? null : k)} className="mt-1 flex items-center gap-1 text-xs text-muted hover:text-body">
                 <ChevronIcon open={openRule === k} className="h-3 w-3" /> rule: condition, window, recovery
               </button>
               {openRule === k && (
-                <dl className="mt-1 space-y-1 text-xs text-[#3f4a44]">
+                <dl className="mt-1 space-y-1 text-xs text-soft">
                   <div><dt className="inline font-semibold">Condition: </dt><dd className="inline">{a.rule.condition}</dd></div>
                   <div><dt className="inline font-semibold">Window: </dt><dd className="inline">{a.rule.window}</dd></div>
                   <div><dt className="inline font-semibold">Recovery: </dt><dd className="inline">{a.rule.recovery}</dd></div>
@@ -368,10 +408,10 @@ function Alerts({ data, onOpen }: { data: { alerts: Alert[]; history: AlertEvent
         })}
       </div>
       {hist.length > 0 && (
-        <ol className="mt-3 space-y-1 border-l border-[#e3e9e5] pl-3">
+        <ol className="mt-3 space-y-1 border-l border-line pl-3">
           {hist.map((e) => (
-            <li key={e.seq} className="text-xs text-[#4d5a52]">
-              <span className={`mr-1.5 font-mono font-semibold ${e.kind === 'alert_cleared' ? 'text-[#15803d]' : e.kind === 'alert_fired' ? 'text-[#b91c1c]' : 'text-[#b45309]'}`}>
+            <li key={e.seq} className="text-xs text-soft">
+              <span className={`mr-1.5 font-mono font-semibold ${e.kind === 'alert_cleared' ? 'text-leaf-600' : e.kind === 'alert_fired' ? 'text-clay-600' : 'text-sun-600'}`}>
                 {e.kind.replace('alert_', '')}
               </span>
               {e.data.alert} · {e.incident_id ?? ''} · {fmtShortTime(e.at)}
