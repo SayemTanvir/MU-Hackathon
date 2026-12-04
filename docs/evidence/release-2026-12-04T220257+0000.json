@@ -1,0 +1,47 @@
+{
+ "label": "measured",
+ "ref": "HEAD",
+ "version": "0ce53f2",
+ "started": "2026-12-04T22:02:57+00:00",
+ "load_balancer": "http://127.0.0.1:8080",
+ "steps": [
+  {
+   "instance": "api-1",
+   "version": "0ce53f2",
+   "ready_after_s": 0.43,
+   "in_rotation_after_s": 0.62,
+   "total_s": 1.2
+  },
+  {
+   "instance": "api-2",
+   "version": "0ce53f2",
+   "ready_after_s": 0.43,
+   "in_rotation_after_s": 0.62,
+   "total_s": 1.2
+  },
+  {
+   "instance": "worker",
+   "version": "0ce53f2",
+   "pid": 31076,
+   "stopped": [
+    95214,
+    95216
+   ],
+   "still_running": [],
+   "old_exited_after_s": 0.2
+  }
+ ],
+ "probe": {
+  "ok": 71,
+  "failed": 0,
+  "failures": [],
+  "served_by": {
+   "api-2@3ac7638": 10,
+   "api-1@3ac7638": 8,
+   "api-1@0ce53f2": 27,
+   "api-2@0ce53f2": 26
+  },
+  "interval_ms": 50,
+  "route": "GET /api/incidents"
+ }
+}
