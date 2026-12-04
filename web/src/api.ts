@@ -1,17 +1,11 @@
-// Thin client for the TWOLEAF API. Every call reports which API instance answered (X-Twoleaf-Instance).
+// Thin client for the TWOLEAF API plus human-readable formatters.
+import type { ApiResult, Operator } from './types'
 
-export type ApiResult<T = unknown> = {
-  ok: boolean
-  status: number
-  body: T
-  instance: string | null
-  method: string
-  path: string
-  at: string
-}
+export type { ApiResult, Operator }
 
 type Listener = (r: ApiResult) => void
 const listeners = new Set<Listener>()
+
 export const onApi = (l: Listener) => {
   listeners.add(l)
   return () => {
@@ -19,7 +13,12 @@ export const onApi = (l: Listener) => {
   }
 }
 
-export async function api<T = any>(path: string, method = 'GET', body?: unknown, quiet = false): Promise<ApiResult<T>> {
+export async function api<T = any>(
+  path: string,
+  method = 'GET',
+  body?: unknown,
+  quiet = false,
+): Promise<ApiResult<T>> {
   let res: Response
   try {
     res = await fetch(`/api${path}`, {
@@ -28,8 +27,15 @@ export async function api<T = any>(path: string, method = 'GET', body?: unknown,
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch (e) {
-    const r: ApiResult<any> = { ok: false, status: 0, body: { error: 'NETWORK', message: String(e) }, instance: null,
-      method, path, at: new Date().toLocaleTimeString() }
+    const r: ApiResult<any> = {
+      ok: false,
+      status: 0,
+      body: { error: 'NETWORK', message: 'Cannot reach the TWOLEAF API server.', detail: { reason: String(e) } },
+      instance: null,
+      method,
+      path,
+      at: new Date().toLocaleTimeString(),
+    }
     if (!quiet) listeners.forEach((l) => l(r))
     return r
   }
@@ -39,22 +45,124 @@ export async function api<T = any>(path: string, method = 'GET', body?: unknown,
   } catch {
     parsed = null
   }
-  const r: ApiResult<T> = { ok: res.ok, status: res.status, body: parsed, instance: res.headers.get('x-twoleaf-instance'),
-    method, path, at: new Date().toLocaleTimeString() }
+  const r: ApiResult<T> = {
+    ok: res.ok,
+    status: res.status,
+    body: parsed,
+    instance: res.headers.get('x-twoleaf-instance'),
+    method,
+    path,
+    at: new Date().toLocaleTimeString(),
+  }
   if (!quiet || !res.ok) listeners.forEach((l) => l(r as ApiResult))
   return r
 }
 
-export type Operator = { actor: string; role: string }
 const KEY = 'twoleaf.operator'
 export const loadOperator = (): Operator => {
   try {
-    return JSON.parse(localStorage.getItem(KEY) || '') as Operator
+    const parsed = JSON.parse(localStorage.getItem(KEY) || '')
+    if (parsed && typeof parsed.actor === 'string' && typeof parsed.role === 'string') return parsed
   } catch {
-    return { actor: 'nadia@kolapata.example', role: 'sre-oncall' }
+    // default below
   }
+  return { actor: 'nadia@kolapata.example', role: 'sre-oncall' }
 }
 export const saveOperator = (o: Operator) => localStorage.setItem(KEY, JSON.stringify(o))
 
-export const pct = (x: number | undefined | null, d = 2) => (x == null ? '–' : `${(x * 100).toFixed(d)}%`)
-export const num = (x: number | undefined | null, d = 1) => (x == null ? '–' : x.toFixed(d))
+export const pct = (x: number | undefined | null, d = 2) =>
+  x == null || Number.isNaN(x) ? '–' : `${(x * 100).toFixed(d)}%`
+
+export const num = (x: number | undefined | null, d = 1) =>
+  x == null || Number.isNaN(x) ? '–' : x.toFixed(d)
+
+export const intFmt = (x: number | undefined | null) =>
+  x == null || Number.isNaN(x) ? '–' : Math.round(x).toLocaleString()
+
+export function fmtTime(iso?: string | null): string {
+  if (!iso) return '–'
+  if (iso.length >= 19) return iso.slice(11, 19)
+  return iso
+}
+
+export function fmtShortTime(iso?: string | null): string {
+  if (!iso) return '–'
+  if (iso.length >= 16) return iso.slice(11, 16)
+  return iso
+}
+
+export function relAge(iso?: string | null): string {
+  if (!iso) return ''
+  const ms = Date.now() - new Date(iso).getTime()
+  if (Number.isNaN(ms) || ms < 0) return 'just now'
+  const sec = Math.floor(ms / 1000)
+  if (sec < 45) return 'just now'
+  const min = Math.floor(sec / 60)
+  if (min < 60) return `${min}m ago`
+  const hr = Math.floor(min / 60)
+  if (hr < 24) return `${hr}h ago`
+  return `${Math.floor(hr / 24)}d ago`
+}
+
+const SOURCE_LABELS: Record<string, string> = {
+  git: 'Git',
+  gitops: 'GitOps',
+  k8s_audit: 'Kubernetes audit',
+  feature_flag: 'Feature flags',
+  feature_flags: 'Feature flags',
+  flags: 'Feature flags',
+}
+
+export function formatSourceName(key: string): string {
+  return SOURCE_LABELS[key] ?? key.replace(/_/g, ' ')
+}
+
+/** Turn API error `detail` into concise plain-English bullets instead of a raw JSON dump. */
+export function describeApiError(body: any): { headline: string; details: string[] } {
+  if (!body || typeof body !== 'object') {
+    return { headline: 'Request did not complete.', details: [] }
+  }
+  const headline = typeof body.message === 'string' && body.message ? body.message : String(body.error ?? 'Action refused')
+  const d = body.detail
+  const details: string[] = []
+  if (d && typeof d === 'object') {
+    if (d.guard) details.push(`Guard: ${d.guard}`)
+    if (d.author) details.push(`Changed by ${d.author}${d.age_min != null ? ` (${d.age_min} min ago)` : ''}`)
+    if (d.controller) details.push(`Controller: ${d.controller}${d.app ? ` (${d.app})` : ''}`)
+    if (Array.isArray(d.held_by_roles) && d.held_by_roles.length) {
+      details.push(`Allowed roles: ${d.held_by_roles.join(', ')}`)
+    }
+    if (d.approver_role) details.push(`Needs approval from role: ${d.approver_role}`)
+    if (d.current_state) details.push(`Current incident state: ${d.current_state}`)
+    if (d.offer) details.push(`Next step: ${d.offer}`)
+    if (Array.isArray(d.fields) && d.fields.length) details.push(`Missing or invalid fields: ${d.fields.join(', ')}`)
+    if (d.reason && details.length === 0) details.push(String(d.reason))
+  }
+  return { headline, details }
+}
+
+/** Role permissions mirrored from config/policy.yaml for proactive UI disabling & helpful tooltips. */
+const ROLE_PERMISSIONS: Record<string, Set<string>> = {
+  'sre-oncall': new Set(['confirm_attribution', 'approve', 'execute', 'verify', 'close', 'set_autonomy', 'kill_switch']),
+  'service-owner': new Set(['confirm_attribution', 'approve', 'verify']),
+  automation: new Set(['execute']),
+  viewer: new Set([]),
+}
+
+export function canRole(role: string, permission: string): boolean {
+  return ROLE_PERMISSIONS[role]?.has(permission) ?? false
+}
+
+export function rolesFor(permission: string): string {
+  return Object.entries(ROLE_PERMISSIONS)
+    .filter(([, perms]) => perms.has(permission))
+    .map(([r]) => r)
+    .join(' or ')
+}
+
+export function severityRank(level: string): number {
+  if (level === 'SEV-1') return 0
+  if (level === 'SEV-2') return 1
+  if (level === 'SEV-3') return 2
+  return 3
+}
