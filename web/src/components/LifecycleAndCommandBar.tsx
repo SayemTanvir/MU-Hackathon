@@ -44,7 +44,7 @@ export function LifecycleTrack({ state }: { state: string }) {
               <li key={step.id} className="flex items-center gap-1">
                 <span
                   aria-current={isCurrent ? 'step' : undefined}
-                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] transition-colors duration-200 ${cls}`}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] transition-colors duration-150 ${cls}`}
                 >
                   {isPast && <CheckIcon className="h-3 w-3 text-[#6be09a]" />}
                   {step.label}
@@ -72,7 +72,7 @@ export function LifecycleTrack({ state }: { state: string }) {
               <span
                 key={branch.id}
                 aria-current={isCurrent ? 'step' : undefined}
-                className={`rounded-md px-2 py-1 text-[11px] transition-colors duration-200 ${cls}`}
+                className={`rounded-md px-2 py-1 text-[11px] transition-colors duration-150 ${cls}`}
               >
                 {branch.label}
               </span>
@@ -89,6 +89,14 @@ export function LifecycleTrack({ state }: { state: string }) {
   )
 }
 
+type Btn = {
+  label: string
+  kind: 'primary' | 'amber' | 'secondary' | 'ghost'
+  disabled: boolean
+  title: string
+  onClick: () => void
+}
+
 export function NextActionBar({
   inc,
   op,
@@ -96,6 +104,7 @@ export function NextActionBar({
   closeNote,
   onAct,
   busy,
+  killSwitch,
 }: {
   inc: IncidentDetail
   op: Operator
@@ -103,18 +112,19 @@ export function NextActionBar({
   closeNote: string
   onAct: (path: string, method: string, body?: object) => Promise<unknown>
   busy: boolean
+  killSwitch: boolean
 }) {
   const an = inc.analysis
   const cause = an.attribution.cause
   const workerVer = inc.verification
   const analysisVer = an.verification ?? an.attribution.verification ?? null
 
-  // Pick the first actionable (non-escalate) step, preferring one not permanently refused by SelfHealOwnershipGuard
+  // Pick the first live (non-escalate, not rejected) step, preferring one not refused by SelfHealOwnershipGuard
   const actionableSteps = inc.plan.filter((s) => s.kind !== 'escalate')
+  const liveSteps = actionableSteps.filter((s) => !s.rejected)
+  const rejectedStep = actionableSteps.find((s) => s.rejected) ?? null
   const primaryStep =
-    actionableSteps.find((s) => firstBlockingGuard(s)?.guard !== 'SelfHealOwnershipGuard') ??
-    actionableSteps[0] ??
-    null
+    liveSteps.find((s) => firstBlockingGuard(s)?.guard !== 'SelfHealOwnershipGuard') ?? liveSteps[0] ?? null
   const stop = firstBlockingGuard(primaryStep)
   const approved = primaryStep ? inc.approvals[primaryStep.id] : undefined
 
@@ -123,19 +133,15 @@ export function NextActionBar({
   const canVerify = canRole(op.role, 'verify')
   const canClose = canRole(op.role, 'close')
   const canConfirm = canRole(op.role, 'confirm_attribution')
+  const canSetAutonomy = canRole(op.role, 'set_autonomy')
 
   // Determine bud state, proposal summary, stopping reason, and ONE primary action
   let bud: 'open' | 'closed' | 'alert' = 'closed'
   let proposalText = 'Review evidence and decide whether to intervene.'
   let stopText = ''
   let toneCls = 'border-[#253f2f] bg-[#102017]'
-  let primaryBtn: {
-    label: string
-    kind: 'primary' | 'amber' | 'secondary'
-    disabled: boolean
-    title: string
-    onClick: () => void
-  } | null = null
+  let primaryBtn: Btn | null = null
+  let secondaryBtns: Btn[] = []
 
   if (inc.state === 'RESOLVED') {
     bud = 'open'
@@ -196,12 +202,49 @@ export function NextActionBar({
       }
     }
   } else if (inc.state === 'AWAITING_APPROVAL' || inc.state === 'PLANNING') {
-    if (primaryStep) {
+    const rejectBtn = (s: PlanStep): Btn => ({
+      label: 'Reject',
+      kind: 'ghost',
+      disabled: !canApprove || busy,
+      title: canApprove
+        ? `Reject ${s.kind.replace(/_/g, ' ')}: nothing runs until it is approved again or re-planned`
+        : `Requires ${rolesFor('approve')} role`,
+      onClick: () => onAct(`/incidents/${inc.id}/approvals`, 'POST', { action_id: s.id, decision: 'reject' }),
+    })
+    if (!primaryStep && rejectedStep?.rejected) {
+      const r = rejectedStep.rejected
+      toneCls = 'border-[#57411c] bg-[#1b170f]'
+      proposalText = `Plan rejected by ${r.by}.`
+      stopText = `Nothing will run.${r.comment ? ` Reason: “${r.comment}”.` : ''} Build a new plan from the ladder, or hand the incident to a human engineer.`
+      primaryBtn = {
+        label: 'Re-plan',
+        kind: 'amber',
+        disabled: !canApprove || busy,
+        title: canApprove ? 'Build a fresh plan from the remediation ladder' : `Requires ${rolesFor('approve')} role`,
+        onClick: () => onAct(`/incidents/${inc.id}/plans`, 'POST', {}),
+      }
+      secondaryBtns = [
+        {
+          label: 'Escalate',
+          kind: 'ghost',
+          disabled: !canApprove || busy,
+          title: canApprove ? 'Hand the incident to a human engineer with the evidence bundle' : `Requires ${rolesFor('approve')} role`,
+          onClick: () =>
+            onAct(`/incidents/${inc.id}/approvals`, 'POST', { action_id: rejectedStep.id, decision: 'escalate' }),
+        },
+      ]
+    } else if (primaryStep) {
+      const verb = primaryStep.kind.replace(/_/g, ' ')
       const targetLabel = primaryStep.target ? ` on ${primaryStep.target}` : ''
-      proposalText = `TWOLEAF proposes ${primaryStep.kind.replace(/_/g, ' ')}${targetLabel}.`
+      proposalText = `TWOLEAF proposes ${verb}${targetLabel}.`
       if (analysisVer?.metastable && primaryStep.kind === 'shed_load') {
         proposalText = `Cause was reverted, but retries sustain overload — TWOLEAF proposes shed load on ${primaryStep.target ?? 'upstream'} instead of reverting again.`
       }
+      secondaryBtns = [rejectBtn(primaryStep)]
+      // L0/L1 never run an action, whatever guard the chain happens to stop at first (human recency comes before
+      // autonomy), so the level is the thing to change, not the approval
+      const lowLevel = inc.autonomy_effective === 'L0' || inc.autonomy_effective === 'L1'
+      const autonomyBlock = lowLevel || (stop?.guard === 'AutonomyGuard' && stop.verdict === 'refuse')
       if (primaryStep.may_execute) {
         bud = 'open'
         toneCls = 'border-[#2a5c3e] bg-[#0f2217]'
@@ -209,7 +252,7 @@ export function NextActionBar({
           ? `Approved by ${approved.by} — all 8 safety guards passed.`
           : 'All 8 safety guards cleared — ready to execute.'
         primaryBtn = {
-          label: `Execute ${primaryStep.kind.replace(/_/g, ' ')}`,
+          label: `Execute ${verb}`,
           kind: 'primary',
           disabled: !canExecute || busy,
           title: canExecute ? `Queue ${primaryStep.kind} in the worker` : `Requires ${rolesFor('execute')} role`,
@@ -221,6 +264,29 @@ export function NextActionBar({
               idempotency_key: keyFor(primaryStep),
             }),
         }
+      } else if (killSwitch) {
+        bud = 'alert'
+        toneCls = 'border-[#5e2a2a] bg-[#1c1212]'
+        stopText = 'Kill switch is on: every incident is held at L0 and nothing runs. Release it in the top bar to continue.'
+      } else if (autonomyBlock) {
+        bud = 'alert'
+        toneCls = 'border-[#5e3824] bg-[#1c1510]'
+        stopText = `${
+          inc.autonomy_effective === 'L0'
+            ? 'Autonomy L0 (observe only): TWOLEAF watches and proposes, nothing runs.'
+            : inc.autonomy_effective === 'L1'
+              ? `Autonomy L1 (suggest): a human performs ${verb}; TWOLEAF does not run it.`
+              : `${stop?.guard}: ${stop?.reason}.`
+        }${approved ? ` Approved by ${approved.by}.` : ''}`
+        primaryBtn = {
+          label: 'Set this incident to L2',
+          kind: 'amber',
+          disabled: !canSetAutonomy || busy,
+          title: canSetAutonomy
+            ? `L2 lets ${verb} run after a named approval. A new plan is built, so it asks for approval again.`
+            : `Requires ${rolesFor('set_autonomy')} role`,
+          onClick: () => onAct('/autonomy', 'POST', { incident: inc.id, level: 'L2' }),
+        }
       } else {
         bud = stop?.verdict === 'refuse' ? 'alert' : 'closed'
         toneCls =
@@ -230,14 +296,16 @@ export function NextActionBar({
         stopText = stop ? `${stop.guard}: ${stop.reason}` : 'Held by the safety chain until a human approves.'
         const isSelfHealRefusal = stop?.guard === 'SelfHealOwnershipGuard'
         primaryBtn = {
-          label: `Approve ${primaryStep.kind.replace(/_/g, ' ')}`,
+          label: approved ? `Approved · held by ${stop?.guard ?? 'the chain'}` : `Approve ${verb}`,
           kind: 'amber',
           disabled: !canApprove || isSelfHealRefusal || !!approved || busy,
           title: !canApprove
             ? `Requires ${rolesFor('approve')} role`
             : isSelfHealRefusal
               ? 'Live action refused by SelfHealOwnershipGuard — use the Git revert PR step instead'
-              : `Approve ${primaryStep.kind} as ${op.actor}`,
+              : approved
+                ? `Approved by ${approved.by}; ${stop?.guard ?? 'the safety chain'} still holds it`
+                : `Approve ${primaryStep.kind} as ${op.actor}`,
           onClick: () =>
             onAct(`/incidents/${inc.id}/approvals`, 'POST', {
               action_id: primaryStep.id,
@@ -311,7 +379,7 @@ export function NextActionBar({
 
   return (
     <div
-      key={inc.state}
+      key={`${inc.state}|${proposalText}|${stopText}|${primaryBtn?.label ?? ''}`}
       className={`animate-state-settle flex flex-wrap items-center justify-between gap-4 rounded-xl border px-5 py-4 ${toneCls}`}
     >
       <div className="flex min-w-0 flex-1 items-start gap-3.5">
@@ -326,17 +394,21 @@ export function NextActionBar({
         </div>
       </div>
 
-      {primaryBtn && (
-        <Button
-          kind={primaryBtn.kind}
-          disabled={primaryBtn.disabled}
-          loading={busy}
-          title={primaryBtn.title}
-          onClick={primaryBtn.onClick}
-          className="shrink-0"
-        >
-          {primaryBtn.label}
-        </Button>
+      {(primaryBtn || secondaryBtns.length > 0) && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {[...secondaryBtns, ...(primaryBtn ? [primaryBtn] : [])].map((b) => (
+            <Button
+              key={b.label}
+              kind={b.kind}
+              disabled={b.disabled}
+              loading={busy}
+              title={b.title}
+              onClick={b.onClick}
+            >
+              {b.label}
+            </Button>
+          ))}
+        </div>
       )}
     </div>
   )

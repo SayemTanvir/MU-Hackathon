@@ -73,6 +73,8 @@ export default function App() {
   const [showApiLog, setShowApiLog] = useState(false)
   const [mobileRailOpen, setMobileRailOpen] = useState(false)
   const [served, setServed] = useState<Record<string, number>>({})
+  // bumped after a platform switch so the open incident reloads at once instead of on the next poll
+  const [settingsTick, setSettingsTick] = useState(0)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => onApi((r) => setLog((l) => [r, ...l].slice(0, 50))), [])
@@ -162,7 +164,7 @@ export default function App() {
     })
     return copy.filter((i) => {
       if (filter === 'sev1') return i.severity === 'SEV-1'
-      if (filter === 'action') return ['AWAITING_APPROVAL', 'NEEDS_REVIEW', 'UNATTRIBUTED', 'ESCALATED', 'VERIFYING'].includes(i.state)
+      if (filter === 'action') return ['AWAITING_APPROVAL', 'PLANNING', 'NEEDS_REVIEW', 'UNATTRIBUTED', 'ESCALATED', 'VERIFYING'].includes(i.state)
       if (filter === 'resolved') return i.state === 'RESOLVED'
       return true
     })
@@ -215,13 +217,17 @@ export default function App() {
   }
 
   const setAutonomy = async (level: string) => {
+    setStatus((s) => (s ? { ...s, autonomy: level } : s)) // show the choice now, the server confirms below
     await api('/autonomy', 'POST', { ...op, level })
-    refresh()
+    setSettingsTick((n) => n + 1)
+    await refresh()
   }
 
   const toggleKillSwitch = async (on: boolean) => {
+    setStatus((s) => (s ? { ...s, kill_switch: on } : s))
     await api('/killswitch', 'POST', { ...op, on })
-    refresh()
+    setSettingsTick((n) => n + 1)
+    await refresh()
   }
 
   const canAutonomy = canRole(op.role, 'set_autonomy')
@@ -232,7 +238,7 @@ export default function App() {
     <div className="flex min-h-screen flex-col bg-[#08110c] text-[#eef5f0]">
       {/* Read-only (fail-closed) banner */}
       {status?.mode === 'read-only' && (
-        <div role="alert" className="sticky top-0 z-40 flex items-center gap-2 border-b border-[#6e2d2d] bg-[#2a1212] px-4 py-2 text-xs font-medium text-[#ffdada]">
+        <div role="alert" className="flex items-center gap-2 border-b border-[#6e2d2d] bg-[#2a1212] px-4 py-2 text-xs font-medium text-[#ffdada]">
           <AlertIcon className="h-4 w-4 text-[#f48787]" />
           Read-only: TWOLEAF cannot record actions or reach telemetry right now, so it will not change anything. Analysis stays readable.
         </div>
@@ -242,7 +248,7 @@ export default function App() {
       {status?.kill_switch && (
         <div
           role="alert"
-          className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-3 border-b border-[#6e2d2d] bg-[#2a1212] px-4 py-2 text-xs text-[#ffdada]"
+          className="flex flex-wrap items-center justify-between gap-3 border-b border-[#6e2d2d] bg-[#2a1212] px-4 py-2 text-xs text-[#ffdada]"
         >
           <div className="flex items-center gap-2 font-medium">
             <AlertIcon className="h-4 w-4 text-[#f48787]" />
@@ -329,11 +335,11 @@ export default function App() {
             className="flex items-center gap-1.5 rounded-lg bg-[#0f1d15] px-2.5 py-1 text-[#82a18d] ring-1 ring-[#1d3225]"
             title={
               canAutonomy
-                ? 'Platform default autonomy level (individual incidents can override)'
+                ? 'Platform autonomy: every incident follows it unless the incident sets its own level'
                 : `Requires ${rolesFor('set_autonomy')} role`
             }
           >
-            <span className="hidden sm:inline">Autonomy</span>
+            <span className="hidden sm:inline">Platform autonomy</span>
             <select
               value={status?.autonomy ?? 'L2'}
               disabled={!canAutonomy || !!status?.kill_switch}
@@ -395,7 +401,7 @@ export default function App() {
 
         {/* Left Triage Rail */}
         <aside
-          className={`fixed inset-y-0 left-0 z-30 flex w-80 shrink-0 flex-col border-r border-[#1c3124] bg-[#0b1610] transition-transform duration-200 lg:sticky lg:top-[57px] lg:h-[calc(100vh-57px)] lg:translate-x-0 ${
+          className={`fixed inset-y-0 left-0 z-30 flex w-80 shrink-0 flex-col border-r border-[#1c3124] bg-[#0b1610] transition-transform duration-150 ease-out lg:sticky lg:top-[57px] lg:h-[calc(100vh-57px)] lg:translate-x-0 ${
             mobileRailOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -626,7 +632,14 @@ export default function App() {
         {/* Main Incident Command Canvas */}
         <main className="min-w-0 flex-1 pb-12">
           {selected ? (
-            <Incident key={selected} id={selected} op={op} />
+            <Incident
+              key={selected}
+              id={selected}
+              op={op}
+              tick={settingsTick}
+              killSwitch={!!status?.kill_switch}
+              platformAutonomy={status?.autonomy ?? 'L2'}
+            />
           ) : (
             <GardenHealth op={op} status={status} scenarios={scenarios} onOpen={(id) => setSelected(id)} onQuickReplay={replay} />
           )}

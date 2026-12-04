@@ -213,6 +213,37 @@ class IncidentService:
             "reason": stop["reason"], "evidence": stop.get("evidence")})
         self._move(inc, L.AWAITING_APPROVAL, "twoleaf", f"{stop['guard']}: {stop['reason']}")
 
+    def _recheck(self, inc: dict) -> None:
+        """Show every step as the safety chain sees it now (autonomy, kill switch, approvals). Plans nothing new,
+        keeps approvals and runs nothing: execute() checks the chain again anyway."""
+        c, data, fresh = self.cfg(), self._observations(inc["scenario_key"], inc["id"]), {}
+        for step in inc["plan"]:
+            who = (inc["approvals"].get(step["id"]) or {}).get("by")
+            if who not in fresh:
+                fresh[who] = {s["id"]: s for s in plan(data, inc["analysis"]["attribution"], c["slo"], c["policy"],
+                                                       self.autonomy(inc), who)}
+            now = fresh[who].get(step["id"])
+            if now:
+                step.update(guards=now["guards"], may_execute=now["may_execute"] and not step.get("rejected"))
+
+    def recheck_open_plans(self) -> None:
+        """After a platform-wide switch (default autonomy, kill switch) every plan awaiting a human shows it."""
+        for inc in self.store.incidents():
+            if inc["state"] in (L.AWAITING_APPROVAL, L.PLANNING) and inc.get("plan"):
+                with self.store.tx():
+                    self._recheck(inc)
+                    self.store.put(inc)
+
+    def set_platform_autonomy(self, body: dict) -> dict:
+        _need(body, "actor", "level")
+        if body["level"] not in LEVELS:
+            raise Invalid(f"level must be one of {LEVELS}", {"field": "level"})
+        actor = self._role(body, "set_autonomy")
+        self.store.set_setting("autonomy", body["level"])
+        self.store.append(None, "platform", "autonomy_changed", actor, {"to": body["level"]})
+        self.recheck_open_plans()
+        return {"autonomy": body["level"]}
+
     def _escalate(self, inc: dict, actor: str, why: str) -> None:
         bundle = {k: inc["analysis"].get(k) for k in ("observe", "attribution", "blast_radius", "severity",
                                                        "controller_fight", "failed_remediation")}
@@ -358,15 +389,14 @@ class IncidentService:
             if body["decision"] == "approve":
                 inc["approvals"][step["id"]] = {"by": actor, "at": self.clock.now().isoformat(),
                                                 "comment": body.get("comment")}
-                c = self.cfg()  # show the step as the chain now sees it: the approver owns the recency/emergency call
-                data = self._observations(inc["scenario_key"], inc["id"])
-                fresh = plan(data, inc["analysis"]["attribution"], c["slo"], c["policy"], self.autonomy(inc), actor)
-                now = next((s for s in fresh if s["id"] == step["id"]), None)
-                if now:
-                    step.update(guards=now["guards"], may_execute=now["may_execute"])
+                step.pop("rejected", None)  # the approver changed their mind: the approval is the decision now
+                self._recheck(inc)  # the approver owns the recency/emergency call
                 self.store.append(inc["id"], f"{inc['id']}/{step['id']}", "approval_granted", actor,
                                   {"action": step["kind"], "target": step["target"], "comment": body.get("comment")})
             elif body["decision"] == "reject":
+                inc["approvals"].pop(step["id"], None)
+                step["rejected"] = {"by": actor, "at": self.clock.now().isoformat(), "comment": body.get("comment")}
+                step["may_execute"] = False
                 self.store.append(inc["id"], f"{inc['id']}/{step['id']}", "approval_rejected", actor, {"comment": body.get("comment")})
                 if inc["state"] == L.AWAITING_APPROVAL:
                     self._move(inc, L.PLANNING, actor, "plan rejected")
@@ -406,6 +436,9 @@ class IncidentService:
         step = next((s for s in inc["plan"] if s["id"] == body["action_id"]), None)
         if step is None:
             raise NotFound(f"action {body['action_id']} is not in the current plan", {"action_id": body["action_id"]})
+        if step.get("rejected"):
+            raise Refused(f"{step['kind']} was rejected by {step['rejected']['by']}: approve it again or re-plan",
+                          {"current_state": inc["state"], "rejected": step["rejected"]})
         self._fail_closed(inc)
         prior = self.store.idem_get(body["idempotency_key"])
         if prior:
@@ -451,14 +484,15 @@ class IncidentService:
 
     def set_autonomy(self, incident_id: str, body: dict) -> dict:
         _need(body, "actor", "level")
-        if body["level"] not in LEVELS:
-            raise Invalid(f"level must be one of {LEVELS}", {"field": "level"})
+        if body["level"] not in (*LEVELS, "platform"):  # "platform": drop the override, follow the platform level
+            raise Invalid(f"level must be one of {LEVELS} or platform", {"field": "level"})
         inc = self._get(incident_id)
         actor = self._role(body, "set_autonomy")
+        level = None if body["level"] == "platform" else body["level"]
         with self.store.tx():
             self.store.append(inc["id"], inc["id"], "autonomy_changed", actor, {"from": self.autonomy(inc),
                                                                                 "to": body["level"]})
-            inc["autonomy"] = body["level"]
+            inc["autonomy"] = level
             if inc["state"] in (L.AWAITING_APPROVAL, L.PLANNING):
                 if inc["state"] == L.AWAITING_APPROVAL:
                     self._move(inc, L.PLANNING, actor, f"autonomy now {body['level']}: re-plan")
@@ -474,6 +508,7 @@ class IncidentService:
         self._role(body, "kill_switch")
         self.store.set_setting("kill_switch", on)
         self.store.append(None, "platform", "kill_switch", body["actor"], {"on": on})
+        self.recheck_open_plans()
         return {"kill_switch": on}
 
     def record_verification(self, incident_id: str, body: dict) -> dict:

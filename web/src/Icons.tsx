@@ -106,7 +106,7 @@ export const ChevronIcon = ({ open, className = 'h-4 w-4' }: IconProps & { open?
   <svg
     viewBox="0 0 16 16"
     fill="none"
-    className={`${className} transition-transform duration-200 ${open ? 'rotate-90' : ''}`}
+    className={`${className} transition-transform duration-150 ${open ? 'rotate-90' : ''}`}
     aria-hidden="true"
   >
     <path d="M6 3.8L10.5 8L6 12.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />

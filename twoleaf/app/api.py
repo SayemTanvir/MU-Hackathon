@@ -268,12 +268,7 @@ def autonomy(body: dict = Body(...)):
     b = _body(body)
     if b.get("incident"):
         return svc().set_autonomy(b["incident"], b)
-    if b.get("level") not in ("L0", "L1", "L2", "L3"):
-        raise Invalid("level must be L0, L1, L2 or L3", {"field": "level"})
-    svc()._role(b, "set_autonomy")
-    store().set_setting("autonomy", b["level"])
-    store().append(None, "platform", "autonomy_changed", b["actor"], {"to": b["level"]})
-    return {"autonomy": b["level"]}
+    return svc().set_platform_autonomy(b)
 
 
 @r.post("/chaos")

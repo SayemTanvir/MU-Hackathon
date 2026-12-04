@@ -9,11 +9,23 @@ import { AlertIcon, CheckIcon, XIcon } from './Icons'
 import type { ApiResult, IncidentDetail, Operator, PlanStep } from './types'
 import { SeverityBadge, SkeletonBlock, StateBadge } from './ui'
 
-export default function Incident({ id, op }: { id: string; op: Operator }) {
+export default function Incident({
+  id,
+  op,
+  tick,
+  killSwitch,
+  platformAutonomy,
+}: {
+  id: string
+  op: Operator
+  tick: number
+  killSwitch: boolean
+  platformAutonomy: string
+}) {
   const [inc, setInc] = useState<IncidentDetail | null>(null)
   const [missing, setMissing] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [last, setLast] = useState<ApiResult | null>(null)
+  const [last, setLast] = useState<(ApiResult & { note?: string }) | null>(null)
   const [busy, setBusy] = useState(false)
   const [keys, setKeys] = useState<Record<string, string>>({})
   const [closeNote, setCloseNote] = useState('')
@@ -45,11 +57,23 @@ export default function Incident({ id, op }: { id: string; op: Operator }) {
     }
   }, [load])
 
+  // a platform switch (autonomy, kill switch) changes what this plan allows: show it now, not on the next poll
+  useEffect(() => {
+    if (tick) void load()
+  }, [tick, load])
+
+  // success messages clear themselves; an error stays until it is read and dismissed
+  useEffect(() => {
+    if (!last?.ok) return
+    const t = setTimeout(() => setLast(null), 4000)
+    return () => clearTimeout(t)
+  }, [last])
+
   const act = async (path: string, method: string, body?: object) => {
     setBusy(true)
     try {
       const r = await api(path, method, body === undefined ? undefined : { ...op, ...body })
-      setLast(r)
+      setLast({ ...r, note: r.ok ? doneNote(path, body as Record<string, unknown> | undefined) : undefined })
       await load()
       return r
     } finally {
@@ -117,23 +141,32 @@ export default function Incident({ id, op }: { id: string; op: Operator }) {
           <label
             className="flex items-center gap-2 rounded-lg bg-[#0f1d15] px-3 py-1.5 text-[#9ec0aa] ring-1 ring-[#1e3326]"
             title={
-              canSetAutonomy
-                ? 'Override autonomy level for this incident'
-                : `Requires ${rolesFor('set_autonomy')} role to change autonomy`
+              killSwitch
+                ? 'The kill switch holds every incident at L0. Release it in the top bar first.'
+                : canSetAutonomy
+                  ? 'Autonomy for this incident only. Changing it builds a new plan, so earlier approvals are asked again.'
+                  : `Requires ${rolesFor('set_autonomy')} role to change autonomy`
             }
           >
-            <span>Incident autonomy</span>
-            <select
-              value={inc.autonomy_effective}
-              disabled={!canSetAutonomy || busy}
-              onChange={(e) => act('/autonomy', 'POST', { incident: inc.id, level: e.target.value })}
-              className="h-8 appearance-none rounded bg-[#15271d] pl-2.5 pr-7 font-mono text-xs leading-normal text-[#eef5f0] ring-1 ring-[#2b4736] disabled:opacity-50"
-            >
-              <option value="L0">L0 · observe</option>
-              <option value="L1">L1 · suggest</option>
-              <option value="L2">L2 · approve</option>
-              <option value="L3">L3 · guarded</option>
-            </select>
+            <span>This incident</span>
+            {killSwitch ? (
+              <span className="rounded bg-[#2a1212] px-2.5 py-1.5 font-mono text-xs text-[#f48787] ring-1 ring-[#6e2d2d]">
+                L0 · kill switch
+              </span>
+            ) : (
+              <select
+                value={inc.autonomy ?? 'platform'}
+                disabled={!canSetAutonomy || busy}
+                onChange={(e) => act('/autonomy', 'POST', { incident: inc.id, level: e.target.value })}
+                className="h-8 appearance-none rounded bg-[#15271d] pl-2.5 pr-7 font-mono text-xs leading-normal text-[#eef5f0] ring-1 ring-[#2b4736] disabled:opacity-50"
+              >
+                <option value="platform">Platform · {platformAutonomy}</option>
+                <option value="L0">L0 · observe</option>
+                <option value="L1">L1 · suggest</option>
+                <option value="L2">L2 · approve</option>
+                <option value="L3">L3 · guarded</option>
+              </select>
+            )}
           </label>
         </div>
       </header>
@@ -149,6 +182,7 @@ export default function Incident({ id, op }: { id: string; op: Operator }) {
         closeNote={closeNote}
         onAct={act}
         busy={busy}
+        killSwitch={killSwitch}
       />
 
       {/* Action feedback toast/banner (plain words, never raw JSON dump) */}
@@ -190,14 +224,38 @@ export default function Incident({ id, op }: { id: string; op: Operator }) {
   )
 }
 
-function ActionFeedback({ r, onClose }: { r: ApiResult; onClose: () => void }) {
+// what a successful click did, in the operator's words (the raw call stays in the API log)
+function doneNote(path: string, body?: Record<string, unknown>): string | undefined {
+  const level = body?.level as string | undefined
+  if (path.endsWith('/approvals')) {
+    return {
+      approve: 'Approved. The safety chain now decides whether it may run.',
+      reject: 'Rejected. Nothing runs until it is approved again or re-planned.',
+      escalate: 'Escalated to a human engineer with the evidence bundle.',
+    }[body?.decision as string]
+  }
+  if (path === '/autonomy') {
+    return level === 'platform'
+      ? 'This incident follows the platform level again. A new plan was built.'
+      : `This incident is now ${level}. A new plan was built, so it asks for approval again.`
+  }
+  if (path.endsWith('/plans')) return 'New plan built from the remediation ladder.'
+  if (path.endsWith('/verification')) {
+    return body?.outcome === 'recovered' ? 'Recovery confirmed. You can close the incident.' : 'Recorded as not recovered: back to planning.'
+  }
+  if (path.endsWith('/closure')) return 'Incident closed and the error budget used is recorded.'
+  if (path.endsWith('/attribution')) return 'Your decision on the cause is recorded.'
+  return undefined
+}
+
+function ActionFeedback({ r, onClose }: { r: ApiResult & { note?: string }; onClose: () => void }) {
   const b: any = r.body ?? {}
   const err = r.ok ? null : describeApiError(b)
 
   return (
     <div
       role="status"
-      className={`rounded-xl border px-4 py-3 text-sm ${
+      className={`animate-state-settle rounded-xl border px-4 py-3 text-sm ${
         r.ok
           ? 'border-[#27573a] bg-[#0e2015] text-[#d6f3e0]'
           : 'border-[#5e2a2a] bg-[#1c1212] text-[#f5d2d2]'
@@ -222,10 +280,7 @@ function ActionFeedback({ r, onClose }: { r: ApiResult; onClose: () => void }) {
                     <strong>Action queued for the worker</strong> (job #{b.job}). TWOLEAF will apply the change and replay telemetry to verify recovery.
                   </span>
                 ) : (
-                  <span>
-                    <strong>Done</strong> ({r.method} {r.path} · HTTP {r.status}
-                    {r.instance ? ` · ${r.instance}` : ''}).
-                  </span>
+                  <span>{r.note ?? <><strong>Done.</strong> {r.method} {r.path}</>}</span>
                 )}
               </div>
             ) : (

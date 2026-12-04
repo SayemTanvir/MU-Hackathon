@@ -135,6 +135,7 @@ export function RecoveryPlanSection({
             const stop = firstBlockingGuard(s)
             const isApplied = action?.status === 'applied' || action?.status === 'queued'
             const isRefusedByController = stop?.guard === 'SelfHealOwnershipGuard'
+            const rejected = s.rejected
 
             const approveDisabledReason = showingProposedOnly
               ? 'Confirm the root cause first before approving a proposed step'
@@ -148,15 +149,25 @@ export function RecoveryPlanSection({
                       ? `Already approved by ${approved.by}`
                       : ''
 
+            const rejectDisabledReason = !canApprove
+              ? `Requires ${rolesFor('approve')} role`
+              : !canApproveState
+                ? `Cannot reject in ${inc.state}`
+                : rejected
+                  ? `Already rejected by ${rejected.by}`
+                  : ''
+
             const executeDisabledReason = showingProposedOnly
               ? 'Confirm the root cause and approve the plan first'
               : !canExecute
                 ? `Requires ${rolesFor('execute')} role`
                 : !canExecuteState
                   ? `Execution is only available in AWAITING_APPROVAL or PLANNING (currently ${inc.state})`
+                  : rejected
+                    ? `Rejected by ${rejected.by}: approve it again or re-plan`
                   : !s.may_execute
                     ? stop
-                      ? `Blocked by ${stop.guard} — ${stop.verdict === 'hold' || stop.guard === 'HumanRecencyGuard' || stop.guard === 'EmergencyGuard' ? 'approve first' : 'cannot run'}`
+                      ? `${stop.guard}: ${stop.reason}`
                       : 'Safety chain is holding this action'
                     : ''
 
@@ -174,7 +185,9 @@ export function RecoveryPlanSection({
                     </span>
                     <span
                       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium ring-1 ${
-                        s.may_execute
+                        rejected
+                          ? 'bg-[#dc5252]/15 text-[#f48787] ring-[#dc5252]/35'
+                          : s.may_execute
                           ? 'bg-[#38b86d]/14 text-[#74e5a2] ring-[#38b86d]/35'
                           : stop?.verdict === 'refuse'
                             ? 'bg-[#dc5252]/15 text-[#f48787] ring-[#dc5252]/35'
@@ -182,10 +195,10 @@ export function RecoveryPlanSection({
                       }`}
                     >
                       <BudIndicator
-                        state={s.may_execute ? 'open' : stop?.verdict === 'refuse' ? 'alert' : 'closed'}
+                        state={rejected ? 'alert' : s.may_execute ? 'open' : stop?.verdict === 'refuse' ? 'alert' : 'closed'}
                         className="h-3.5 w-3.5"
                       />
-                      {s.may_execute ? 'cleared' : stop?.verdict === 'refuse' ? 'refused' : 'held'}
+                      {rejected ? 'rejected' : s.may_execute ? 'cleared' : stop?.verdict === 'refuse' ? 'refused' : 'held'}
                     </span>
                   </div>
                 </div>
@@ -222,8 +235,15 @@ export function RecoveryPlanSection({
                 <GuardChainRow guards={s.guards} />
 
                 {/* Approval / Execution receipts */}
-                {(approved || action) && (
+                {(approved || action || rejected) && (
                   <div className="mt-3 flex flex-wrap gap-3 text-xs">
+                    {rejected && (
+                      <span className="inline-flex items-center gap-1.5 text-[#f48787]">
+                        <XIcon className="h-3.5 w-3.5" />
+                        Rejected by <strong className="font-mono">{rejected.by}</strong> at {fmtTime(rejected.at)}
+                        {rejected.comment ? ` — “${rejected.comment}”` : ''}
+                      </span>
+                    )}
                     {approved && (
                       <span className="inline-flex items-center gap-1.5 text-[#74e5a2]">
                         <CheckIcon className="h-3.5 w-3.5" />
@@ -251,19 +271,13 @@ export function RecoveryPlanSection({
                         onAct(`/incidents/${inc.id}/approvals`, 'POST', { action_id: s.id, decision: 'approve' })
                       }
                     >
-                      {approved ? 'Approved' : 'Approve'}
+                      {approved ? 'Approved' : rejected ? 'Approve again' : 'Approve'}
                     </Button>
                     <Button
                       size="sm"
                       kind="ghost"
-                      disabled={!canApprove || !canApproveState || busy}
-                      title={
-                        !canApprove
-                          ? `Requires ${rolesFor('approve')} role`
-                          : !canApproveState
-                            ? `Cannot reject in ${inc.state}`
-                            : 'Reject this step and return to planning'
-                      }
+                      disabled={!!rejectDisabledReason || busy}
+                      title={rejectDisabledReason || 'Reject this step: nothing runs until it is approved again or re-planned'}
                       onClick={() =>
                         onAct(`/incidents/${inc.id}/approvals`, 'POST', { action_id: s.id, decision: 'reject' })
                       }

@@ -41,6 +41,11 @@ export function AttributionSection({
 
   const canConfirm = canRole(op.role, 'confirm_attribution')
   const confirmAllowedState = ['ATTRIBUTED', 'NEEDS_REVIEW', 'UNATTRIBUTED', 'AWAITING_APPROVAL', 'PLANNING'].includes(inc.state)
+  // once a plan exists the cause was accepted; confirming is then an optional sign-off, not the next step
+  const pastAttribution = inc.state === 'AWAITING_APPROVAL' || inc.state === 'PLANNING'
+  const confirmedBy = [...(inc.history ?? [])]
+    .reverse()
+    .find((e) => e.kind === 'cause_attributed' && e.actor && !e.actor.startsWith('twoleaf'))?.actor
 
   const discriminatorText =
     att.discriminator ||
@@ -313,10 +318,20 @@ export function AttributionSection({
           )}
 
           {/* Confirm / Decline Cause buttons */}
-          {cause?.commit && confirmAllowedState && !isNoIncident && (
+          {cause?.commit && confirmAllowedState && !isNoIncident && confirmedBy && (
+            <div className="mt-3 inline-flex items-center gap-1.5 text-xs text-[#74e5a2]">
+              <CheckIcon className="h-3.5 w-3.5" />
+              Cause confirmed by <strong className="font-mono">{confirmedBy}</strong>
+            </div>
+          )}
+          {cause?.commit && confirmAllowedState && !isNoIncident && !confirmedBy && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
+              {pastAttribution && (
+                <span className="text-xs text-[#82a18d]">Optional sign-off (builds the plan again):</span>
+              )}
               <Button
                 size="sm"
+                kind={pastAttribution ? 'secondary' : 'primary'}
                 disabled={!canConfirm || busy}
                 title={
                   canConfirm

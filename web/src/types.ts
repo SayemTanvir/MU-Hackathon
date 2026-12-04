@@ -291,6 +291,7 @@ export type PlanStep = {
   autonomy_needed: string
   may_execute: boolean
   guards: GuardDecision[]
+  rejected?: { by: string; at: string; comment?: string | null }
 }
 
 export type BlastRadius = {

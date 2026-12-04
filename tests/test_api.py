@@ -268,3 +268,52 @@ def test_a_new_plan_asks_for_approval_again_instead_of_sticking(client):
                                                         "decision": "approve"}).json()["plan"][0]["may_execute"]
     assert c.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": "ACT-1",
                                                       "idempotency_key": "k-fresh"}).status_code == 202
+
+
+def _step(c, iid, sid="ACT-1"):
+    inc = c.get(f"/incidents/{iid}").json()
+    return inc, next(s for s in inc["plan"] if s["id"] == sid)
+
+
+def test_platform_autonomy_and_kill_switch_show_on_open_plans_at_once(client):
+    """Changing the platform level or the kill switch must change what an open incident's plan shows (the UI
+    kept offering Approve under L0), without planning anew, dropping approvals or executing anything."""
+    c = client
+    iid = approved_incident(c)
+    assert _step(c, iid)[1]["may_execute"]
+    assert c.post("/autonomy", json={**ONCALL, "level": "L0"}).status_code == 200
+    inc, s = _step(c, iid)
+    stop = next(g for g in s["guards"] if g["verdict"] != "pass")
+    assert not s["may_execute"] and stop["guard"] == "AutonomyGuard" and "ACT-1" in inc["approvals"]
+    assert c.post("/autonomy", json={**ONCALL, "level": "L2"}).status_code == 200
+    assert _step(c, iid)[1]["may_execute"]  # the approval still counts: same plan
+    assert c.post("/killswitch", json={**ONCALL, "on": True}).status_code == 200
+    assert not _step(c, iid)[1]["may_execute"]
+    assert c.post("/killswitch", json={**ONCALL, "on": False}).status_code == 200
+    inc, s = _step(c, iid)
+    assert s["may_execute"] and inc["state"] == "AWAITING_APPROVAL" and "action_executed" not in kinds_of(c, iid)
+
+
+def test_an_incident_can_go_back_to_the_platform_level(client):
+    c = client
+    iid = incident_for(c, "A")["id"]
+    assert c.post("/autonomy", json={**ONCALL, "incident": iid, "level": "L0"}).json()["autonomy"] == "L0"
+    r = c.post("/autonomy", json={**ONCALL, "incident": iid, "level": "platform"})
+    assert r.status_code == 200 and r.json()["autonomy"] is None
+    assert c.get(f"/incidents/{iid}").json()["autonomy_effective"] == c.get("/status").json()["autonomy"]
+    assert c.post("/autonomy", json={**ONCALL, "incident": iid, "level": "L9"}).status_code == 422
+
+
+def test_a_rejected_step_cannot_run_until_approved_again_or_replanned(client):
+    c = client
+    iid = approved_incident(c)
+    r = c.post(f"/incidents/{iid}/approvals", json={**ONCALL, "action_id": "ACT-1", "decision": "reject",
+                                                     "comment": "wrong target"})
+    inc, s = _step(c, iid)
+    assert r.status_code == 200 and inc["state"] == "PLANNING" and "ACT-1" not in inc["approvals"]
+    assert s["rejected"]["by"] == ONCALL["actor"] and s["rejected"]["comment"] == "wrong target"
+    assert not s["may_execute"]
+    r = c.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": "ACT-1", "idempotency_key": "k-rej"})
+    assert r.status_code == 409 and "rejected" in r.json()["message"]
+    assert c.post(f"/incidents/{iid}/plans", json=ONCALL).status_code == 200  # a fresh plan starts clean
+    assert "rejected" not in _step(c, iid)[1]

@@ -252,7 +252,7 @@ export function Button({
       title={title}
       disabled={disabled || loading}
       onClick={onClick}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45 ${styles[kind]} ${sz} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-[background-color,color,opacity,transform] duration-100 ease-out active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100 ${styles[kind]} ${sz} ${className}`}
     >
       {children}
     </button>
