@@ -1,0 +1,7 @@
+global:
+  scrape_interval: 15s
+storage:
+  tsdb:
+    out_of_order_time_window: 30d  # fixture replays carry old timestamps (72 h of counters)
+otlp:
+  promote_resource_attributes: [service.name, service.namespace, deployment.environment.name, k8s.namespace.name]

@@ -1,0 +1,38 @@
+# Telemetry + load balancer. Start: docker compose -f infra/docker-compose.yml up -d
+# OTLP in: localhost:4317 (gRPC) / 4318 (HTTP). UIs: Grafana :3000, Prometheus :9090, HAProxy stats :8404.
+# API instances run on the host at :8001 and :8002; HAProxy serves them at :8080.
+name: sardar
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes: ["./otel-collector.yaml:/etc/otelcol/config.yaml:ro"]
+    ports: ["4317:4317", "4318:4318", "13133:13133"]
+    depends_on: [prometheus, loki, tempo]
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--web.enable-otlp-receiver"]
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["9090:9090"]
+  loki:
+    image: grafana/loki:3.7.11
+    ports: ["3100:3100"]
+  tempo:
+    image: grafana/tempo:2.10.10
+    user: "0"
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes: ["./tempo.yaml:/etc/tempo.yaml:ro"]
+    ports: ["3200:3200"]
+  grafana:
+    image: grafana/grafana:13.3.2
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      - GF_AUTH_DISABLE_LOGIN_FORM=true
+    volumes: ["./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/sardar.yaml:ro"]
+    ports: ["3000:3000"]
+  haproxy:
+    image: haproxy:3.5
+    volumes: ["./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro"]
+    ports: ["8080:8080", "8404:8404"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
