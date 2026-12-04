@@ -2,11 +2,13 @@
 plus each predictable error with its own code."""
 
 import os
+import threading
 
 import pytest
 
 os.environ["TWOLEAF_DISABLE_BACKENDS"] = "twoleaf_lm,base_lm,ollama,claude"
 os.environ["TWOLEAF_VERIFY_DELAY"] = "0"
+os.environ["TWOLEAF_RETRY_BACKOFF"] = "0"
 
 from fastapi.testclient import TestClient
 
@@ -84,6 +86,92 @@ def test_full_workflow_with_refusal_approval_replay_and_closure(client):
               "symptom_resolved", "incident_closed"):
         assert k in kinds, k
     assert kinds.count("action_executed") == 1  # the replay did not apply twice
+
+
+def approved_incident(c):
+    iid = incident_for(c, "A")["id"]
+    assert c.post(f"/incidents/{iid}/approvals", json={**ONCALL, "action_id": "ACT-1",
+                                                        "decision": "approve"}).status_code == 200
+    return iid
+
+
+def kinds_of(c, iid):
+    return [e["kind"] for e in c.get(f"/history/{iid}").json()["events"]]
+
+
+def test_simultaneous_duplicates_queue_the_action_once(client, monkeypatch):
+    # R17 / 14D: the same key sent to API-1 and API-2 at the same moment. Both requests pass the first
+    # "seen this key?" check before either writes; the check under the write lock must catch the second.
+    c = client
+    iid = approved_incident(c)
+    store = config.build()[1]
+    first_look = threading.Barrier(2)
+    seen = threading.local()
+    real_get = store.idem_get
+
+    def get_after_both_looked(key):
+        out = real_get(key)
+        if threading.current_thread().name.startswith("dup") and not getattr(seen, "done", False):
+            seen.done = True
+            first_look.wait(timeout=5)
+        return out
+
+    monkeypatch.setattr(store, "idem_get", get_after_both_looked)
+    body = {**ONCALL, "action_id": "ACT-1", "idempotency_key": "same-moment"}
+    codes = []
+    threads = [threading.Thread(target=lambda: codes.append(c.post(f"/incidents/{iid}/actions", json=body)
+                                                            .status_code), name=f"dup{i}") for i in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    monkeypatch.undo()
+    assert sorted(codes) == [200, 202]
+    queued = store.db.execute("SELECT COUNT(*) FROM outbox WHERE kind='execute' AND payload LIKE "
+                              "'%same-moment%'").fetchone()[0]
+    assert queued == 1
+    worker.run(once=True)
+    kinds = kinds_of(c, iid)
+    assert kinds.count("action_queued") == 1 and kinds.count("action_replayed") == 1
+    assert kinds.count("action_executed") == 1  # one effect, two records
+
+
+def test_a_job_that_raises_is_retried_and_applied_once(client, monkeypatch):
+    # 14A: an interrupted action is retried without applying its side effect twice
+    c = client
+    iid = approved_incident(c)
+    rem = config.build()[0].remediation
+    real_apply, calls = rem.apply, []
+
+    def flaky(*a):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("database is locked")
+        return real_apply(*a)
+
+    monkeypatch.setattr(rem, "apply", flaky)
+    assert c.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": "ACT-1",
+                                                      "idempotency_key": "flaky"}).status_code == 202
+    worker.run(once=True)
+    kinds = kinds_of(c, iid)
+    assert kinds.count("job_retry_scheduled") == 1 and "job_failed" not in kinds
+    assert kinds.count("action_executed") == 1
+    assert c.get(f"/incidents/{iid}").json()["state"] == "VERIFYING"
+
+
+def test_a_job_that_keeps_failing_escalates_instead_of_hanging(client, monkeypatch):
+    c = client
+    iid = approved_incident(c)
+    rem = config.build()[0].remediation
+    monkeypatch.setattr(rem, "apply", lambda *a: (_ for _ in ()).throw(RuntimeError("git server down")))
+    assert c.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": "ACT-1",
+                                                      "idempotency_key": "always-fails"}).status_code == 202
+    worker.run(once=True)
+    inc = c.get(f"/incidents/{iid}").json()
+    assert inc["state"] == "ESCALATED" and inc["actions"]["ACT-1"]["status"] == "failed"
+    kinds = kinds_of(c, iid)
+    assert kinds.count("job_retry_scheduled") == worker.MAX_ATTEMPTS - 1 and kinds.count("job_failed") == 1
+    assert "action_executed" not in kinds
 
 
 def test_predictable_errors(client):

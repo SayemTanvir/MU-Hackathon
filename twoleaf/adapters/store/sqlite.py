@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS incidents (id TEXT PRIMARY KEY, scenario_key TEXT, st
   updated_at TEXT, doc TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, payload TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL,
-  claimed_by TEXT, claimed_at TEXT, done_at TEXT, note TEXT);
+  claimed_by TEXT, claimed_at TEXT, done_at TEXT, note TEXT, not_before TEXT);
 CREATE TABLE IF NOT EXISTS idempotency (key TEXT PRIMARY KEY, outcome TEXT NOT NULL, at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS observations (key TEXT PRIMARY KEY, raw TEXT NOT NULL, at TEXT NOT NULL);
@@ -40,6 +40,13 @@ class SqliteStore:
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._local = threading.local()
         self.db.executescript(SCHEMA)  # executescript commits on its own; never inside tx()
+        cols = {r["name"] for r in self.db.execute("PRAGMA table_info(outbox)")}
+        if "not_before" not in cols:  # databases created before job retries existed
+            try:
+                self.db.execute("ALTER TABLE outbox ADD COLUMN not_before TEXT")
+            except sqlite3.OperationalError as e:  # both APIs and the worker start at once; one of them wins
+                if "duplicate column" not in str(e):
+                    raise
 
     @property
     def db(self) -> sqlite3.Connection:
@@ -130,15 +137,22 @@ class SqliteStore:
     def claim(self, worker: str):
         with self.tx():
             r = self.db.execute(
-                "SELECT * FROM outbox WHERE status='pending' OR (status='claimed' AND claimed_at < ?) "
-                "ORDER BY id LIMIT 1",
-                (datetime.fromtimestamp(datetime.now(UTC).timestamp() - STALE_CLAIM_SECONDS, UTC).isoformat(),)
+                "SELECT * FROM outbox WHERE (status='pending' AND (not_before IS NULL OR not_before <= ?)) "
+                "OR (status='claimed' AND claimed_at < ?) ORDER BY id LIMIT 1",
+                (_now(), datetime.fromtimestamp(datetime.now(UTC).timestamp() - STALE_CLAIM_SECONDS,
+                                                UTC).isoformat())
             ).fetchone()
             if not r:
                 return None
             self.db.execute("UPDATE outbox SET status='claimed', claimed_by=?, claimed_at=?, attempts=attempts+1 "
                             "WHERE id=?", (worker, _now(), r["id"]))
         return {**dict(r), "payload": json.loads(r["payload"])}
+
+    def release(self, job_id: int, note: str, delay_seconds: float) -> None:
+        """Put a job that raised back in the queue; no worker may claim it for delay_seconds."""
+        not_before = datetime.fromtimestamp(datetime.now(UTC).timestamp() + delay_seconds, UTC).isoformat()
+        self.db.execute("UPDATE outbox SET status='pending', claimed_by=NULL, claimed_at=NULL, not_before=?, "
+                        "note=? WHERE id=?", (not_before, note[:500], job_id))
 
     def finish(self, job_id: int, ok: bool, note: str = "") -> None:
         self.db.execute("UPDATE outbox SET status=?, done_at=?, note=? WHERE id=?",

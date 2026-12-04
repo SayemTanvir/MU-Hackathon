@@ -359,9 +359,7 @@ class IncidentService:
             raise NotFound(f"action {body['action_id']} is not in the current plan", {"action_id": body["action_id"]})
         prior = self.store.idem_get(body["idempotency_key"])
         if prior:
-            self.store.append(inc["id"], f"{inc['id']}/{step['id']}", "action_replayed", body["actor"],
-                              {"key": body["idempotency_key"], "original": prior})
-            return 200, {"replayed": True, "original": prior}
+            return self._replayed(inc, step, body, prior)
         actor = self._role(body, "execute")
         c = self.cfg()
         data = self.telemetry.load(self.store.observation(inc["scenario_key"]))
@@ -387,9 +385,19 @@ class IncidentService:
         if inc["state"] not in (L.AWAITING_APPROVAL, L.PLANNING):
             raise InvalidTransitionError(f"cannot execute from {inc['state']}", {"current_state": inc["state"]})
         with self.store.tx():
+            # Check the key again under the write lock. Two identical requests that arrive at the same
+            # moment (one on each API instance) both pass the check above; only one may queue the action.
+            prior = self.store.idem_get(body["idempotency_key"])
+            if prior:
+                return self._replayed(inc, step, body, prior)
             out = self._queue(inc, now_step, actor, body["idempotency_key"])
             self.store.put(inc)
         return 202, out
+
+    def _replayed(self, inc: dict, step: dict, body: dict, prior: dict) -> tuple[int, dict]:
+        self.store.append(inc["id"], f"{inc['id']}/{step['id']}", "action_replayed", body["actor"],
+                          {"key": body["idempotency_key"], "original": prior})
+        return 200, {"replayed": True, "original": prior}
 
     def set_autonomy(self, incident_id: str, body: dict) -> dict:
         _need(body, "actor", "level")
@@ -479,6 +487,18 @@ class IncidentService:
             self.store.enqueue("verify", {"incident": inc["id"]})
             self.store.put(inc)
         return outcome
+
+    def job_gave_up(self, kind: str, payload: dict, attempts: int, error: str) -> None:
+        """A worker job kept failing: hand the incident to a human instead of leaving it stuck."""
+        iid = payload.get("incident")
+        inc = self.store.get(iid) if iid else None
+        if inc is None or kind not in ("execute", "verify") or inc["state"] not in (L.EXECUTING, L.VERIFYING):
+            return
+        with self.store.tx():
+            if kind == "execute" and payload.get("action_id") in inc["actions"]:
+                inc["actions"][payload["action_id"]]["status"] = "failed"
+            self._escalate(inc, "twoleaf", f"{kind} job failed {attempts} times, last error: {error}")
+            self.store.put(inc)
 
     def run_verification(self, payload: dict) -> dict:
         inc = self._get(payload["incident"])

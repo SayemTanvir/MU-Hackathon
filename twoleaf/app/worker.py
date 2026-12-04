@@ -2,6 +2,8 @@
 
 Run:  uv run python -m twoleaf.app.worker
 A job claimed by a worker that died is handed out again after 60 s; idempotency keys stop double effects.
+A job that raises is put back with a growing pause and tried up to MAX_ATTEMPTS times; then the incident
+is escalated so it never sits in EXECUTING forever.
 """
 
 import os
@@ -13,6 +15,8 @@ from twoleaf.app.config import build
 
 STALE_SECONDS = 15
 VERIFY_DELAY = float(os.environ.get("TWOLEAF_VERIFY_DELAY", "3"))  # stands in for the 5-min hold (simulated)
+MAX_ATTEMPTS = 3  # a job that raises is retried; after this many tries the incident is escalated to a human
+RETRY_BACKOFF = float(os.environ.get("TWOLEAF_RETRY_BACKOFF", "2"))  # seconds before the 2nd try, doubling after
 
 
 def handle(job: dict) -> str:
@@ -59,10 +63,23 @@ def _loop(name: str, once: bool, store, reasoning) -> None:
             store.finish(job["id"], True, note)
             store.set_setting("ai_status", reasoning.status())  # the API shows what the worker's AI did
         except Exception as e:  # noqa: BLE001 - a failed job is recorded, the worker keeps going
-            store.finish(job["id"], False, f"{type(e).__name__}: {e}")
-            store.append(job["payload"].get("incident"), f"job/{job['id']}", "job_failed", name,
-                         {"kind": job["kind"], "error": f"{type(e).__name__}: {e}",
+            error = f"{type(e).__name__}: {e}"
+            attempts = job["attempts"] + 1  # claim() counted this attempt; the row was read before that
+            incident = job["payload"].get("incident")
+            if attempts < MAX_ATTEMPTS:
+                # 14A: an interrupted job is retried. Retrying is safe because run_action checks the
+                # idempotency key first, so an effect that already happened is never applied again.
+                delay = RETRY_BACKOFF * 2 ** (attempts - 1)
+                store.release(job["id"], error, delay)
+                store.append(incident, f"job/{job['id']}", "job_retry_scheduled", name,
+                             {"kind": job["kind"], "attempt": attempts, "of": MAX_ATTEMPTS,
+                              "retry_in_s": delay, "error": error})
+                continue
+            store.finish(job["id"], False, error)
+            store.append(incident, f"job/{job['id']}", "job_failed", name,
+                         {"kind": job["kind"], "attempts": attempts, "error": error,
                           "trace": traceback.format_exc()[-1500:]})
+            build()[0].job_gave_up(job["kind"], job["payload"], attempts, error)
 
 
 def alerts(store) -> list[dict]:
