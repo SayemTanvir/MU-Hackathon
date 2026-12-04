@@ -266,7 +266,11 @@ def healthz():
 
 @r.get("/readyz")
 def readyz():
-    problems = []
+    # Ready means this instance can serve requests, so it depends only on the shared store.
+    # A stale worker is reported as a warning, not a failure: there is one worker for both
+    # instances, and failing here would take both out of the balancer, while 14A requires the
+    # API and the incident list to stay up when the worker stops. The worker-stall alert covers it.
+    problems, warnings = [], []
     try:
         store().ping()
     except Exception as e:  # noqa: BLE001
@@ -274,8 +278,9 @@ def readyz():
     hb = store().heartbeats() if not problems else {}
     age = hb.get("worker")
     if age is None or age > worker.STALE_SECONDS:
-        problems.append(f"worker heartbeat {'missing' if age is None else f'{age}s old'}")
-    body = {"ready": not problems, "instance": INSTANCE, "problems": problems, "worker_heartbeat_age_s": age}
+        warnings.append(f"worker heartbeat {'missing' if age is None else f'{age}s old'}")
+    body = {"ready": not problems, "instance": INSTANCE, "problems": problems, "warnings": warnings,
+            "worker_heartbeat_age_s": age}
     return JSONResponse(body, status_code=200 if not problems else 503)
 
 

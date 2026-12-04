@@ -24,6 +24,15 @@ def client(tmp_path, monkeypatch):
     config.build.cache_clear()
 
 
+def test_readyz_stays_ready_when_the_worker_is_down(client):
+    # 14A: a stopped worker must not take the API out of the balancer; it is reported as a warning
+    r = client.get("/readyz")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ready"] is True and body["problems"] == []
+    assert any("worker heartbeat" in w for w in body["warnings"])
+
+
 def incident_for(c, scenario):
     assert c.post(f"/replay/{scenario}").status_code == 202
     worker.run(once=True)
