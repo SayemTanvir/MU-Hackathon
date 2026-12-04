@@ -488,7 +488,9 @@ export function AttributionSection({
                       {c.field_match && <span className="text-[#74e5a2]">mechanism match</span>}
                       {c.target_match && <span className="text-[#74e5a2]">target match</span>}
                       {c.direction && c.direction !== 'any' && <span>direction: {c.direction}</span>}
-                      {c.age_min != null && <span className="font-mono tabular-nums">{c.age_min} min before onset</span>}
+                      {c.age_min != null && <span className="font-mono tabular-nums">{c.age_min < 0
+                        ? `${Math.abs(c.age_min)} min after the first error`
+                        : `${c.age_min} min before onset`}</span>}
                     </div>
                   </div>
                 ))}

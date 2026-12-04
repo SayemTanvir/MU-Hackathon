@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 
 from twoleaf.adapters.fixtures import loader
 from twoleaf.app import worker
-from twoleaf.app.config import FIXTURE_SETS, ROOT, build, fixture_path
+from twoleaf.app.config import FIXTURE_SETS, ROOT, build, fixture_path, read_config
 from twoleaf.core.errors import DomainError, Invalid, NotFound
 
 INSTANCE = os.environ.get("TWOLEAF_INSTANCE") or f"{socket.gethostname()}:{os.getpid()}"
@@ -343,6 +343,7 @@ def alerts():
 def dashboard():
     """Everything the 14B live dashboard shows, in one read: per service, then the platform itself."""
     services = []
+    ladder = {t["tier"]: t for t in read_config()["slo"].get("page_ladder", [])}  # tier results carry no windows
     for inc in store().incidents():
         an = inc["analysis"]
         o = an["observe"]
@@ -353,8 +354,9 @@ def dashboard():
             "service": o.get("edge_service") or (an["blast_radius"].get("services") or ["unknown"])[0],
             "requests_per_min": round(uv["total"] / max(uv.get("window_minutes") or o.get("window_minutes") or 1, 1), 1),
             "user_visible_error_rate": uv["rate"], "burn_rate": round(uv["burn_rate"], 2),
-            "burn_windows": [{k: t.get(k) for k in ("tier", "short_min", "long_min", "burn_short", "burn_long",
-                                                    "threshold", "fires")} for t in tiers],
+            "burn_windows": [{k: t.get(k) if t.get(k) is not None else ladder.get(t.get("tier"), {}).get(k)
+                              for k in ("tier", "short_min", "long_min", "burn_short", "burn_long", "threshold",
+                                        "fires")} for t in tiers],
             "budget_remaining_fraction": round(1 - o["budget"]["consumed_fraction"], 4) if o.get("budget") else None,
             "excluded_by_rule": {x["rule"]: x["requests"] for x in o.get("removed", [])}})
     q = store().queue_stats()

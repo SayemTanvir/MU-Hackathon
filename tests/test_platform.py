@@ -89,6 +89,8 @@ def test_dashboard_has_every_14b_field(api):
     for k in ("service", "requests_per_min", "user_visible_error_rate", "burn_rate", "burn_windows",
               "budget_remaining_fraction", "excluded_by_rule"):
         assert s[k] is not None, k
+    for w in s["burn_windows"]:  # every tier names its windows, so the dashboard can label the bars
+        assert w["short_min"] and w["long_min"] and w["threshold"], w
     p = d["platform"]
     assert {"executed", "refused", "replayed", "failed"} <= set(p["actions"])
     assert p["traffic"]["requests_per_s"] > 0 and p["traffic"]["latency_ms"]["p95"] is not None
