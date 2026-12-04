@@ -314,6 +314,25 @@ export function Disclosure({
   )
 }
 
+/** Detail a first-time reader can skip: closed until asked for, one click away. */
+export function More({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="mt-5 border-t border-[#eef2ef] pt-2">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex min-h-[40px] items-center gap-2 rounded-lg pr-2 text-sm font-medium text-[#15803d] transition-colors hover:text-[#166534]"
+      >
+        <ChevronIcon open={open} className="h-4 w-4" />
+        {open ? 'Hide' : 'Show'} {label}
+      </button>
+      {open && <div className="animate-state-settle pt-1">{children}</div>}
+    </div>
+  )
+}
+
 export function SkeletonBlock({ className = 'h-24 w-full' }: { className?: string }) {
   return <div className={`animate-pulse rounded-xl bg-[#f1f5f3] ${className}`} aria-hidden="true" />
 }

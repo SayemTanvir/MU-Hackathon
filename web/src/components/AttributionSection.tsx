@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { canRole, fmtTime, formatSourceName, intFmt, rolesFor } from '../api'
 import { AlertIcon, CheckIcon, ChevronIcon, InfoIcon, ShieldIcon, XIcon } from '../Icons'
 import type { IncidentDetail, InjectionItem, Operator } from '../types'
-import { Button, ConfidenceBadge, CopyButton, Mono, SourceBadge, Surface } from '../ui'
+import { Button, ConfidenceBadge, CopyButton, Mono, More, SourceBadge, Surface } from '../ui'
 
 export function AttributionSection({
   inc,
@@ -487,7 +487,8 @@ export function AttributionSection({
 
       {/* Ranked Candidates & What we ruled out */}
       {((att.candidates && att.candidates.length > 1) || (att.ruled_out && att.ruled_out.length > 0)) && (
-        <div className="mt-6 grid gap-5 border-t border-[#e3e9e5] pt-5 lg:grid-cols-2">
+        <More label={`other suspects and what was ruled out (${(att.candidates?.length ?? 0) + (att.ruled_out?.length ?? 0)})`}>
+        <div className="grid gap-5 pt-2 lg:grid-cols-2">
           {att.candidates && att.candidates.length > 0 && (
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[#66736b]">
@@ -546,6 +547,7 @@ export function AttributionSection({
             </div>
           )}
         </div>
+        </More>
       )}
     </Surface>
   )

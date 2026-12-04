@@ -129,6 +129,7 @@ export default function App() {
   // the URL hash and the open incident follow each other both ways, so Back returns to Garden health
   useEffect(() => {
     if ((location.hash.slice(1) || null) !== selected) location.hash = selected ?? ''
+    window.scrollTo({ top: 0 }) // another incident opens at its summary, not where the last one was scrolled
   }, [selected])
 
   useEffect(() => {

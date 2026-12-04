@@ -258,6 +258,7 @@ export type WorkerVerification = {
   before?: Indicator
   after?: Indicator
   summary?: string
+  confined?: { what: string; before: number; after: number } | null // a failure confined to one route (a canary)
   confirmed_by?: string | null
   method?: string
   live_values?: Record<string, unknown>

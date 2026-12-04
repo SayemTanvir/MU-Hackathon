@@ -122,6 +122,8 @@ const ACTION_LABELS: Record<string, string> = {
   roll_back: 'rollback',
   patch_live: 'live patch',
   shed_load: 'load shedding',
+  refresh: 'pod restart',
+  escalate: 'hand-over to an engineer',
 }
 
 /** `open_revert_pr` -> `revert PR`: action kinds as people say them. */
@@ -132,7 +134,11 @@ export const guardLabel = (g?: string) =>
   g ? `${g.replace(/Guard$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/ ([A-Z])/g, (_, c) => ` ${c.toLowerCase()}`)} guard` : 'The safety chain'
 
 /** A guard's reason with action kinds spelled out. */
-export const plainReason = (r = '') => r.replace(/\b(open_revert_pr|roll_back|patch_live|shed_load)\b/g, (k) => actionLabel(k))
+export const plainReason = (r = '') =>
+  r
+    .replace(/\b(open_revert_pr|roll_back|patch_live|shed_load)\b/g, (k) => actionLabel(k))
+    // trafficPolicy.connectionPool.tcp.maxConnections -> maxConnections (emails and hosts have fewer dots)
+    .replace(/(?<![@\w.])(?:[A-Za-z][\w-]*\.){2,}([A-Za-z]\w*)\b/g, '$1')
 
 /** Turn API error `detail` into concise plain-English bullets instead of a raw JSON dump. */
 export function describeApiError(body: any): { headline: string; details: string[] } {

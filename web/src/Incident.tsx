@@ -124,7 +124,9 @@ export default function Incident({
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <SeverityBadge level={inc.severity} />
+            <span title={an.severity?.reason}>
+              <SeverityBadge level={inc.severity} />
+            </span>
             <StateBadge state={inc.state} />
             <span className="font-mono text-xs text-[#66736b]">
               {inc.id} · {inc.scenario_key}
@@ -132,9 +134,6 @@ export default function Incident({
             </span>
           </div>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#101814]">{inc.title}</h1>
-          {an.severity?.reason && (
-            <p className="mt-1 max-w-[74ch] text-sm text-[#3f4a44]">{an.severity.reason}</p>
-          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">

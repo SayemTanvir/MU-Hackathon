@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { actionLabel, canRole, guardLabel, num, pct, plainReason, rolesFor } from '../api'
 import { BudIndicator, CheckIcon } from '../Icons'
 import type { IncidentDetail, Operator, PlanStep } from '../types'
 import { Button } from '../ui'
+import { buildWhatIsHappeningSentence } from './ObserveSection'
 import { firstBlockingGuard } from './PlanAndVerifySection'
 
 const MAIN_FLOW = [
@@ -23,7 +24,6 @@ const SIDE_BRANCHES = [
 
 export function LifecycleTrack({ state }: { state: string }) {
   const mainIdx = MAIN_FLOW.findIndex((s) => s.id === state)
-  const activeSide = SIDE_BRANCHES.find((s) => s.id === state)
 
   return (
     <div
@@ -80,11 +80,6 @@ export function LifecycleTrack({ state }: { state: string }) {
           })}
         </div>
       </div>
-      {activeSide && (
-        <div className="mt-2 text-xs text-[#854d0e]">
-          Currently on side branch <strong className="font-mono text-[#101814]">{activeSide.id}</strong> — waiting for human judgement.
-        </div>
-      )}
     </div>
   )
 }
@@ -155,6 +150,7 @@ export function NextActionBar({
 
   // Determine bud state, proposal summary, stopping reason, and ONE primary action
   let bud: 'open' | 'closed' | 'alert' = 'closed'
+  let status = 'Working on it' // the state in plain words, above the headline
   let proposalText = 'Review evidence and decide whether to intervene.'
   let stopText = ''
   let toneCls = 'border-[#e3e9e5] bg-[#ffffff]'
@@ -164,27 +160,36 @@ export function NextActionBar({
   if (inc.state === 'RESOLVED') {
     bud = 'open'
     toneCls = 'border-[#bbf7d0] bg-[#ecfdf3]'
-    proposalText = 'Incident resolved and verified.'
+    status = 'Resolved'
+    proposalText = 'Fixed, measured and closed.'
     stopText = inc.closure
-      ? `Closed by ${inc.closure.by} · ${inc.closure.budget_consumed_errors.toLocaleString()} errors consumed (${pct(inc.closure.budget_consumed_fraction)} of monthly budget).`
-      : 'Measured recovery was confirmed by an operator.'
+      ? `Closed by ${inc.closure.by}. The outage used ${pct(inc.closure.budget_consumed_fraction)} of the monthly error budget (${inc.closure.budget_consumed_errors.toLocaleString()} errors).`
+      : 'An operator confirmed the measured recovery.'
   } else if (inc.state === 'EXECUTING') {
     bud = 'open'
     toneCls = 'border-[#bbf7d0] bg-[#ecfdf3]'
+    status = 'Fixing now'
     proposalText = primaryStep
-      ? `Worker is executing ${actionLabel(primaryStep.kind)} on ${primaryStep.target ?? 'target'}.`
-      : 'Worker is applying the approved remediation.'
-    stopText = 'Post-fix telemetry will be replayed and verified automatically.'
+      ? `Running the ${actionLabel(primaryStep.kind)}${primaryStep.target ? ` on ${primaryStep.target}` : ''}.`
+      : 'Running the approved fix.'
+    stopText = 'When it finishes, TWOLEAF replays the traffic to check that users stopped failing.'
   } else if (inc.state === 'VERIFYING') {
     if (!workerVer) {
       bud = 'open'
-      proposalText = 'Measuring post-fix telemetry to verify recovery.'
-      stopText = 'Waiting for the verifier to report whether both the cause and user symptom cleared.'
+      status = 'Checking the fix'
+      proposalText = 'Checking whether users stopped failing.'
+      stopText = 'TWOLEAF replays the traffic with the fix applied and checks two things: the cause is gone, and users stopped failing.'
     } else if (workerVer.symptom_resolved && !workerVer.confirmed_by) {
       bud = 'open'
       toneCls = 'border-[#bbf7d0] bg-[#ecfdf3]'
-      proposalText = `Measured recovery: error rate fell from ${pct(workerVer.before?.rate)} to ${pct(workerVer.after?.rate, 3)} (burn ${num(workerVer.before?.burn_rate)}× → ${num(workerVer.after?.burn_rate)}×).`
-      stopText = 'Ready for human sign-off before closing.'
+      status = 'The fix worked'
+      const conf = workerVer.confined // a confined failure (a canary) is measured on its own count, not the overall rate
+      proposalText = conf
+        ? `${cap(conf.what)} fell from ${conf.before.toLocaleString()} to ${conf.after.toLocaleString()}.`
+        : `Errors fell from ${pct(workerVer.before?.rate)} to ${pct(workerVer.after?.rate, 3)}.`
+      stopText = `Measured, not assumed${
+        conf ? `: overall errors stay within budget (${pct(workerVer.after?.rate, 3)})` : ` (error budget burn ${num(workerVer.before?.burn_rate)}× → ${num(workerVer.after?.burn_rate)}×)`
+      }. A human confirms before the incident can close.`
       primaryBtn = {
         label: 'Confirm recovery',
         kind: 'primary',
@@ -195,8 +200,9 @@ export function NextActionBar({
     } else if (workerVer.symptom_resolved && workerVer.confirmed_by) {
       bud = 'open'
       toneCls = 'border-[#bbf7d0] bg-[#ecfdf3]'
+      status = 'Ready to close'
       proposalText = `Recovery confirmed by ${workerVer.confirmed_by}.`
-      stopText = 'Close the incident to record final error budget consumption.'
+      stopText = 'Close the incident to record how much error budget it used.'
       primaryBtn = {
         label: 'Close incident',
         kind: 'primary',
@@ -207,12 +213,13 @@ export function NextActionBar({
     } else {
       bud = 'alert'
       toneCls = 'border-[#fecaca] bg-[#fef2f2]'
+      status = 'The fix did not work'
       proposalText = workerVer.cause_removed
-        ? 'Cause removed, but user-visible symptoms persist.'
-        : 'Remediation did not restore the indicator.'
-      stopText = workerVer.summary || 'Do not close an unverified incident; record not recovered to re-plan.'
+        ? 'The cause is gone, but users still fail.'
+        : 'The fix did not bring users back.'
+      stopText = `${workerVer.summary ? `${workerVer.summary}. ` : ''}Record it, and TWOLEAF plans the next step.`
       primaryBtn = {
-        label: 'Record: not recovered',
+        label: 'Mark as not recovered',
         kind: 'amber',
         disabled: !canVerify || busy,
         title: canVerify ? 'Record that the fix did not resolve symptoms' : `Requires ${rolesFor('verify')} role`,
@@ -244,9 +251,10 @@ export function NextActionBar({
       if (primaryStep.may_execute) {
         bud = 'open'
         toneCls = 'border-[#bbf7d0] bg-[#ecfdf3]'
+        status = 'Ready to run'
         stopText = approved
-          ? `Approved by ${approved.by} — all 8 safety guards passed.`
-          : 'All 8 safety guards cleared — ready to execute.'
+          ? `Approved by ${approved.by}. All 8 safety checks passed.`
+          : 'All 8 safety checks passed.'
         primaryBtn = {
           label: `Execute ${verb}`,
           kind: 'primary',
@@ -263,10 +271,12 @@ export function NextActionBar({
       } else if (killSwitch) {
         bud = 'alert'
         toneCls = 'border-[#fecaca] bg-[#fef2f2]'
-        stopText = 'Kill switch is on: every incident is held at L0 and nothing runs. Release it in the top bar to continue.'
+        status = 'Stopped by the kill switch'
+        stopText = 'Nothing runs while the kill switch is on. Release it in the top bar to continue.'
       } else if (autonomyBlock) {
         bud = 'alert'
         toneCls = 'border-[#fde68a] bg-[#fffbeb]'
+        status = 'On hold: autonomy level'
         stopText = `${
           inc.autonomy_effective === 'L0'
             ? 'Autonomy L0 (observe only): TWOLEAF watches and proposes, nothing runs.'
@@ -289,7 +299,8 @@ export function NextActionBar({
           stop?.verdict === 'refuse'
             ? 'border-[#fde68a] bg-[#fffbeb]'
             : 'border-[#fde68a] bg-[#fffbeb]'
-        stopText = stop ? `${guardLabel(stop.guard)}: ${plainReason(stop.reason)}` : 'Held by the safety chain until a human approves.'
+        status = approved ? 'Approved: a safety check still holds it' : 'Needs your approval'
+        stopText = stop ? `Why it waits: ${guardLabel(stop.guard)}: ${plainReason(stop.reason)}` : 'It waits for a human to approve.'
         const isSelfHealRefusal = stop?.guard === 'SelfHealOwnershipGuard'
         primaryBtn = {
           label: approved ? `Approved · held by ${guardLabel(stop?.guard).toLowerCase()}` : `Approve ${verb}`,
@@ -311,27 +322,30 @@ export function NextActionBar({
       }
     } else {
       bud = 'closed'
-      proposalText = 'No automated remediation step is available.'
-      stopText = 'A human engineer needs to review and decide the next step.'
+      status = 'No automatic fix'
+      proposalText = 'TWOLEAF has no safe automatic step for this.'
+      stopText = 'A human engineer decides the next step.'
     }
   } else if (inc.state === 'ESCALATED') {
     bud = 'alert'
     toneCls = 'border-[#fecaca] bg-[#fef2f2]'
-    proposalText = an.controller_fight
-      ? 'GitOps controller fight detected — live rollback refused.'
-      : 'Escalated to a human engineer with full evidence bundle.'
-    stopText = an.escalate || an.controller_fight?.summary || 'TWOLEAF stopped automatically to prevent loops or controller fights.'
+    status = 'With an engineer'
+    proposalText = `TWOLEAF handed this to ${handoffTo(inc)}.`
+    stopText = escalationText(inc)
     primaryBtn = {
-      label: 'Re-plan from ladder',
-      kind: 'secondary',
+      label: 'Plan again',
+      kind: 'ghost',
       disabled: !canApprove || busy,
-      title: canApprove ? 'Resume incident and rebuild plan from ladder' : `Requires ${rolesFor('approve')} role`,
+      title: canApprove
+        ? 'Builds the plan again from the current evidence. Useful after something changed, such as the autonomy level.'
+        : `Requires ${rolesFor('approve')} role`,
       onClick: () => onAct(`/incidents/${inc.id}/plans`, 'POST', {}),
     }
   } else {
     // NEEDS_REVIEW (statement 9): ask one specific question; the answer moves it to ATTRIBUTING. Nothing runs on a guess.
     bud = 'closed'
     toneCls = 'border-[#fde68a] bg-[#fffbeb]'
+    status = rejectedStep?.rejected ? 'Rejected: plan again?' : 'Needs your answer'
     const risk = an.attribution.latent_risks?.[0]
     const confirm = (label: string, title: string, body: object = {}): Btn => ({
       label,
@@ -348,7 +362,7 @@ export function NextActionBar({
     } else if (finding === 'NO_INCIDENT') {
       bud = 'open'
       toneCls = 'border-[#bbf7d0] bg-[#ffffff]'
-      proposalText = 'Users are not failing right now.'
+      proposalText = 'Overall traffic is healthy right now.'
       if (risk) {
         stopText = `But ${risk.object} ${risk.field.split('.').pop()} was cut ${risk.from} → ${risk.to} ${num(risk.age_h, 0)} h ago and has not met peak traffic yet. Should an engineer own this risk before the next peak?`
         primaryBtn = confirm('Hand the risk to an engineer', 'Records this change as the risk and hands it to a human; nothing runs automatically', { change_event: risk.change })
@@ -356,14 +370,14 @@ export function NextActionBar({
         stopText = 'Nothing to do now; the record stays here for review.'
       }
     } else if (finding === 'SYMPTOM_ONLY') {
-      proposalText = `${cause?.object ?? 'An upstream service'} is slow, and no configuration change explains it.`
+      proposalText = `${cause?.object?.replace(/^slow upstream: /, '') ?? 'An upstream service'} is slow, and no configuration change explains it.`
       stopText = 'TWOLEAF will not revert an unrelated change. Hand it to the team that owns it?'
       primaryBtn = confirm('Hand it to the owning team', 'Confirms the slow upstream as the cause and escalates to its owners; nothing runs automatically')
     } else if (!cause?.object) {
       proposalText = 'TWOLEAF will not guess the cause: the evidence is too thin.'
       stopText = choices.length
         ? 'Which recorded change do you think caused it? What is missing is listed below.'
-        : 'Add the missing telemetry listed below, then replay.'
+        : 'Add the missing telemetry (listed under "Why it happened"), then replay this scenario from the left panel.'
       if (choices.length) primaryBtn = confirm('Use this change', 'Records your choice as the cause and plans from the ladder', { change_event: pickedId })
     } else {
       proposalText = `Is ${cause.object} the cause?`
@@ -378,19 +392,31 @@ export function NextActionBar({
     }
   }
 
+  const done = ['EXECUTING', 'VERIFYING', 'RESOLVED'].includes(inc.state)
+  const fixStep = done ? (inc.plan.find((s) => inc.actions[s.id]?.status === 'applied') ?? primaryStep) : primaryStep
+  const facts: [string, string][] = [
+    [inc.state === 'RESOLVED' ? 'What was wrong' : 'What is wrong', buildWhatIsHappeningSentence(inc)],
+    ['Cause', causeText(inc)],
+  ]
+  if (inc.state === 'ESCALATED') facts.push(['Changed so far', changedSoFar(inc)], ['Next', nextForEngineer(inc)])
+  else if (fixStep && inc.state !== 'NEEDS_REVIEW') facts.push([done ? 'The fix' : 'Proposed fix', stepText(fixStep)])
+  const statusCls = bud === 'open' ? 'text-[#15803d]' : bud === 'alert' ? 'text-[#b91c1c]' : 'text-[#b45309]'
+
   return (
     <div
       key={`${inc.state}|${proposalText}|${stopText}|${primaryBtn?.label ?? ''}`}
-      className={`animate-state-settle flex flex-col gap-4 rounded-xl border px-5 py-4 sm:flex-row sm:items-center sm:justify-between ${toneCls}`}
+      className={`animate-state-settle overflow-hidden rounded-2xl border ${toneCls}`}
     >
+      <div className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 flex-1 items-start gap-3.5">
-        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#f6f8f7]/70 ring-1 ring-black/5">
+        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white ring-1 ring-black/5">
           <BudIndicator state={bud} className="h-6 w-6" />
         </div>
         <div className="min-w-0">
-          <div className="text-sm font-semibold text-[#101814]">{proposalText}</div>
+          <div className={`text-xs font-semibold uppercase tracking-wide ${statusCls}`}>{status}</div>
+          <div className="mt-0.5 text-[15px] font-semibold leading-snug text-[#101814]">{proposalText}</div>
           {stopText && (
-            <p className="mt-1 max-w-[72ch] text-xs leading-relaxed text-[#1f2a24]">{stopText}</p>
+            <p className="mt-1 max-w-[72ch] text-sm leading-relaxed text-[#3f4a44]">{stopText}</p>
           )}
         </div>
       </div>
@@ -425,6 +451,97 @@ export function NextActionBar({
           ))}
         </div>
       )}
+      </div>
+      <dl className="grid gap-x-6 gap-y-1 border-t border-black/5 bg-white px-5 py-4 text-sm sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-y-2.5">
+        {facts.map(([k, v]) => (
+          <Fragment key={k}>
+            <dt className="pt-1.5 text-xs font-medium text-[#66736b] first:pt-0 sm:pt-0.5">{k}</dt>
+            <dd className="leading-relaxed text-[#1f2a24]">{v}</dd>
+          </Fragment>
+        ))}
+      </dl>
     </div>
   )
+}
+
+const short = (field?: string | null) => field?.split('.').pop() ?? ''
+const sentence = (t: string) => (/[.!?]$/.test(t.trim()) ? t.trim() : `${t.trim()}.`)
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+// a sentence that opens on a plain word gets a capital; one that opens on a service name keeps it as written
+const lead = (t: string) => (/^[a-z]+[ :]/.test(t) ? cap(t) : t)
+
+/** The cause in one plain sentence, whoever named it. */
+function causeText(inc: IncidentDetail): string {
+  const att = inc.analysis.attribution
+  const c = att.cause
+  const tail = `${att.confidence ? ` Confidence: ${att.confidence}.` : ''}${att.attributed_by ? ` Named by ${att.attributed_by}.` : ''}`
+  if (!c?.object) {
+    const risk = att.latent_risks?.[0]
+    if ((att.finding ?? att.status) !== 'NO_INCIDENT')
+      return 'Not known: the evidence is too thin to name one, so TWOLEAF does not guess.'
+    return `No recorded change explains a failure right now.${
+      risk ? ` The risk to watch: ${short(risk.field)} on ${risk.object} was cut from ${risk.from} to ${risk.to}, ${num(risk.age_h, 0)} h ago.` : ''
+    }`
+  }
+  if (!c.field) return sentence(lead(c.summary ?? c.object)) + tail
+  const commit = c.commit && !c.commit.startsWith('(') ? `, commit ${c.commit}` : ''
+  return `${short(c.field)} on ${c.object} was changed from ${c.previous_value ?? '?'} to ${c.current_value ?? '?'}${
+    c.author ? ` by ${c.author}` : ''
+  }${commit}.${tail}`
+}
+
+/** A plan step as an instruction: what it sets, where. */
+function stepText(s: PlanStep): string {
+  const f = s.params?.fields?.[0]
+  const more = (s.params?.fields?.length ?? 0) > 1 ? ` (and ${(s.params?.fields?.length ?? 1) - 1} more field)` : ''
+  if (f) return `${cap(actionLabel(s.kind))}: set ${short(f.field)} on ${s.target} back from ${f.from} to ${f.to}${more}.`
+  if (s.params?.do) return `${cap(actionLabel(s.kind))}${s.target ? ` on ${s.target}` : ''}: ${sentence(s.params.do)}`
+  return `${cap(actionLabel(s.kind))}${s.target ? ` on ${s.target}` : ''}.`
+}
+
+function handoffTo(inc: IncidentDetail): string {
+  const to = inc.plan.find((s) => s.kind === 'escalate')?.params?.to ?? []
+  return to.length && !(to.length === 1 && to[0] === 'on-call') ? to.join(', ') : 'the on-call engineer'
+}
+
+/** Why TWOLEAF stopped, from the recorded escalation, in words an on-call reads at 3am. */
+function escalationText(inc: IncidentDetail): string {
+  const att = inc.analysis.attribution
+  const reason: string =
+    [...inc.history].reverse().find((e) => e.kind === 'escalated')?.data?.reason ?? inc.analysis.escalate ?? ''
+  const once = 'TWOLEAF tries a fix once and never loops.'
+  if (/self-heal|fight/i.test(reason))
+    return 'A GitOps controller owns this object and would undo a live fix at once, so the change has to go through Git.'
+  if (/symptom persists/i.test(reason)) {
+    const still = reason.match(/([\d.]+%) of requests still fail/)?.[1] ?? reason.match(/still ([\d.]+%)/)?.[1]
+    const other = /another reason/i.test(reason) ? ' for another reason that was there before this change' : ''
+    return `The cause is gone, but users still fail${still ? ` (${still})` : ''}${other}. ${once}`
+  }
+  if (/did not recover/i.test(reason)) {
+    const after = reason.match(/\(([^)]*)\)/)?.[1]
+    return `The earlier fix did not bring users back${after ? ` (${after})` : ''}. ${once}`
+  }
+  if (/no safe automatic step/i.test(reason) || !reason) {
+    const finding = att.finding ?? att.status
+    if (finding === 'NO_INCIDENT')
+      return 'There is nothing to undo yet. The risky change needs an owner before the next traffic peak.'
+    if (finding === 'SYMPTOM_ONLY') return 'No recorded change explains the slowness, so there is nothing safe to undo.'
+    if (att.kind === 'dependency') return 'The fault is inside a service\'s own dependency, not in a setting TWOLEAF can undo.'
+    return 'TWOLEAF has no safe automatic step for this cause, so a human decides.'
+  }
+  return sentence(plainReason(reason))
+}
+
+function changedSoFar(inc: IncidentDetail): string {
+  const ran = inc.plan.filter((s) => inc.actions[s.id]?.status === 'applied')
+  return ran.length
+    ? `${ran.map((s) => `${cap(actionLabel(s.kind))}${s.target ? ` on ${s.target}` : ''}`).join('; ')} ran.`
+    : 'Nothing. TWOLEAF changed nothing in production.'
+}
+
+function nextForEngineer(inc: IncidentDetail): string {
+  const p = inc.plan.find((s) => s.kind === 'escalate')?.params
+  return `${cap(handoffTo(inc))} takes it, with the full evidence under Details at the bottom of this page.${
+    p?.do ? ` First: ${sentence(p.do)}` : ''
+  }`
 }

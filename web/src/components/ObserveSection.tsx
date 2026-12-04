@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { fmtShortTime, fmtTime, intFmt, num, pct } from '../api'
 import { AlertIcon, CheckIcon, ClockIcon, InfoIcon, ShieldIcon } from '../Icons'
 import type { IncidentDetail } from '../types'
-import { Surface } from '../ui'
+import { More, Surface } from '../ui'
 
 export function buildWhatIsHappeningSentence(inc: IncidentDetail): string {
   const obs = inc.analysis.observe
@@ -36,7 +36,7 @@ export function buildWhatIsHappeningSentence(inc: IncidentDetail): string {
   if (uv.burn_rate >= 1) {
     return `Users see ${pct(uv.rate, 1)} failures (${intFmt(uv.errors)} of ${intFmt(uv.total)} requests), burning the monthly error budget ${num(uv.burn_rate, 1)}× too fast.`
   }
-  return `User-visible error rate is ${pct(uv.rate)} (${intFmt(uv.errors)} of ${intFmt(uv.total)} requests), ${num(uv.burn_rate, 1)}× of the ${pct(obs.objective, 1)} SLO budget.`
+  return `Users see ${pct(uv.rate)} failures (${intFmt(uv.errors)} of ${intFmt(uv.total)} requests), within the error budget.`
 }
 
 export function ObserveSection({ inc }: { inc: IncidentDetail }) {
@@ -124,6 +124,7 @@ export function ObserveSection({ inc }: { inc: IncidentDetail }) {
         )}
       </div>
 
+      <More label="how it was measured (burn rate, exclusions, per-route and per-merchant checks)">
       {/* Part I: Truth Waterfall + Exclusions */}
       {!isSeries && obs.removed && obs.removed.length > 0 && (
         <div className="mt-6 border-t border-[#e3e9e5] pt-5">
@@ -442,6 +443,7 @@ export function ObserveSection({ inc }: { inc: IncidentDetail }) {
             )}
           </div>
         )}
+      </More>
     </Surface>
   )
 }

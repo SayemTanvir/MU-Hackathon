@@ -20,6 +20,8 @@ export function firstBlockingGuard(step?: PlanStep | null): GuardDecision | null
   return step.guards.find((g) => g.verdict !== 'pass') ?? null
 }
 
+const BLAST: Record<string, string> = { object: 'one object', route: 'one route', replica: 'one pod' }
+
 export function GuardChainRow({ guards, escalation = false }: { guards: GuardDecision[]; escalation?: boolean }) {
   const byName = new Map(guards.map((g) => [g.guard, g]))
   const stop = guards.find((g) => g.verdict !== 'pass')
@@ -110,11 +112,11 @@ export function RecoveryPlanSection({
 
   return (
     <Surface
-      title="What TWOLEAF proposes & safety chain"
+      title="The fix TWOLEAF proposes"
       subtitle={
         showingProposedOnly
-          ? 'Proposed from analysis — confirm the root cause above to activate this plan before approving'
-          : 'Ordered from least to most invasive · code guards decide whether an action may run'
+          ? 'Proposed from the analysis: confirm the cause first, then approve'
+          : 'Safest step first. Code checks every step against 8 safety rules before it may run.'
       }
       right={
         <span className="font-mono text-xs text-[#66736b]">
@@ -189,11 +191,18 @@ export function RecoveryPlanSection({
                     <span className="font-mono text-xs text-[#66736b]">{s.id}</span>
                     <span className="inline-block text-sm font-semibold text-[#101814] first-letter:uppercase">{actionLabel(s.kind)}</span>
                     {s.target && <span className="text-sm font-medium text-[#1f2a24]">{s.target}</span>}
+                    {s.kind === 'escalate' && (
+                      <span className="text-sm text-[#3f4a44]">
+                        to {(s.params?.to ?? []).filter((t) => t !== 'on-call').join(', ') || 'the on-call engineer'}
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 text-xs">
-                    <span className="font-mono text-[#66736b]">
-                      {s.reversible ? 'reversible' : 'irreversible'} · blast: {s.blast_radius} · needs {s.autonomy_needed}
-                    </span>
+                    {s.kind !== 'escalate' && (
+                      <span className="text-[#66736b]">
+                        {s.reversible ? 'can be undone' : 'cannot be undone'} · affects {BLAST[s.blast_radius] ?? s.blast_radius} · needs {s.autonomy_needed}
+                      </span>
+                    )}
                     <span
                       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-xs font-medium ring-1 ${
                         rejected
@@ -209,7 +218,7 @@ export function RecoveryPlanSection({
                         state={rejected ? 'alert' : s.may_execute ? 'open' : stop?.verdict === 'refuse' ? 'alert' : 'closed'}
                         className="h-3.5 w-3.5"
                       />
-                      {rejected ? 'rejected' : s.may_execute ? 'cleared' : stop?.verdict === 'refuse' ? 'refused' : 'held'}
+                      {rejected ? 'rejected' : s.kind === 'escalate' ? 'always allowed' : s.may_execute ? 'cleared' : stop?.verdict === 'refuse' ? 'refused' : 'held'}
                     </span>
                   </div>
                 </div>
@@ -242,8 +251,12 @@ export function RecoveryPlanSection({
                   <p className="mt-2 text-xs text-[#b45309]">{s.params.why}</p>
                 )}
 
-                {/* 8-Guard Safety Chain */}
-                <GuardChainRow guards={s.guards} escalation={s.kind === 'escalate'} />
+                {/* 8-Guard Safety Chain (a hand-over changes nothing, so it needs no chain) */}
+                {s.kind === 'escalate' ? (
+                  <p className="mt-2 text-xs text-[#66736b]">A hand-over changes nothing in production, so it is always allowed.</p>
+                ) : (
+                  <GuardChainRow guards={s.guards} />
+                )}
 
                 {/* Approval / Execution receipts */}
                 {(approved || action || rejected) && (
@@ -388,12 +401,12 @@ export function RecoveryPlanSection({
             disabled={!canApprove || busy}
             title={
               canApprove
-                ? 'Generate a fresh recovery plan from the ladder'
+                ? 'Builds the plan again from the current evidence and autonomy level; every step asks for approval again'
                 : `Requires ${rolesFor('approve')} role`
             }
             onClick={() => onAct(`/incidents/${inc.id}/plans`, 'POST', {})}
           >
-            Re-plan from ladder
+            Plan again
           </Button>
         </div>
       )}
@@ -458,6 +471,8 @@ export function VerificationSection({
           ? 'Confirm recovery first, then close'
           : 'Close incident and record error budget consumed'
 
+  if (!activeVer) return null // nothing has run, so there is nothing to check yet
+
   const tone: 'default' | 'good' | 'warn' | 'bad' = activeVer
     ? activeVer.symptom_resolved
       ? 'good'
@@ -468,8 +483,8 @@ export function VerificationSection({
 
   return (
     <Surface
-      title="Verification · cause removed vs symptom resolved"
-      subtitle="Closing requires measured recovery plus human confirmation — never assumed"
+      title="Did the fix work?"
+      subtitle="Two separate checks: the cause is gone, and users stopped failing. A human confirms before closing."
       tone={tone}
       right={
         workerVer?.method ? (
@@ -481,11 +496,7 @@ export function VerificationSection({
         ) : undefined
       }
     >
-      {!activeVer ? (
-        <p className="text-sm text-[#66736b]">
-          Nothing applied yet. Once an action runs, the worker replays stored telemetry with the change applied and measures whether both the cause and the user symptom cleared.
-        </p>
-      ) : (
+      {(
         <div className="space-y-4">
           {/* Two unmistakable separate checks */}
           <div className="grid gap-3 sm:grid-cols-2">
