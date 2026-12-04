@@ -125,6 +125,8 @@ def test_telemetry_fails_over_to_the_second_path_and_stops_when_both_fail(api):
     r = c.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": sid, "idempotency_key": "k-tf2"})
     assert r.status_code == 503 and r.json()["error"] == "TELEMETRY_UNAVAILABLE"
     assert c.get(f"/incidents/{iid}").status_code == 200  # what was analysed stays readable
+    r = c.post("/replay/D")  # new telemetry is refused up front, not queued to fail in the worker
+    assert r.status_code == 503 and r.json()["error"] == "TELEMETRY_UNAVAILABLE"
     c.post("/chaos", json={**admin, "telemetry_down": []})
     assert c.get("/status").json()["mode"] == "normal"
 

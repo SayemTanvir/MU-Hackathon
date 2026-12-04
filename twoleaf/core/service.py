@@ -22,6 +22,7 @@ from twoleaf.core.errors import (
     NotFound,
     NotVerified,
     Refused,
+    TelemetryUnavailable,
 )
 
 SEVERITIES = ("SEV-1", "SEV-2", "SEV-3")
@@ -89,6 +90,11 @@ class IncidentService:
     def ingest(self, key: str, raw: dict, actor: str = "replay", agent: str | None = None) -> dict:
         if not isinstance(raw, dict) or "request_observations" not in raw and "counters" not in raw:
             raise Invalid("not a telemetry file: needs request_observations", {"field": "request_observations"})
+        health = self.telemetry.health() if hasattr(self.telemetry, "health") else {}
+        if health and not any(v == "up" for v in health.values()):  # a 202 now would fail silently in the worker
+            raise TelemetryUnavailable("no telemetry path is up: nothing can be analysed, read-only mode",
+                                       {"key": key, "failed": [f"{p}: {v}" for p, v in health.items()],
+                                        "mode": "read-only"})
         try:  # refuse an unreadable file now, not three failed jobs later
             self.telemetry.load(raw)
             if hasattr(self.telemetry, "mirror"):
