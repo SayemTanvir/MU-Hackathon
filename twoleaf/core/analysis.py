@@ -380,11 +380,15 @@ def ladder_plan(data: dict, att: dict, cfg: dict, policy: dict, autonomy: str = 
             {"field": f["field"], "to": f["previous_value"], "from": f["current_value"]}
             for f in cause.get("same_commit_fields", [])]
         bad = [f for f in fields if not _valid_value(f["field"], f["to"])]
-        if rev.id.startswith("REMEDIATION") or bad:
+        unrecorded = not rev.field  # the change names the object but not the values, so there is nothing to put back
+        if rev.id.startswith("REMEDIATION") or bad or unrecorded:
+            why = ("the change log records who changed the object but not the values before it, so there is no known "
+                   "value to put back" if unrecorded else
+                   "the previous value is not a safe target" + (f": {bad[0]['field']}={bad[0]['to']} is invalid"
+                                                                if bad else ""))
             steps.append((Action("ACT-1", "escalate", rev, "", params={
-                "why": "the previous value is not a safe target" + (f": {bad[0]['field']}={bad[0]['to']} is invalid"
-                                                                     if bad else ""),
-                "do": "a human picks a last-known-good value"}), "escalate"))
+                "why": why, "do": "a human restores a last-known-good version" if unrecorded else
+                "a human picks a last-known-good value"}), "escalate"))
         else:
             gitops = any(c.get("path") and rev.repository.startswith(c["path"]) for c in controllers)
             key = "revert:" + rev.object + ":" + ",".join(f"{f['field']}={f['to']}" for f in fields)

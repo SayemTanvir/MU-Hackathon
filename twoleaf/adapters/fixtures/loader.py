@@ -110,7 +110,8 @@ def _changes_to_revisions(events: list[dict]) -> list[ConfigRevision]:
                                       f"deploy {e['image']} ({e.get('controller', '')})", False, at, at))
         elif src == "k8s_audit" and e.get("verb", "").lower() not in ("get", "list", "watch"):
             out.append(ConfigRevision(f"audit:{n}", "k8s_audit", e.get("resource", ""), kind, name,
-                                      e.get("field") or "(live object)", str(e.get("previous", "")),
+                                      # an audit entry at Metadata level names the object, not the values: "" = unknown
+                                      e.get("field") or "", str(e.get("previous", "")),
                                       str(e.get("value", "")), "(no commit)", e.get("user", ""), at,
                                       f"kubectl {e.get('verb')} {e.get('resource')}: {e.get('note', '')}", False, at, at))
         elif src == "feature_flag":

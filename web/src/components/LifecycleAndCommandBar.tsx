@@ -189,7 +189,7 @@ export function NextActionBar({
     status = 'Resolved'
     proposalText = 'Fixed, measured and closed.'
     stopText = inc.closure
-      ? `Closed by ${inc.closure.by}. The outage used ${pct(inc.closure.budget_consumed_fraction)} of the monthly error budget (${inc.closure.budget_consumed_errors.toLocaleString()} errors).`
+      ? `Closed by ${inc.closure.by}. The outage used ${budgetShare(inc.closure.budget_consumed_fraction)} of the monthly error budget (${inc.closure.budget_consumed_errors.toLocaleString()} errors).`
       : 'An operator confirmed the measured recovery.'
   } else if (inc.state === 'EXECUTING') {
     bud = 'open'
@@ -326,7 +326,7 @@ export function NextActionBar({
             ? 'border-sun-200 bg-sun-50'
             : 'border-sun-200 bg-sun-50'
         status = approved ? 'Approved: a safety check still holds it' : 'Needs your approval'
-        stopText = stop ? `Why it waits: ${guardLabel(stop.guard)}: ${plainReason(stop.reason)}` : 'It waits for a human to approve.'
+        stopText = stop ? sentence(`Why it waits: ${guardLabel(stop.guard)}: ${plainReason(stop.reason)}`) : 'It waits for a human to approve.'
         const isSelfHealRefusal = stop?.guard === 'SelfHealOwnershipGuard'
         primaryBtn = {
           label: approved ? `Approved · held by ${guardLabel(stop?.guard).toLowerCase()}` : `Approve ${verb}`,
@@ -494,6 +494,8 @@ export function NextActionBar({
 const short = (field?: string | null) => field?.split('.').pop() ?? ''
 const sentence = (t: string) => (/[.!?]$/.test(t.trim()) ? t.trim() : `${t.trim()}.`)
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+// a dozen errors is not "0.00%" of the budget
+const budgetShare = (f: number) => (f > 0 && f < 0.00005 ? 'less than 0.01%' : pct(f))
 // a sentence that opens on a plain word gets a capital; one that opens on a service name keeps it as written
 const lead = (t: string) => (/^[a-z]+[ :]/.test(t) ? cap(t) : t)
 
@@ -509,6 +511,11 @@ function causeText(inc: IncidentDetail): string {
     return `No recorded change explains a failure right now.${
       risk ? ` The risk to watch: ${short(risk.field)} on ${risk.object} was cut from ${risk.from} to ${risk.to}, ${num(risk.age_h, 0)} h ago.` : ''
     }`
+  }
+  if (!c.field && !c.summary && att.kind === 'config') {
+    // a live patch seen only in the audit log: who and when are known, the values are not
+    const via = c.commit && !c.commit.startsWith('(') ? `in commit ${c.commit}` : 'with no Git commit'
+    return `${c.object} was changed${c.author ? ` by ${c.author}` : ''} ${via}; the values before the change were not recorded.${tail}`
   }
   if (!c.field) return sentence(lead(c.summary ?? c.object)) + tail
   const commit = c.commit && !c.commit.startsWith('(') ? `, commit ${c.commit}` : ''
@@ -542,6 +549,10 @@ function escalationText(inc: IncidentDetail): string {
   if (/symptom persists/i.test(reason)) {
     const still = reason.match(/([\d.]+%) of requests still fail/)?.[1] ?? reason.match(/still ([\d.]+%)/)?.[1]
     const other = /another reason/i.test(reason) ? ' for another reason that was there before this change' : ''
+    const v = inc.verification
+    const same = !other && v?.before && v?.after && Math.abs(v.after.rate - v.before.rate) < 1e-6
+    if (same) // nothing moved: the fix was right about the change but it is not what keeps requests failing
+      return `The cause is gone, but users still fail at the same rate as before${still ? ` (${still})` : ''}, so something else keeps them failing. ${once}`
     return `The cause is gone, but users still fail${still ? ` (${still})` : ''}${other}. ${once}`
   }
   if (/did not recover/i.test(reason)) {
@@ -554,6 +565,8 @@ function escalationText(inc: IncidentDetail): string {
       return 'There is nothing to undo yet. The risky change needs an owner before the next traffic peak.'
     if (finding === 'SYMPTOM_ONLY') return 'No recorded change explains the slowness, so there is nothing safe to undo.'
     if (att.kind === 'dependency') return 'The fault is inside a service\'s own dependency, not in a setting TWOLEAF can undo.'
+    const why = inc.plan.find((s) => s.kind === 'escalate')?.params?.why
+    if (why) return sentence(cap(why))
     return 'TWOLEAF has no safe automatic step for this cause, so a human decides.'
   }
   return sentence(plainReason(reason))
@@ -563,7 +576,7 @@ function changedSoFar(inc: IncidentDetail): string {
   const ran = inc.plan.filter((s) => inc.actions[s.id]?.status === 'applied')
   return ran.length
     ? `${ran.map((s) => `${cap(actionLabel(s.kind))}${s.target ? ` on ${s.target}` : ''}`).join('; ')} ran.`
-    : 'Nothing. TWOLEAF changed nothing in production.'
+    : 'Nothing yet: TWOLEAF has changed nothing for this incident.'
 }
 
 function nextForEngineer(inc: IncidentDetail): string {

@@ -314,7 +314,7 @@ function ActionFeedback({ r, onClose }: { r: ApiResult & { note?: string }; onCl
           type="button"
           onClick={onClose}
           aria-label="Dismiss notification"
-          className="rounded p-1 text-soft hover:bg-black/5 hover:text-ink"
+          className="rounded p-1 text-soft hover:bg-ink/5 hover:text-ink"
         >
           <XIcon className="h-4 w-4" />
         </button>

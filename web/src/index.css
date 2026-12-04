@@ -10,57 +10,58 @@
   --text-sm: 0.9rem;
   --text-sm--line-height: 1.4rem;
 
-  /* TWOLEAF palette: calm tea-garden neutrals, one meaning per hue.
-     leaf = fine / safe, sun = waiting for a person, clay = failing / refused, mist = learning and guides.
-     Text pairs are checked at WCAG 4.5:1 on white and on their own 50 tint; faint is for decoration only. */
-  --color-canvas: #f5f8f5;
-  --color-wash: #eff4f0;
-  --color-wash-strong: #e6eee8;
-  --color-ink: #14241b;
-  --color-body: #2a3a31;
-  --color-soft: #45554c;
-  --color-muted: #5b6b62;
-  --color-faint: #8a988f;
-  --color-line: #e2eae4;
-  --color-line-strong: #cbd8cf;
-  --color-divider: #edf2ee;
+  /* TWOLEAF palette, graded soft: warm paper, sage, honey, terracotta and dusty blue, nothing fully saturated.
+     One meaning per hue: leaf = fine / safe, sun = waiting for a person, clay = failing / refused, mist = guides.
+     Every text pair the UI uses passes WCAG 4.5:1; ink sits near 14.5:1 rather than pure black; faint is decoration. */
+  --color-white: #fdfdfb;
+  --color-canvas: #f3f5f0;
+  --color-wash: #edf0ea;
+  --color-wash-strong: #e3e8e0;
+  --color-ink: #1f2a24;
+  --color-body: #36433c;
+  --color-soft: #4b5851;
+  --color-muted: #5e6a63;
+  --color-faint: #939d96;
+  --color-line: #dfe5dc;
+  --color-line-strong: #c9d2c6;
+  --color-divider: #e9ede6;
 
-  --color-leaf-50: #edf7f0;
-  --color-leaf-100: #d5eddd;
-  --color-leaf-200: #b9dfc6;
-  --color-leaf-400: #4fb47a;
-  --color-leaf-500: #2e9a5c;
-  --color-leaf-600: #1e7d48;
-  --color-leaf-700: #17653a;
-  --color-leaf-800: #124e2d;
+  --color-leaf-50: #eef5ef;
+  --color-leaf-100: #dbe9de;
+  --color-leaf-200: #bfd8c5;
+  --color-leaf-400: #7db08f;
+  --color-leaf-500: #5a9671;
+  --color-leaf-600: #38724f;
+  --color-leaf-700: #2f6345;
+  --color-leaf-800: #244d36;
 
-  --color-sun-50: #fff8eb;
-  --color-sun-100: #fcebc7;
-  --color-sun-200: #f6d9a0;
-  --color-sun-400: #e9a83b;
-  --color-sun-500: #d4891a;
-  --color-sun-600: #a9650c;
-  --color-sun-700: #86500b;
-  --color-sun-800: #683e0a;
+  --color-sun-50: #faf5e9;
+  --color-sun-100: #f3e7c9;
+  --color-sun-200: #e8d4a2;
+  --color-sun-400: #d4a85c;
+  --color-sun-500: #bb8b3a;
+  --color-sun-600: #855b1b;
+  --color-sun-700: #735018;
+  --color-sun-800: #5a3e13;
 
-  --color-clay-50: #fdf3f1;
-  --color-clay-100: #fadcd7;
-  --color-clay-200: #f4c4bd;
-  --color-clay-400: #e8877c;
-  --color-clay-500: #d44a3c;
-  --color-clay-600: #b23a2e;
-  --color-clay-700: #8e2d24;
-  --color-clay-800: #6d231c;
+  --color-clay-50: #faf1ee;
+  --color-clay-100: #f2ddd6;
+  --color-clay-200: #e6c2b7;
+  --color-clay-400: #cf8f7e;
+  --color-clay-500: #b96553;
+  --color-clay-600: #9a4a3a;
+  --color-clay-700: #7d3d30;
+  --color-clay-800: #613026;
 
-  --color-mist-50: #eef5fa;
-  --color-mist-100: #d9e9f3;
-  --color-mist-200: #bcd6e8;
-  --color-mist-600: #2d6a93;
-  --color-mist-700: #235477;
+  --color-mist-50: #eef3f6;
+  --color-mist-100: #dbe6ec;
+  --color-mist-200: #c0d3df;
+  --color-mist-600: #3e6682;
+  --color-mist-700: #31526a;
 
-  --shadow-card: 0 1px 2px rgb(20 36 27 / 0.04), 0 2px 6px -2px rgb(20 36 27 / 0.05);
-  --shadow-lift: 0 2px 4px rgb(20 36 27 / 0.05), 0 10px 24px -8px rgb(20 36 27 / 0.12);
-  --shadow-pop: 0 16px 40px -10px rgb(20 36 27 / 0.28);
+  --shadow-card: 0 1px 2px rgb(31 42 36 / 0.035), 0 2px 8px -3px rgb(31 42 36 / 0.05);
+  --shadow-lift: 0 2px 4px rgb(31 42 36 / 0.04), 0 12px 28px -10px rgb(31 42 36 / 0.12);
+  --shadow-pop: 0 18px 44px -12px rgb(31 42 36 / 0.26);
 }
 
 html,
@@ -73,7 +74,7 @@ body,
 select {
   appearance: none !important;
   -webkit-appearance: none !important;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%235b6b62' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%235e6a63' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.55rem center;
   padding-right: 1.75rem;

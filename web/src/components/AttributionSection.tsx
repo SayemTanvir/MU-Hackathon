@@ -162,7 +162,8 @@ export function AttributionSection({
                 <p className="mt-3 rounded-lg bg-wash px-3 py-2 text-xs text-body">
                   <strong className="font-mono">{att.attributed_by}</strong> named the cause:{' '}
                   <span className="font-mono">
-                    {cause.object} {cause.field?.split('.').pop()} {cause.previous_value} → {cause.current_value}
+                    {cause.object}
+                    {cause.field ? ` ${cause.field.split('.').pop()} ${cause.previous_value} → ${cause.current_value}` : ''}
                     {cause.commit ? ` (${cause.commit})` : ''}
                   </span>
                   . The plan below is built from it, and still needs approval.
@@ -235,6 +236,13 @@ export function AttributionSection({
                   </span>
                 )}
               </div>
+
+              {cause?.object && !cause.field && att.kind === 'config' && (
+                <p className="mt-3 rounded-lg bg-wash px-3.5 py-2.5 text-sm leading-relaxed text-body">
+                  Changed live{cause.author ? ` by ${cause.author}` : ''}, outside Git. The audit log records who and when, but
+                  not the values before the change, so there is no known value to put back.
+                </p>
+              )}
 
               {cause?.field && (
                 <div className="mt-3 rounded-lg bg-white px-3.5 py-2.5 ring-1 ring-line">

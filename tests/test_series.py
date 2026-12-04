@@ -226,3 +226,20 @@ def test_unreadable_upload_is_refused_with_the_field_named(tmp_path, monkeypatch
     r = TestClient(app).post("/observations", json=doc)
     assert r.status_code == 422 and cut in r.json()["message"]
     config.build.cache_clear()
+
+
+def test_no_plan_puts_back_a_value_it_never_saw():
+    # every fixture: a step that sets fields must name each field and the value it restores; a change whose values
+    # were never recorded (a live patch seen only in the audit log) goes to a human instead
+    for path in sorted((ROOT / "fixtures").rglob("scenario-*.json")):
+        doc = json.loads(path.read_text())
+        if "change_events" not in doc and "config_revisions" not in doc:
+            continue
+        out = analyze(load(doc), SLO, C["policy"], log_rules, commit_rules)
+        for step in out["plan"]:
+            for f in step["params"].get("fields", []):
+                assert f["field"] and f["to"] != "", (path.name, step)
+        cause = (out["attribution"] or {}).get("cause") or {}
+        if cause.get("object") and not cause.get("field") and out["attribution"].get("kind") == "config":
+            assert [s["kind"] for s in out["plan"]] == ["escalate"], (path.name, out["plan"])
+            assert "not the values" in out["plan"][0]["params"]["why"]

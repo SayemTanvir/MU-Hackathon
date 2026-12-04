@@ -427,7 +427,7 @@ export default function App() {
         {/* Mobile Backdrop */}
         {mobileRailOpen && (
           <div
-            className="fixed inset-0 z-20 bg-black/25 lg:hidden"
+            className="fixed inset-0 z-20 bg-ink/25 lg:hidden"
             onClick={() => setMobileRailOpen(false)}
             aria-hidden="true"
           />

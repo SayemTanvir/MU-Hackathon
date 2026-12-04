@@ -181,7 +181,7 @@ export function Tour({ onClose }: { onClose: () => void }) {
             left: hl.left,
             width: hl.right - hl.left,
             height: hl.bottom - hl.top,
-            boxShadow: '0 0 0 9999px rgba(20, 36, 27, 0.45)',
+            boxShadow: '0 0 0 9999px rgba(31, 42, 36, 0.4)',
           }}
         />
       )}
