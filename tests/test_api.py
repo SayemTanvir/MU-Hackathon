@@ -213,8 +213,10 @@ def test_fault_adapter_and_kill_switch(client):
 def test_objective_change_recomputes_from_stored_data(client):
     c = client
     iid = incident_for(c, "A")["id"]
-    before = c.get(f"/incidents/{iid}").json()["analysis"]["observe"]["user_visible"]["burn_rate"]
+    old = c.get(f"/incidents/{iid}").json()
+    before = old["analysis"]["observe"]["user_visible"]["burn_rate"]
     assert c.put("/slo", json={"objective": 0.99, "actor": "nadia"}).status_code == 200
     worker.run(once=True)
-    after = c.get(f"/incidents/{iid}").json()["analysis"]["observe"]["user_visible"]["burn_rate"]
-    assert round(before / after) == 10
+    new = c.get(f"/incidents/{iid}").json()
+    assert round(before / new["analysis"]["observe"]["user_visible"]["burn_rate"]) == 10
+    assert new["updated_at"] > old["updated_at"]  # the queue and dashboard see that it changed

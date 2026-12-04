@@ -132,6 +132,7 @@ class IncidentService:
             if existing:  # re-analysis from stored data (objective changed): history kept, numbers recomputed
                 existing["analysis"] = an
                 existing["severity"] = an["severity"]["level"]
+                existing["updated_at"] = self.clock.now().isoformat()
                 self.store.append(existing["id"], existing["id"], "recomputed", "twoleaf",
                                   {"objective": c["slo"]["objective"], "indicator": an["observe"]["user_visible"],
                                    "severity": an["severity"]})
