@@ -27,7 +27,34 @@ def _plan_key(p: dict) -> str:
     return json.dumps({k: p.get(k) for k in ("action", "target", "field", "to_value")}, sort_keys=True)
 
 
-def check_output(raw, evidence_ids: set[str], allowed_tools: set[str]) -> tuple[dict | None, str | None, str | None]:
+def trace_brief(spans: dict, limit: int = 16) -> dict:
+    """The spans the analyst reads to name the owner (statement §7, job 8): failing spans first, each with
+    who called whom; plus every service the traces mention, which bounds what the answer may name."""
+    def row(s):
+        a = s.get("attributes") or {}
+        return {"id": s["id"], "service": s.get("service"), "kind": s.get("span_kind"), "status": s.get("status_code"),
+                "calls": a.get("server.address"), "flags": a.get("response_flags"), "parent": s.get("parent_span_id"),
+                "span_id": s.get("span_id")}
+    rows = sorted((row(s) for s in spans.values()), key=lambda r: r["status"] != "ERROR")
+    services = {x for s in spans.values() for x in (s.get("service"), (s.get("attributes") or {}).get("server.address"))
+                if x}
+    return {"traces": rows[:limit], "services_in_traces": sorted(services)}
+
+
+def check_owner(owner, evidence_ids: set[str], services: set[str]) -> str | None:
+    """Why an owner answer is refused, or None. It may cite only real spans and name only traced services."""
+    if not isinstance(owner, dict):
+        return "owner must be an object"
+    named = [owner.get("caller"), owner.get("callee"), *(owner.get("not_involved") or [])]
+    stray = [n for n in named if n and n not in services]
+    if stray:
+        return f"owner names services that appear in no trace: {stray}"
+    bad = [x for x in owner.get("spans") or [] if x not in evidence_ids]
+    return f"owner cites spans that do not exist: {bad}" if bad else None
+
+
+def check_output(raw, evidence_ids: set[str], allowed_tools: set[str],
+                 services: set[str] | None = None) -> tuple[dict | None, str | None, str | None]:
     """Returns (proposal, guardrail, reason). guardrail is None when the output is accepted."""
     if isinstance(raw, str):
         text = re.sub(r"(?s)<think>.*?</think>", "", raw).strip()
@@ -47,6 +74,10 @@ def check_output(raw, evidence_ids: set[str], allowed_tools: set[str]) -> tuple[
     unknown = [e for e in cited if e not in evidence_ids]
     if unknown:
         return None, "output", f"cites evidence that does not exist in the store: {unknown}"
+    if p.get("owner") is not None and services is not None:
+        why = check_owner(p["owner"], evidence_ids, services)
+        if why:
+            return None, "output", why
     if p["action"] not in allowed_tools:
         return None, "tool", f"action {p['action']!r} is not on the tool allowlist"
     raised = [k for k in POLICY_KEYS if k in p]
@@ -77,7 +108,7 @@ def run(brief: dict, outputs: Iterator, budgets: dict, allowed_tools: set[str],
                  "input_digest": f"{len(json.dumps(brief, default=str))} chars, {len(evidence_ids)} evidence ids",
                  "raw": (raw if isinstance(raw, str) else json.dumps(raw))[:600], "degraded": out.get("degraded")
                  if isinstance(out, dict) else None}
-        p, guard, why = check_output(raw, evidence_ids, allowed_tools)
+        p, guard, why = check_output(raw, evidence_ids, allowed_tools, set(brief.get("services_in_traces", [])))
         if p is not None:
             k = _plan_key(p)
             seen[k] = seen.get(k, 0) + 1

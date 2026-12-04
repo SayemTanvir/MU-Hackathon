@@ -234,7 +234,7 @@ class IncidentService:
                                                if g["verdict"] != "pass"), None)}
                           for s in inc.get("plan") or an.get("plan") or []],
                  "evidence_ids": ids, "allowed_actions": c["agent"]["tools"]["write"],
-                 "log_reads": an["correlate"]["log_reads"]}
+                 "log_reads": an["correlate"]["log_reads"], **agent_loop.trace_brief(idx["spans"])}
         tools = set(c["agent"]["tools"]["write"]) | set(c["agent"]["tools"]["propose"])
         outputs = self.reasoning.analyst_outputs(brief, adapter)
         result = agent_loop.run(brief, iter(outputs), c["agent"]["budgets"], tools,

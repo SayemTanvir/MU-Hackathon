@@ -31,7 +31,12 @@ ANALYST_SYSTEM = (
     "object only: {\"summary\": \"3-5 plain sentences for the on-call engineer: what is burning, what broke, "
     "what to do, what is already handled\", \"attribution_agrees\": true|false, \"action\": \"...\", "
     "\"target\": \"...\", \"field\": \"...\", \"to_value\": \"...\", \"evidence\": [\"...\"], "
-    "\"unknowns\": [\"...\"], \"confidence\": \"high|medium|low|insufficient\"}"
+    "\"unknowns\": [\"...\"], \"confidence\": \"high|medium|low|insufficient\", \"owner\": {\"caller\": "
+    "\"...\", \"callee\": \"...\", \"not_involved\": [\"...\"], \"spans\": [\"...\"]}}. 'owner' answers from "
+    "'traces' who owns the failure: the caller is the service whose CLIENT span fails, the callee is the service "
+    "that is constrained or failing (a CLIENT span with no SERVER span under it never reached the callee); list "
+    "similar-named services the traces show healthy in 'not_involved'. Name only services in 'services_in_traces' "
+    "and cite only span ids from 'traces'."
 )
 
 
@@ -230,7 +235,21 @@ class ReasoningChain:
                            f"{cause.get('current_value', '')}. Next: {step['kind']} on {step.get('target')}.",
                 "attribution_agrees": True, "action": step["kind"], "target": step.get("target"),
                 "field": cause.get("field"), "to_value": cause.get("previous_value"), "evidence": ev,
-                "unknowns": att.get("gaps") or [], "confidence": att.get("confidence") or "insufficient"}
+                "unknowns": att.get("gaps") or [], "confidence": att.get("confidence") or "insufficient",
+                "owner": ReasoningChain.rules_owner(brief)}
+
+    @staticmethod
+    def rules_owner(brief: dict) -> dict | None:
+        """Deterministic owner: the first failing CLIENT span names caller and callee; same-prefix services
+        with no failing span are not involved."""
+        tr = brief.get("traces") or []
+        bad = next((t for t in tr if t["kind"] == "CLIENT" and t["status"] == "ERROR" and t["calls"]), None)
+        if bad is None:
+            return None
+        failing = {t["service"] for t in tr if t["status"] == "ERROR"} | {bad["calls"]}
+        stem = bad["calls"].split("-")[0]
+        return {"caller": bad["service"], "callee": bad["calls"], "spans": [bad["id"]],
+                "not_involved": [s for s in brief.get("services_in_traces", []) if s.startswith(stem) and s not in failing]}
 
     def status(self) -> dict:
         return {"backends": {n: {"circuit": b.state(), "failures": b.n} for n, b in self.breakers.items()},

@@ -139,3 +139,21 @@ def test_an_upload_is_mirrored_so_it_survives_losing_the_database_copy(api):
     c.post("/chaos", json={**ONCALL, "telemetry_down": ["database"]})
     worker.run(once=True)
     assert any(i["scenario_key"] == "judge-1.upload" for i in c.get("/incidents").json()["incidents"])
+
+
+def test_trace_owner_is_named_from_spans_and_checked_by_the_guardrail(api):
+    """Statement §7 job 8: caller vs constrained callee from the traces; an answer naming a service no trace
+    mentions, or citing a span that does not exist, is refused by the output guardrail."""
+    from twoleaf.core import agent
+    c, _ = api
+    iid, _ = _incident(c)
+    inc = c.get(f"/incidents/{iid}").json()
+    owner = inc["agent"]["accepted"]["owner"]
+    assert owner["caller"] != owner["callee"] and owner["spans"]
+    spans = inc["analysis"]["evidence_index"]["spans"]
+    brief = agent.trace_brief(spans)
+    assert owner["callee"] in brief["services_in_traces"] and owner["caller"] in brief["services_in_traces"]
+    ids, svcs = set(spans), set(brief["services_in_traces"])
+    assert agent.check_owner({**owner, "callee": "ledger-servise"}, ids, svcs)  # a look-alike name is refused
+    assert agent.check_owner({**owner, "spans": ["SPN-INVENTED"]}, ids, svcs)
+    assert agent.check_owner(owner, ids, svcs) is None
