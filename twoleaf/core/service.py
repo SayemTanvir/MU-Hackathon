@@ -29,9 +29,13 @@ LEVELS = ("L0", "L1", "L2", "L3")
 
 
 def _need(body: dict, *fields: str) -> None:
+    """Every named field is required text (actor, ids, keys, decisions): 123 is not an idempotency key."""
     missing = [f for f in fields if body.get(f) in (None, "")]
     if missing:
         raise Invalid(f"missing or empty field(s): {', '.join(missing)}", {"fields": missing})
+    wrong = [f for f in fields if not isinstance(body[f], str)]
+    if wrong:
+        raise Invalid(f"field(s) must be text: {', '.join(wrong)}", {"fields": wrong})
 
 
 class IncidentService:
@@ -312,6 +316,10 @@ class IncidentService:
 
     def create_plan(self, incident_id: str, body: dict) -> dict:
         _need(body, "actor")
+        edits = body.get("edits")
+        if edits is not None and not (isinstance(edits, list) and all(
+                isinstance(e, dict) and isinstance(e.get("params", {}), dict) for e in edits)):
+            raise Invalid("edits must be a list of {action_id, params}", {"field": "edits"})
         inc = self._get(incident_id)
         actor = self._role(body, "approve")
         if inc["state"] not in (L.ATTRIBUTED, L.PLANNING, L.AWAITING_APPROVAL, L.ESCALATED, L.UNATTRIBUTED):

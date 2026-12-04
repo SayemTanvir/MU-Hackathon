@@ -234,3 +234,13 @@ def test_platform_switches_take_only_well_typed_values(client):
     assert c.post("/chaos", json={**ONCALL, "telemetry_down": ["disk"]}).status_code == 422
     assert c.put("/slo", json={**ONCALL, "exclusions": [1, 2]}).status_code == 422
     assert c.post("/autonomy", json={"actor": "vee", "role": "viewer", "level": "L9"}).status_code == 422  # fields first
+
+
+def test_wrongly_typed_ids_and_plan_edits_are_422_not_500(client):
+    c = client
+    iid = incident_for(c, "A")["id"]
+    r = c.post(f"/incidents/{iid}/actions", json={**ONCALL, "action_id": "ACT-1", "idempotency_key": 123})
+    assert r.status_code == 422 and r.json()["detail"]["fields"] == ["idempotency_key"]
+    for edits in ("x", [1], [{"action_id": "ACT-1", "params": "y"}]):
+        r = c.post(f"/incidents/{iid}/plans", json={**ONCALL, "edits": edits})
+        assert r.status_code == 422 and r.json()["detail"]["field"] == "edits", edits
