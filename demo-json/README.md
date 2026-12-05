@@ -6,6 +6,8 @@
 2. Upload-এর পর **After upload** state ও user error দেখো। **After workflow** হলো test runner অনুমোদিত action, verification ও closure যেখানে সম্ভব চালানোর পরের state। `NEEDS_REVIEW` এবং `ESCALATED` সঠিক ফল হতে পারে।
 3. Upload ID-তে fixture-set নাম আছে। তাই corrected A ও original A আলাদা incident হিসেবে খোলে। Request rows, metrics, logs, traces এবং change records মূল fixture থেকে নেওয়া।
 
+আলাদা [judge challenge pack](judge-challenges/README.md)-এ ১১টি নতুন synthetic upload, expected ফল, এবং পরীক্ষার রিপোর্ট আছে।
+
 ## জাজদের জন্য ছোট পথ
 
 | কী দেখাবে | JSON | কী দেখবে |
