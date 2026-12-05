@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 660" width="1280" height="660" role="img" aria-labelledby="arch-t arch-d">
+  <title id="arch-t">TWOLEAF architecture: one request, end to end</title>
+  <desc id="arch-d">The operator console, automation and telemetry reach HAProxy, which balances two FastAPI instances. They write commands, events and outbox jobs to SQLite in one transaction. One worker claims jobs, asks the reasoning chain, passes the safety chain, then commits the fix in Git and verifies it on the simulated mesh. Prometheus scrapes both instances.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0c1510"/><stop offset=".55" stop-color="#15241c"/><stop offset="1" stop-color="#0e1813"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="760" cy="330" r="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5a9671" stop-opacity=".22"/><stop offset="1" stop-color="#5a9671" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blur" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="5"/></filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#4d6657"/>
+    </marker>
+    <clipPath id="card"><rect width="1280" height="660" rx="24"/></clipPath>
+  </defs>
+  <style>.sans{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}.scrape{stroke-dasharray:5 6;animation:scrape 1.2s linear infinite}@keyframes scrape{to{stroke-dashoffset:-22}}.still{display:none}@media (prefers-reduced-motion:reduce){.pkt,.cap{display:none}.still{display:inline}.scrape{animation:none}}</style>
+  <g clip-path="url(#card)">
+    <rect width="1280" height="660" fill="url(#bg)"/><rect width="1280" height="660" fill="url(#glow)"/>
+    <text class="sans" x="40" y="52" fill="#7db08f" font-size="13" font-weight="700" letter-spacing="3">ARCHITECTURE · ONE REQUEST, END TO END</text>
+    <text class="sans cap" x="40" y="88" fill="#eef5ef" font-size="21" font-weight="700" opacity="0"><tspan fill="#7db08f">1</tspan>  An operator approves the fix in the console<animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.0690;0.0700;1.0000" values="1;1;0;0"/></text>
+    <text class="sans cap" x="40" y="88" fill="#eef5ef" font-size="21" font-weight="700" opacity="0"><tspan fill="#7db08f">2</tspan>  HAProxy sends it to a healthy API instance<animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.0690;0.0700;0.1390;0.1400;1.0000" values="0;0;1;1;0;0"/></text>
+    <text class="sans cap" x="40" y="88" fill="#eef5ef" font-size="21" font-weight="700" opacity="0"><tspan fill="#7db08f">3</tspan>  Command, event and outbox job commit in one transaction<animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.1390;0.1400;0.2190;0.2200;1.0000" values="0;0;1;1;0;0"/></text>
+    <text class="sans cap" x="40" y="88" fill="#eef5ef" font-size="21" font-weight="700" opacity="0"><tspan fill="#7db08f">4</tspan>  The worker claims the job from the outbox<animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.2190;0.2200;0.2890;0.2900;1.0000" values="0;0;1;1;0;0"/></text>
+    <text class="sans cap" x="40" y="88" fill="#eef5ef" font-size="21" font-weight="700" opacity="0"><tspan fill="#7db08f">5</tspan>  The model proposes; code checks every answer<animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.2890;0.2900;0.3690;0.3700;1.0000" values="0;0;1;1;0;0"/></text>
+    <text class="sans cap" x="40" y="88" fill="#eef5ef" font-size="21" font-weight="700" opacity="0"><tspan fill="#7db08f">6</tspan>  Eight guards in code decide whether it may run<animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.3690;0.3700;0.4490;0.4500;1.0000" values="0;0;1;1;0;0"/></text>
+    <text class="sans cap" x="40" y="88" fill="#eef5ef" font-size="21" font-weight="700" opacity="0"><tspan fill="#7db08f">7</tspan>  The fix lands as a Git commit or a revert PR<animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.4490;0.4500;0.5290;0.5300;1.0000" values="0;0;1;1;0;0"/></text>
+    <text class="sans cap" x="40" y="88" fill="#eef5ef" font-size="21" font-weight="700" opacity="0"><tspan fill="#7db08f">8</tspan>  Replayed traffic verifies it: did users recover?<animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.5290;0.5300;0.6090;0.6100;1.0000" values="0;0;1;1;0;0"/></text>
+    <text class="sans cap" x="40" y="88" fill="#eef5ef" font-size="21" font-weight="700" opacity="0"><tspan fill="#7db08f">9</tspan>  Every step is stored as an append-only event<animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.6090;0.6100;0.7190;0.7200;1.0000" values="0;0;1;1;0;0"/></text>
+    <text class="sans cap" x="40" y="88" fill="#eef5ef" font-size="21" font-weight="700" opacity="0"><tspan fill="#7db08f">10</tspan>  Scripts take the same path, through either instance<animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.7190;0.7200;0.9790;0.9800;1.0000" values="0;0;1;1;0;0"/></text>
+    <text class="sans still" x="40" y="88" fill="#eef5ef" font-size="21" font-weight="700">Two API instances, one worker, one shared store: the model proposes, code decides</text>
+    <path d="M250 176 C 282 176, 280 246, 310 246" fill="none" stroke="#3a5144" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <path d="M250 273 L310 273" fill="none" stroke="#3a5144" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <path d="M250 370 C 282 370, 280 300, 310 300" fill="none" stroke="#3a5144" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <path d="M482 252 C 514 252, 510 192, 542 192" fill="none" stroke="#3a5144" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <path d="M482 290 C 514 290, 510 350, 542 350" fill="none" stroke="#3a5144" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <path d="M742 192 C 774 192, 770 246, 802 246" fill="none" stroke="#3a5144" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <path d="M742 350 C 774 350, 770 296, 802 296" fill="none" stroke="#3a5144" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <path d="M882 344 L882 430" fill="none" stroke="#3a5144" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <path d="M922 430 L922 344" fill="none" stroke="#3a5144" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <path d="M1002 452 C 1030 452, 1022 164, 1050 164" fill="none" stroke="#3a5144" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <path d="M1002 476 C 1030 476, 1022 285, 1050 285" fill="none" stroke="#3a5144" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <path d="M1250 300 C 1272 316, 1272 384, 1250 399" fill="none" stroke="#3a5144" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <path d="M1250 310 C 1278 340, 1278 486, 1250 506" fill="none" stroke="#3a5144" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <path d="M250 176 C 282 176, 280 246, 310 246" fill="none" stroke="#9fcaa9" stroke-width="2.4" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.1100;0.1500;1.0000" values="1;1;0;0"/></path>
+    <path d="M482 252 C 514 252, 510 192, 542 192" fill="none" stroke="#9fcaa9" stroke-width="2.4" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.0690;0.0700;0.1800;0.2200;1.0000" values="0;0;1;1;0;0"/></path>
+    <path d="M742 192 C 774 192, 770 246, 802 246" fill="none" stroke="#9fcaa9" stroke-width="2.4" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.1390;0.1400;0.2600;0.3000;1.0000" values="0;0;1;1;0;0"/></path>
+    <path d="M882 344 L882 430" fill="none" stroke="#9fcaa9" stroke-width="2.4" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.2190;0.2200;0.3300;0.3700;1.0000" values="0;0;1;1;0;0"/></path>
+    <path d="M1002 452 C 1030 452, 1022 164, 1050 164" fill="none" stroke="#9fcaa9" stroke-width="2.4" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.2890;0.2900;0.4100;0.4500;1.0000" values="0;0;1;1;0;0"/></path>
+    <path d="M1002 476 C 1030 476, 1022 285, 1050 285" fill="none" stroke="#9fcaa9" stroke-width="2.4" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.3690;0.3700;0.4900;0.5300;1.0000" values="0;0;1;1;0;0"/></path>
+    <path d="M1250 300 C 1272 316, 1272 384, 1250 399" fill="none" stroke="#9fcaa9" stroke-width="2.4" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.4490;0.4500;0.5700;0.6100;1.0000" values="0;0;1;1;0;0"/></path>
+    <path d="M1250 310 C 1278 340, 1278 486, 1250 506" fill="none" stroke="#9fcaa9" stroke-width="2.4" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.5290;0.5300;0.6500;0.6900;1.0000" values="0;0;1;1;0;0"/></path>
+    <path d="M922 430 L922 344" fill="none" stroke="#9fcaa9" stroke-width="2.4" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.6090;0.6100;0.7300;0.7700;1.0000" values="0;0;1;1;0;0"/></path>
+    <path d="M250 273 L310 273" fill="none" stroke="#9fcaa9" stroke-width="2.4" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.7190;0.7200;0.8400;0.8800;1.0000" values="0;0;1;1;0;0"/></path>
+    <path d="M482 290 C 514 290, 510 350, 542 350" fill="none" stroke="#9fcaa9" stroke-width="2.4" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.7990;0.8000;0.9100;0.9500;1.0000" values="0;0;1;1;0;0"/></path>
+    <path d="M742 350 C 774 350, 770 296, 802 296" fill="none" stroke="#9fcaa9" stroke-width="2.4" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.8690;0.8700;0.9800;1.0000" values="0;0;1;1;0"/></path>
+    <rect x="40" y="136" width="210" height="80" rx="14" fill="#14211a" stroke="#3f5749" stroke-width="1.4"/>
+    <rect x="54" y="136" width="34" height="3" rx="1.5" fill="#c0d3df"/>
+    <rect x="37" y="133" width="216" height="86" rx="16" fill="none" stroke="#9fcaa9" stroke-width="2" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.0001;0.0300;0.0310;1.0000" values="1;0;1;0;0"/></rect>
+    <text class="sans" x="56" y="166" fill="#eef5ef" font-size="15" font-weight="700">Operator console</text>
+    <text class="sans" x="56" y="188" fill="#a3b2a8" font-size="12.5">React 19 · Vite · Tailwind v4</text>
+    <rect x="40" y="240" width="210" height="66" rx="14" fill="#14211a" stroke="#3f5749" stroke-width="1.4"/>
+    <rect x="54" y="240" width="34" height="3" rx="1.5" fill="#c0d3df"/>
+    <rect x="37" y="237" width="216" height="72" rx="16" fill="none" stroke="#9fcaa9" stroke-width="2" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.7190;0.7200;0.7500;0.7510;1.0000" values="0;0;1;1;0;0"/></rect>
+    <text class="sans" x="56" y="270" fill="#eef5ef" font-size="15" font-weight="700">Automation</text>
+    <text class="sans" x="56" y="292" fill="#a3b2a8" font-size="12.5">REST · role: automation</text>
+    <rect x="40" y="330" width="210" height="80" rx="14" fill="#14211a" stroke="#3f5749" stroke-width="1.4"/>
+    <rect x="54" y="330" width="34" height="3" rx="1.5" fill="#c0d3df"/>
+    <text class="sans" x="56" y="360" fill="#eef5ef" font-size="15" font-weight="700">Telemetry</text>
+    <text class="sans" x="56" y="382" fill="#a3b2a8" font-size="12.5">statement fixtures, uploads</text>
+    <text class="sans" x="56" y="400" fill="#a3b2a8" font-size="12.5">two independent copies</text>
+    <rect x="310" y="206" width="172" height="130" rx="14" fill="#14211a" stroke="#3f5749" stroke-width="1.4"/>
+    <rect x="324" y="206" width="34" height="3" rx="1.5" fill="#c0d3df"/>
+    <rect x="307" y="203" width="178" height="136" rx="16" fill="none" stroke="#9fcaa9" stroke-width="2" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.0590;0.0600;0.1200;0.1210;0.7890;0.7900;0.8500;0.8510;1.0000" values="0;0;1;1;0;0;1;1;0;0"/></rect>
+    <text class="sans" x="326" y="236" fill="#eef5ef" font-size="15" font-weight="700">HAProxy :8080</text>
+    <text class="sans" x="326" y="258" fill="#a3b2a8" font-size="12.5">active /readyz checks</text>
+    <text class="sans" x="326" y="276" fill="#a3b2a8" font-size="12.5">retry + redispatch</text>
+    <rect x="542" y="146" width="200" height="92" rx="14" fill="#14211a" stroke="#3f5749" stroke-width="1.4"/>
+    <rect x="556" y="146" width="34" height="3" rx="1.5" fill="#7db08f"/>
+    <rect x="539" y="143" width="206" height="98" rx="16" fill="none" stroke="#9fcaa9" stroke-width="2" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.1290;0.1300;0.1900;0.1910;1.0000" values="0;0;1;1;0;0"/></rect>
+    <text class="sans" x="558" y="176" fill="#eef5ef" font-size="15" font-weight="700">API-1 :8001</text>
+    <text class="sans" x="558" y="198" fill="#a3b2a8" font-size="12.5">FastAPI</text>
+    <text class="sans" x="558" y="216" fill="#a3b2a8" font-size="12.5">IncidentService</text>
+    <rect x="542" y="304" width="200" height="92" rx="14" fill="#14211a" stroke="#3f5749" stroke-width="1.4"/>
+    <rect x="556" y="304" width="34" height="3" rx="1.5" fill="#7db08f"/>
+    <rect x="539" y="301" width="206" height="98" rx="16" fill="none" stroke="#9fcaa9" stroke-width="2" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.8590;0.8600;0.9200;0.9210;1.0000" values="0;0;1;1;0;0"/></rect>
+    <text class="sans" x="558" y="334" fill="#eef5ef" font-size="15" font-weight="700">API-2 :8002</text>
+    <text class="sans" x="558" y="356" fill="#a3b2a8" font-size="12.5">FastAPI</text>
+    <text class="sans" x="558" y="374" fill="#a3b2a8" font-size="12.5">IncidentService</text>
+    <path d="M802 210 C 802 192, 1002 192, 1002 210 L1002 332 C 1002 350, 802 350, 802 332 Z" fill="#14211a" stroke="#4a6253" stroke-width="1.4"/>
+    <path d="M802 210 C 802 228, 1002 228, 1002 210" fill="none" stroke="#4a6253" stroke-width="1.4"/>
+    <rect x="798" y="190" width="208" height="160" rx="18" fill="none" stroke="#9fcaa9" stroke-width="2" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.2090;0.2100;0.2700;0.2710;0.6790;0.6800;0.7400;0.7410;0.9290;0.9300;0.9900;0.9910;1.0000" values="0;0;1;1;0;0;1;1;0;0;1;1;0;0"/></rect>
+    <text class="sans" x="818" y="246" fill="#eef5ef" font-size="15" font-weight="700">SQLite (WAL)</text>
+    <text class="sans" x="818" y="268" fill="#a3b2a8" font-size="12.5">events · projection</text>
+    <text class="sans" x="818" y="286" fill="#a3b2a8" font-size="12.5">outbox · idempotency keys</text>
+    <text class="sans" x="818" y="304" fill="#a3b2a8" font-size="12.5">settings · observations</text>
+    <rect x="802" y="430" width="200" height="92" rx="14" fill="#14211a" stroke="#3f5749" stroke-width="1.4"/>
+    <rect x="816" y="430" width="34" height="3" rx="1.5" fill="#7db08f"/>
+    <rect x="799" y="427" width="206" height="98" rx="16" fill="none" stroke="#9fcaa9" stroke-width="2" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.2790;0.2800;0.3400;0.3410;0.3690;0.3700;0.4000;0.4010;0.6090;0.6100;0.6400;0.6410;1.0000" values="0;0;1;1;0;0;1;1;0;0;1;1;0;0"/></rect>
+    <text class="sans" x="818" y="460" fill="#eef5ef" font-size="15" font-weight="700">Worker</text>
+    <text class="sans" x="818" y="482" fill="#a3b2a8" font-size="12.5">claims outbox jobs:</text>
+    <text class="sans" x="818" y="500" fill="#a3b2a8" font-size="12.5">analyze · execute · verify</text>
+    <rect x="1050" y="112" width="200" height="104" rx="14" fill="#14211a" stroke="#3f5749" stroke-width="1.4"/>
+    <rect x="1064" y="112" width="34" height="3" rx="1.5" fill="#cf8f7e"/>
+    <rect x="1047" y="109" width="206" height="110" rx="16" fill="none" stroke="#9fcaa9" stroke-width="2" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.3590;0.3600;0.4200;0.4210;1.0000" values="0;0;1;1;0;0"/></rect>
+    <text class="sans" x="1066" y="142" fill="#eef5ef" font-size="15" font-weight="700">Reasoning chain</text>
+    <text class="sans" x="1066" y="164" fill="#a3b2a8" font-size="12.5">TWOLEAF-LM → Ollama</text>
+    <text class="sans" x="1066" y="182" fill="#a3b2a8" font-size="12.5">API → base model</text>
+    <text class="sans" x="1066" y="200" fill="#a3b2a8" font-size="12.5">rules floor · all checked</text>
+    <rect x="1050" y="240" width="200" height="90" rx="14" fill="#14211a" stroke="#3f5749" stroke-width="1.4"/>
+    <rect x="1064" y="240" width="34" height="3" rx="1.5" fill="#d4a85c"/>
+    <rect x="1047" y="237" width="206" height="96" rx="16" fill="none" stroke="#9fcaa9" stroke-width="2" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.4390;0.4400;0.5000;0.5010;0.5290;0.5300;0.5600;0.5610;1.0000" values="0;0;1;1;0;0;1;1;0;0"/></rect>
+    <text class="sans" x="1066" y="270" fill="#eef5ef" font-size="15" font-weight="700">Safety chain</text>
+    <text class="sans" x="1066" y="292" fill="#a3b2a8" font-size="12.5">eight guards in code</text>
+    <text class="sans" x="1066" y="310" fill="#a3b2a8" font-size="12.5">approvals · budgets</text>
+    <rect x="1050" y="354" width="200" height="90" rx="14" fill="#14211a" stroke="#3f5749" stroke-width="1.4"/>
+    <rect x="1064" y="354" width="34" height="3" rx="1.5" fill="#7db08f"/>
+    <rect x="1047" y="351" width="206" height="96" rx="16" fill="none" stroke="#9fcaa9" stroke-width="2" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.5190;0.5200;0.5800;0.5810;1.0000" values="0;0;1;1;0;0"/></rect>
+    <text class="sans" x="1066" y="384" fill="#eef5ef" font-size="15" font-weight="700">Git remediation</text>
+    <text class="sans" x="1066" y="406" fill="#a3b2a8" font-size="12.5">commit · revert PR</text>
+    <text class="sans" x="1066" y="424" fill="#a3b2a8" font-size="12.5">CI check → merge</text>
+    <rect x="1050" y="468" width="200" height="76" rx="14" fill="#14211a" stroke="#3f5749" stroke-width="1.4"/>
+    <rect x="1064" y="468" width="34" height="3" rx="1.5" fill="#7db08f"/>
+    <rect x="1047" y="465" width="206" height="82" rx="16" fill="none" stroke="#9fcaa9" stroke-width="2" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" keyTimes="0.0000;0.5990;0.6000;0.6600;0.6610;1.0000" values="0;0;1;1;0;0"/></rect>
+    <text class="sans" x="1066" y="498" fill="#eef5ef" font-size="15" font-weight="700">Mesh (simulated)</text>
+    <text class="sans" x="1066" y="520" fill="#a3b2a8" font-size="12.5">apply · verify from traffic</text>
+    <rect x="310" y="578" width="940" height="52" rx="14" fill="#101b15" stroke="#3f5749" stroke-width="1.4" stroke-dasharray="2 0"/>
+    <text class="sans" x="328" y="609" fill="#c9d2c6" font-size="14" font-weight="700">Prometheus · Grafana · Loki · Tempo · OTel Collector</text>
+    <text class="mono" x="1232" y="609" fill="#7f8f85" font-size="12" text-anchor="end">Docker · scrapes GET /metrics on both instances</text>
+    <path class="scrape" d="M642 578 L642 396" fill="none" stroke="#c0d3df" stroke-opacity=".35" stroke-width="1.4"/>
+    <path class="scrape" d="M766 578 L766 224 L742 224" fill="none" stroke="#c0d3df" stroke-opacity=".35" stroke-width="1.4"/>
+    <g class="pkt" opacity="0"><circle r="10" fill="#bfe3c8" opacity=".75" filter="url(#blur)"/><circle r="5" fill="#ffffff"/><animateMotion dur="16.0s" repeatCount="indefinite" calcMode="linear" path="M250 176 C 282 176, 280 246, 310 246" keyTimes="0;0.0700;1" keyPoints="0;1;1"/><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.0700;0.0705;1.0000" values="1;1;0;0"/></g>
+    <g class="pkt" opacity="0"><circle r="10" fill="#bfe3c8" opacity=".75" filter="url(#blur)"/><circle r="5" fill="#ffffff"/><animateMotion dur="16.0s" repeatCount="indefinite" calcMode="linear" path="M482 252 C 514 252, 510 192, 542 192" keyTimes="0;0.0700;0.1400;1" keyPoints="0;0;1;1"/><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.0695;0.0700;0.1400;0.1405;1.0000" values="0;0;1;1;0;0"/></g>
+    <g class="pkt" opacity="0"><circle r="10" fill="#bfe3c8" opacity=".75" filter="url(#blur)"/><circle r="5" fill="#ffffff"/><animateMotion dur="16.0s" repeatCount="indefinite" calcMode="linear" path="M742 192 C 774 192, 770 246, 802 246" keyTimes="0;0.1400;0.2200;1" keyPoints="0;0;1;1"/><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.1395;0.1400;0.2200;0.2205;1.0000" values="0;0;1;1;0;0"/></g>
+    <g class="pkt" opacity="0"><circle r="10" fill="#bfe3c8" opacity=".75" filter="url(#blur)"/><circle r="5" fill="#ffffff"/><animateMotion dur="16.0s" repeatCount="indefinite" calcMode="linear" path="M882 344 L882 430" keyTimes="0;0.2200;0.2900;1" keyPoints="0;0;1;1"/><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.2195;0.2200;0.2900;0.2905;1.0000" values="0;0;1;1;0;0"/></g>
+    <g class="pkt" opacity="0"><circle r="10" fill="#bfe3c8" opacity=".75" filter="url(#blur)"/><circle r="5" fill="#ffffff"/><animateMotion dur="16.0s" repeatCount="indefinite" calcMode="linear" path="M1002 452 C 1030 452, 1022 164, 1050 164" keyTimes="0;0.2900;0.3700;1" keyPoints="0;0;1;1"/><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.2895;0.2900;0.3700;0.3705;1.0000" values="0;0;1;1;0;0"/></g>
+    <g class="pkt" opacity="0"><circle r="10" fill="#bfe3c8" opacity=".75" filter="url(#blur)"/><circle r="5" fill="#ffffff"/><animateMotion dur="16.0s" repeatCount="indefinite" calcMode="linear" path="M1002 476 C 1030 476, 1022 285, 1050 285" keyTimes="0;0.3700;0.4500;1" keyPoints="0;0;1;1"/><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.3695;0.3700;0.4500;0.4505;1.0000" values="0;0;1;1;0;0"/></g>
+    <g class="pkt" opacity="0"><circle r="10" fill="#bfe3c8" opacity=".75" filter="url(#blur)"/><circle r="5" fill="#ffffff"/><animateMotion dur="16.0s" repeatCount="indefinite" calcMode="linear" path="M1250 300 C 1272 316, 1272 384, 1250 399" keyTimes="0;0.4500;0.5300;1" keyPoints="0;0;1;1"/><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.4495;0.4500;0.5300;0.5305;1.0000" values="0;0;1;1;0;0"/></g>
+    <g class="pkt" opacity="0"><circle r="10" fill="#bfe3c8" opacity=".75" filter="url(#blur)"/><circle r="5" fill="#ffffff"/><animateMotion dur="16.0s" repeatCount="indefinite" calcMode="linear" path="M1250 310 C 1278 340, 1278 486, 1250 506" keyTimes="0;0.5300;0.6100;1" keyPoints="0;0;1;1"/><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.5295;0.5300;0.6100;0.6105;1.0000" values="0;0;1;1;0;0"/></g>
+    <g class="pkt" opacity="0"><circle r="10" fill="#bfe3c8" opacity=".75" filter="url(#blur)"/><circle r="5" fill="#ffffff"/><animateMotion dur="16.0s" repeatCount="indefinite" calcMode="linear" path="M922 430 L922 344" keyTimes="0;0.6100;0.6900;1" keyPoints="0;0;1;1"/><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.6095;0.6100;0.6900;0.6905;1.0000" values="0;0;1;1;0;0"/></g>
+    <g class="pkt" opacity="0"><circle r="10" fill="#bfe3c8" opacity=".75" filter="url(#blur)"/><circle r="5" fill="#ffffff"/><animateMotion dur="16.0s" repeatCount="indefinite" calcMode="linear" path="M250 273 L310 273" keyTimes="0;0.7200;0.8000;1" keyPoints="0;0;1;1"/><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.7195;0.7200;0.8000;0.8005;1.0000" values="0;0;1;1;0;0"/></g>
+    <g class="pkt" opacity="0"><circle r="10" fill="#bfe3c8" opacity=".75" filter="url(#blur)"/><circle r="5" fill="#ffffff"/><animateMotion dur="16.0s" repeatCount="indefinite" calcMode="linear" path="M482 290 C 514 290, 510 350, 542 350" keyTimes="0;0.8000;0.8700;1" keyPoints="0;0;1;1"/><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.7995;0.8000;0.8700;0.8705;1.0000" values="0;0;1;1;0;0"/></g>
+    <g class="pkt" opacity="0"><circle r="10" fill="#bfe3c8" opacity=".75" filter="url(#blur)"/><circle r="5" fill="#ffffff"/><animateMotion dur="16.0s" repeatCount="indefinite" calcMode="linear" path="M742 350 C 774 350, 770 296, 802 296" keyTimes="0;0.8700;0.9400;1" keyPoints="0;0;1;1"/><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.8695;0.8700;0.9400;0.9405;1.0000" values="0;0;1;1;0;0"/></g>
+  </g>
+</svg>

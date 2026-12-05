@@ -29,3 +29,15 @@ web/dist/
 !.claude/skills/
 !.claude/skills/**
 web/.samples/
+# local working notes and editor/agent folders (kept on disk, not published)
+/AGENTS.md
+/CLAUDE.md
+/.agents/
+/.vscode/
+/docs/PLAN.md
+/docs/PROGRESS.md
+/docs/HANDOFF-UI.md
+/docs/CHECKPOINT1.md
+/docs/prompts/
+/docs/*-bn.html
+/docs/plan-explainer.html

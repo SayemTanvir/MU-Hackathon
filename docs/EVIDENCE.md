@@ -212,7 +212,7 @@ Held-out accuracy (wordings never seen in training). `ok` = right label, `guarde
 
 ## 8b. Engineering skills and end-to-end tooling (implemented)
 
-- Project skills in `.claude/skills/`: `twoleaf-frontend`, `twoleaf-backend`, `twoleaf-verify-all-cases` (`scripts/run_all_cases.py`), and `twoleaf-release` (`scripts/rolling_release.py`), alongside user-level design/workflow skills (`ui-ux-pro-max`, `impeccable`, `agy-customizations`, `superpowers:*`).
+- Project skills in `.claude/skills/`: `twoleaf-frontend`, `twoleaf-backend`, `twoleaf-verify-all-cases` (`scripts/run_all_cases.py`), and `twoleaf-release` (`scripts/rolling_release.py`).
 
 ## 9. Proposed, not built
 

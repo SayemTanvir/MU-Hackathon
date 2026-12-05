@@ -1,4 +1,4 @@
-"""Hexagonal rule (AGENTS.md §3): twoleaf/core imports only the stdlib and itself."""
+"""Hexagonal rule: twoleaf/core imports only the stdlib and itself."""
 
 import ast
 import sys

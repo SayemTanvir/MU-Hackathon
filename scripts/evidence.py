@@ -375,8 +375,7 @@ def report(r: dict, raw: Path) -> str:
           for a in r["ai"]["rows"]]
     L += ["", "## 8b. Engineering skills and end-to-end tooling (implemented)", "",
           ("- Project skills in `.claude/skills/`: `twoleaf-frontend`, `twoleaf-backend`, `twoleaf-verify-all-cases` "
-           "(`scripts/run_all_cases.py`), and `twoleaf-release` (`scripts/rolling_release.py`), alongside user-level "
-           "design/workflow skills (`ui-ux-pro-max`, `impeccable`, `agy-customizations`, `superpowers:*`).")]
+           "(`scripts/run_all_cases.py`), and `twoleaf-release` (`scripts/rolling_release.py`).")]
     L += ["", "## 9. Proposed, not built", "",
           "- A live telemetry path (Prometheus / OTLP) as a third source; today both paths hold supplied fixtures.", ("- The rollback of TWOLEAF itself runs through the release script, not through the platform's own R5 "
            "remediation path (14A asks for the same path)."),

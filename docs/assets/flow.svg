@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" role="img" aria-labelledby="flow-t flow-d">
+  <title id="flow-t">How an incident flows through TWOLEAF</title>
+  <desc id="flow-d">Nine stages: observe, correlate, attribute, blast radius, plan, safety chain, approve, execute, verify. The model reads and proposes during analysis; eight guards in code decide whether a fix may run.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0c1510"/><stop offset=".55" stop-color="#15241c"/><stop offset="1" stop-color="#0e1813"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="640" cy="200" r="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5a9671" stop-opacity=".22"/><stop offset="1" stop-color="#5a9671" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blur" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="5"/></filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#4d6657"/>
+    </marker>
+    <clipPath id="card"><rect width="1280" height="400" rx="24"/></clipPath>
+  </defs>
+  <style>.sans{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}.tok{animation:tok 13.0s linear infinite}@keyframes tok{0%{transform:translateX(0);opacity:1}78.00%{transform:translateX(1088px);opacity:1}83.00%,100%{transform:translateX(1088px);opacity:0}}.bar{stroke-dasharray:1;animation:bar 13.0s linear infinite}@keyframes bar{0%{stroke-dashoffset:1;opacity:1}78.00%{stroke-dashoffset:0;opacity:1}92%{stroke-dashoffset:0;opacity:1}97%,100%{stroke-dashoffset:0;opacity:0}}.n0{animation:n0 13.0s linear infinite}@keyframes n0{0%{fill:#16251d;stroke:#3d5446}0.00%{fill:#16251d;stroke:#3d5446}0.00%{fill:#7db08f;stroke:#e8f2e8}4.00%{fill:#2f6345;stroke:#7db08f}93%{fill:#2f6345;stroke:#7db08f}97%,100%{fill:#16251d;stroke:#3d5446}}.r0{transform-box:fill-box;transform-origin:center;opacity:0;animation:r0 13.0s ease-out infinite}@keyframes r0{0%,0.00%{opacity:0;transform:scale(1)}0.00%{opacity:.9;transform:scale(1)}6.00%{opacity:0;transform:scale(2.1)}100%{opacity:0}}.t0{animation:t0 13.0s linear infinite}@keyframes t0{0%,0.00%{fill:#8c9a91}0.00%{fill:#ffffff}4.00%,93%{fill:#eef5ef}97%,100%{fill:#8c9a91}}.n1{animation:n1 13.0s linear infinite}@keyframes n1{0%{fill:#16251d;stroke:#3d5446}9.55%{fill:#16251d;stroke:#3d5446}9.75%{fill:#7db08f;stroke:#e8f2e8}13.75%{fill:#2f6345;stroke:#7db08f}93%{fill:#2f6345;stroke:#7db08f}97%,100%{fill:#16251d;stroke:#3d5446}}.r1{transform-box:fill-box;transform-origin:center;opacity:0;animation:r1 13.0s ease-out infinite}@keyframes r1{0%,9.55%{opacity:0;transform:scale(1)}9.75%{opacity:.9;transform:scale(1)}15.75%{opacity:0;transform:scale(2.1)}100%{opacity:0}}.t1{animation:t1 13.0s linear infinite}@keyframes t1{0%,9.55%{fill:#8c9a91}9.75%{fill:#ffffff}13.75%,93%{fill:#eef5ef}97%,100%{fill:#8c9a91}}.n2{animation:n2 13.0s linear infinite}@keyframes n2{0%{fill:#16251d;stroke:#3d5446}19.30%{fill:#16251d;stroke:#3d5446}19.50%{fill:#7db08f;stroke:#e8f2e8}23.50%{fill:#2f6345;stroke:#7db08f}93%{fill:#2f6345;stroke:#7db08f}97%,100%{fill:#16251d;stroke:#3d5446}}.r2{transform-box:fill-box;transform-origin:center;opacity:0;animation:r2 13.0s ease-out infinite}@keyframes r2{0%,19.30%{opacity:0;transform:scale(1)}19.50%{opacity:.9;transform:scale(1)}25.50%{opacity:0;transform:scale(2.1)}100%{opacity:0}}.t2{animation:t2 13.0s linear infinite}@keyframes t2{0%,19.30%{fill:#8c9a91}19.50%{fill:#ffffff}23.50%,93%{fill:#eef5ef}97%,100%{fill:#8c9a91}}.n3{animation:n3 13.0s linear infinite}@keyframes n3{0%{fill:#16251d;stroke:#3d5446}29.05%{fill:#16251d;stroke:#3d5446}29.25%{fill:#7db08f;stroke:#e8f2e8}33.25%{fill:#2f6345;stroke:#7db08f}93%{fill:#2f6345;stroke:#7db08f}97%,100%{fill:#16251d;stroke:#3d5446}}.r3{transform-box:fill-box;transform-origin:center;opacity:0;animation:r3 13.0s ease-out infinite}@keyframes r3{0%,29.05%{opacity:0;transform:scale(1)}29.25%{opacity:.9;transform:scale(1)}35.25%{opacity:0;transform:scale(2.1)}100%{opacity:0}}.t3{animation:t3 13.0s linear infinite}@keyframes t3{0%,29.05%{fill:#8c9a91}29.25%{fill:#ffffff}33.25%,93%{fill:#eef5ef}97%,100%{fill:#8c9a91}}.n4{animation:n4 13.0s linear infinite}@keyframes n4{0%{fill:#16251d;stroke:#3d5446}38.80%{fill:#16251d;stroke:#3d5446}39.00%{fill:#7db08f;stroke:#e8f2e8}43.00%{fill:#2f6345;stroke:#7db08f}93%{fill:#2f6345;stroke:#7db08f}97%,100%{fill:#16251d;stroke:#3d5446}}.r4{transform-box:fill-box;transform-origin:center;opacity:0;animation:r4 13.0s ease-out infinite}@keyframes r4{0%,38.80%{opacity:0;transform:scale(1)}39.00%{opacity:.9;transform:scale(1)}45.00%{opacity:0;transform:scale(2.1)}100%{opacity:0}}.t4{animation:t4 13.0s linear infinite}@keyframes t4{0%,38.80%{fill:#8c9a91}39.00%{fill:#ffffff}43.00%,93%{fill:#eef5ef}97%,100%{fill:#8c9a91}}.n5{animation:n5 13.0s linear infinite}@keyframes n5{0%{fill:#16251d;stroke:#3d5446}48.55%{fill:#16251d;stroke:#3d5446}48.75%{fill:#7db08f;stroke:#e8f2e8}52.75%{fill:#2f6345;stroke:#7db08f}93%{fill:#2f6345;stroke:#7db08f}97%,100%{fill:#16251d;stroke:#3d5446}}.r5{transform-box:fill-box;transform-origin:center;opacity:0;animation:r5 13.0s ease-out infinite}@keyframes r5{0%,48.55%{opacity:0;transform:scale(1)}48.75%{opacity:.9;transform:scale(1)}54.75%{opacity:0;transform:scale(2.1)}100%{opacity:0}}.t5{animation:t5 13.0s linear infinite}@keyframes t5{0%,48.55%{fill:#8c9a91}48.75%{fill:#ffffff}52.75%,93%{fill:#eef5ef}97%,100%{fill:#8c9a91}}.n6{animation:n6 13.0s linear infinite}@keyframes n6{0%{fill:#16251d;stroke:#3d5446}58.30%{fill:#16251d;stroke:#3d5446}58.50%{fill:#7db08f;stroke:#e8f2e8}62.50%{fill:#2f6345;stroke:#7db08f}93%{fill:#2f6345;stroke:#7db08f}97%,100%{fill:#16251d;stroke:#3d5446}}.r6{transform-box:fill-box;transform-origin:center;opacity:0;animation:r6 13.0s ease-out infinite}@keyframes r6{0%,58.30%{opacity:0;transform:scale(1)}58.50%{opacity:.9;transform:scale(1)}64.50%{opacity:0;transform:scale(2.1)}100%{opacity:0}}.t6{animation:t6 13.0s linear infinite}@keyframes t6{0%,58.30%{fill:#8c9a91}58.50%{fill:#ffffff}62.50%,93%{fill:#eef5ef}97%,100%{fill:#8c9a91}}.n7{animation:n7 13.0s linear infinite}@keyframes n7{0%{fill:#16251d;stroke:#3d5446}68.05%{fill:#16251d;stroke:#3d5446}68.25%{fill:#7db08f;stroke:#e8f2e8}72.25%{fill:#2f6345;stroke:#7db08f}93%{fill:#2f6345;stroke:#7db08f}97%,100%{fill:#16251d;stroke:#3d5446}}.r7{transform-box:fill-box;transform-origin:center;opacity:0;animation:r7 13.0s ease-out infinite}@keyframes r7{0%,68.05%{opacity:0;transform:scale(1)}68.25%{opacity:.9;transform:scale(1)}74.25%{opacity:0;transform:scale(2.1)}100%{opacity:0}}.t7{animation:t7 13.0s linear infinite}@keyframes t7{0%,68.05%{fill:#8c9a91}68.25%{fill:#ffffff}72.25%,93%{fill:#eef5ef}97%,100%{fill:#8c9a91}}.n8{animation:n8 13.0s linear infinite}@keyframes n8{0%{fill:#16251d;stroke:#3d5446}77.80%{fill:#16251d;stroke:#3d5446}78.00%{fill:#7db08f;stroke:#e8f2e8}82.00%{fill:#2f6345;stroke:#7db08f}93%{fill:#2f6345;stroke:#7db08f}97%,100%{fill:#16251d;stroke:#3d5446}}.r8{transform-box:fill-box;transform-origin:center;opacity:0;animation:r8 13.0s ease-out infinite}@keyframes r8{0%,77.80%{opacity:0;transform:scale(1)}78.00%{opacity:.9;transform:scale(1)}84.00%{opacity:0;transform:scale(2.1)}100%{opacity:0}}.t8{animation:t8 13.0s linear infinite}@keyframes t8{0%,77.80%{fill:#8c9a91}78.00%{fill:#ffffff}82.00%,93%{fill:#eef5ef}97%,100%{fill:#8c9a91}}.g0{animation:g0 13.0s linear infinite}@keyframes g0{0%,45.65%{fill:#24372c}45.75%{fill:#7db08f}93%{fill:#7db08f}97%,100%{fill:#24372c}}.g1{animation:g1 13.0s linear infinite}@keyframes g1{0%,46.25%{fill:#24372c}46.35%{fill:#7db08f}93%{fill:#7db08f}97%,100%{fill:#24372c}}.g2{animation:g2 13.0s linear infinite}@keyframes g2{0%,46.85%{fill:#24372c}46.95%{fill:#7db08f}93%{fill:#7db08f}97%,100%{fill:#24372c}}.g3{animation:g3 13.0s linear infinite}@keyframes g3{0%,47.45%{fill:#24372c}47.55%{fill:#7db08f}93%{fill:#7db08f}97%,100%{fill:#24372c}}.g4{animation:g4 13.0s linear infinite}@keyframes g4{0%,48.05%{fill:#24372c}48.15%{fill:#7db08f}93%{fill:#7db08f}97%,100%{fill:#24372c}}.g5{animation:g5 13.0s linear infinite}@keyframes g5{0%,48.65%{fill:#24372c}48.75%{fill:#7db08f}93%{fill:#7db08f}97%,100%{fill:#24372c}}.g6{animation:g6 13.0s linear infinite}@keyframes g6{0%,49.25%{fill:#24372c}49.35%{fill:#7db08f}93%{fill:#7db08f}97%,100%{fill:#24372c}}.g7{animation:g7 13.0s linear infinite}@keyframes g7{0%,49.85%{fill:#24372c}49.95%{fill:#d4a85c}58.50%{fill:#d4a85c}59.50%{fill:#7db08f}93%{fill:#7db08f}97%,100%{fill:#24372c}}.held{opacity:0;animation:held 13.0s linear infinite}@keyframes held{0%,50.25%{opacity:0}50.75%,58.50%{opacity:1}59.50%,100%{opacity:0}}@media (prefers-reduced-motion:reduce){*{animation:none!important}.tok,.held{display:none}}</style>
+  <g clip-path="url(#card)">
+    <rect width="1280" height="400" fill="url(#bg)"/><rect width="1280" height="400" fill="url(#glow)"/>
+    <text class="sans" x="48" y="54" fill="#7db08f" font-size="13" font-weight="700" letter-spacing="3">HOW AN INCIDENT FLOWS</text>
+    <text class="sans" x="48" y="84" fill="#eef5ef" font-size="22" font-weight="700">From the first failing request to a verified, closed incident</text>
+    <path d="M56.0 138 L56.0 128 L680.0 128 L680.0 138" fill="none" stroke="#c0d3df" stroke-opacity=".55" stroke-width="1.5"/>
+    <text class="sans" x="368.0" y="118" fill="#c0d3df" font-size="12.5" font-weight="700" letter-spacing="1.5" text-anchor="middle">ANALYSIS · the model reads, code measures</text>
+    <path d="M736.0 138 L736.0 128 L1224.0 128 L1224.0 138" fill="none" stroke="#d4a85c" stroke-opacity=".55" stroke-width="1.5"/>
+    <text class="sans" x="980.0" y="118" fill="#d4a85c" font-size="12.5" font-weight="700" letter-spacing="1.5" text-anchor="middle">ACTION · code decides, a human approves</text>
+    <line x1="96" y1="214" x2="1184" y2="214" stroke="#24372c" stroke-width="4" stroke-linecap="round"/>
+    <path class="bar" pathLength="1" d="M96 214 L1184 214" stroke="#5a9671" stroke-width="4" stroke-linecap="round"/>
+    <rect class="g0" x="722.0" y="160" width="10" height="10" rx="2.5" fill="#24372c"/>
+    <rect class="g1" x="736.0" y="160" width="10" height="10" rx="2.5" fill="#24372c"/>
+    <rect class="g2" x="750.0" y="160" width="10" height="10" rx="2.5" fill="#24372c"/>
+    <rect class="g3" x="764.0" y="160" width="10" height="10" rx="2.5" fill="#24372c"/>
+    <rect class="g4" x="778.0" y="160" width="10" height="10" rx="2.5" fill="#24372c"/>
+    <rect class="g5" x="792.0" y="160" width="10" height="10" rx="2.5" fill="#24372c"/>
+    <rect class="g6" x="806.0" y="160" width="10" height="10" rx="2.5" fill="#24372c"/>
+    <rect class="g7" x="820.0" y="160" width="10" height="10" rx="2.5" fill="#24372c"/>
+    <text class="mono held" x="842.0" y="169" fill="#d4a85c" font-size="11">held for approval</text>
+    <circle class="r0" cx="96.0" cy="214" r="22" fill="none" stroke="#9fcaa9" stroke-width="2"/>
+    <circle class="n0" cx="96.0" cy="214" r="22" fill="#16251d" stroke="#3d5446" stroke-width="2"/>
+    <text class="mono t0" x="96.0" y="219" fill="#8c9a91" font-size="14" font-weight="700" text-anchor="middle">1</text>
+    <text class="sans" x="96.0" y="272" fill="#eef5ef" font-size="15" font-weight="700" text-anchor="middle">Observe</text>
+    <text class="sans" x="96.0" y="294" fill="#a3b2a8" font-size="12.5" text-anchor="middle">user-visible SLI,</text>
+    <text class="sans" x="96.0" y="311" fill="#a3b2a8" font-size="12.5" text-anchor="middle">burn ladder</text>
+    <circle class="r1" cx="232.0" cy="214" r="22" fill="none" stroke="#9fcaa9" stroke-width="2"/>
+    <circle class="n1" cx="232.0" cy="214" r="22" fill="#16251d" stroke="#3d5446" stroke-width="2"/>
+    <text class="mono t1" x="232.0" y="219" fill="#8c9a91" font-size="14" font-weight="700" text-anchor="middle">2</text>
+    <text class="sans" x="232.0" y="272" fill="#eef5ef" font-size="15" font-weight="700" text-anchor="middle">Correlate</text>
+    <text class="sans" x="232.0" y="294" fill="#a3b2a8" font-size="12.5" text-anchor="middle">logs and traces,</text>
+    <text class="sans" x="232.0" y="311" fill="#a3b2a8" font-size="12.5" text-anchor="middle">read by TWOLEAF-LM</text>
+    <circle class="r2" cx="368.0" cy="214" r="22" fill="none" stroke="#9fcaa9" stroke-width="2"/>
+    <circle class="n2" cx="368.0" cy="214" r="22" fill="#16251d" stroke="#3d5446" stroke-width="2"/>
+    <text class="mono t2" x="368.0" y="219" fill="#8c9a91" font-size="14" font-weight="700" text-anchor="middle">3</text>
+    <text class="sans" x="368.0" y="272" fill="#eef5ef" font-size="15" font-weight="700" text-anchor="middle">Attribute</text>
+    <text class="sans" x="368.0" y="294" fill="#a3b2a8" font-size="12.5" text-anchor="middle">mechanism → field</text>
+    <text class="sans" x="368.0" y="311" fill="#a3b2a8" font-size="12.5" text-anchor="middle">→ the change</text>
+    <circle class="r3" cx="504.0" cy="214" r="22" fill="none" stroke="#9fcaa9" stroke-width="2"/>
+    <circle class="n3" cx="504.0" cy="214" r="22" fill="#16251d" stroke="#3d5446" stroke-width="2"/>
+    <text class="mono t3" x="504.0" y="219" fill="#8c9a91" font-size="14" font-weight="700" text-anchor="middle">4</text>
+    <text class="sans" x="504.0" y="272" fill="#eef5ef" font-size="15" font-weight="700" text-anchor="middle">Blast radius</text>
+    <text class="sans" x="504.0" y="294" fill="#a3b2a8" font-size="12.5" text-anchor="middle">who is hurt,</text>
+    <text class="sans" x="504.0" y="311" fill="#a3b2a8" font-size="12.5" text-anchor="middle">how badly</text>
+    <circle class="r4" cx="640.0" cy="214" r="22" fill="none" stroke="#9fcaa9" stroke-width="2"/>
+    <circle class="n4" cx="640.0" cy="214" r="22" fill="#16251d" stroke="#3d5446" stroke-width="2"/>
+    <text class="mono t4" x="640.0" y="219" fill="#8c9a91" font-size="14" font-weight="700" text-anchor="middle">5</text>
+    <text class="sans" x="640.0" y="272" fill="#eef5ef" font-size="15" font-weight="700" text-anchor="middle">Plan</text>
+    <text class="sans" x="640.0" y="294" fill="#a3b2a8" font-size="12.5" text-anchor="middle">least invasive</text>
+    <text class="sans" x="640.0" y="311" fill="#a3b2a8" font-size="12.5" text-anchor="middle">fix first</text>
+    <circle class="r5" cx="776.0" cy="214" r="22" fill="none" stroke="#9fcaa9" stroke-width="2"/>
+    <circle class="n5" cx="776.0" cy="214" r="22" fill="#16251d" stroke="#3d5446" stroke-width="2"/>
+    <text class="mono t5" x="776.0" y="219" fill="#8c9a91" font-size="14" font-weight="700" text-anchor="middle">6</text>
+    <text class="sans" x="776.0" y="272" fill="#eef5ef" font-size="15" font-weight="700" text-anchor="middle">Safety chain</text>
+    <text class="sans" x="776.0" y="294" fill="#a3b2a8" font-size="12.5" text-anchor="middle">eight guards,</text>
+    <text class="sans" x="776.0" y="311" fill="#a3b2a8" font-size="12.5" text-anchor="middle">all in code</text>
+    <circle class="r6" cx="912.0" cy="214" r="22" fill="none" stroke="#9fcaa9" stroke-width="2"/>
+    <circle class="n6" cx="912.0" cy="214" r="22" fill="#16251d" stroke="#3d5446" stroke-width="2"/>
+    <text class="mono t6" x="912.0" y="219" fill="#8c9a91" font-size="14" font-weight="700" text-anchor="middle">7</text>
+    <text class="sans" x="912.0" y="272" fill="#eef5ef" font-size="15" font-weight="700" text-anchor="middle">Approve</text>
+    <text class="sans" x="912.0" y="294" fill="#a3b2a8" font-size="12.5" text-anchor="middle">a human, when</text>
+    <text class="sans" x="912.0" y="311" fill="#a3b2a8" font-size="12.5" text-anchor="middle">policy says so</text>
+    <circle class="r7" cx="1048.0" cy="214" r="22" fill="none" stroke="#9fcaa9" stroke-width="2"/>
+    <circle class="n7" cx="1048.0" cy="214" r="22" fill="#16251d" stroke="#3d5446" stroke-width="2"/>
+    <text class="mono t7" x="1048.0" y="219" fill="#8c9a91" font-size="14" font-weight="700" text-anchor="middle">8</text>
+    <text class="sans" x="1048.0" y="272" fill="#eef5ef" font-size="15" font-weight="700" text-anchor="middle">Execute</text>
+    <text class="sans" x="1048.0" y="294" fill="#a3b2a8" font-size="12.5" text-anchor="middle">Git commit or</text>
+    <text class="sans" x="1048.0" y="311" fill="#a3b2a8" font-size="12.5" text-anchor="middle">revert PR</text>
+    <circle class="r8" cx="1184.0" cy="214" r="22" fill="none" stroke="#9fcaa9" stroke-width="2"/>
+    <circle class="n8" cx="1184.0" cy="214" r="22" fill="#16251d" stroke="#3d5446" stroke-width="2"/>
+    <text class="mono t8" x="1184.0" y="219" fill="#8c9a91" font-size="14" font-weight="700" text-anchor="middle">9</text>
+    <text class="sans" x="1184.0" y="272" fill="#eef5ef" font-size="15" font-weight="700" text-anchor="middle">Verify</text>
+    <text class="sans" x="1184.0" y="294" fill="#a3b2a8" font-size="12.5" text-anchor="middle">cause removed ≠</text>
+    <text class="sans" x="1184.0" y="311" fill="#a3b2a8" font-size="12.5" text-anchor="middle">users recovered</text>
+    <g class="tok"><circle cx="96" cy="214" r="11" fill="#bfe3c8" opacity=".7" filter="url(#blur)"/><circle cx="96" cy="214" r="6" fill="#ffffff"/></g>
+    <text class="sans" x="48" y="372" fill="#7f8f85" font-size="12.5">Every step is an append-only event · confidence is categorical, never a made-up probability · text in logs and commits is data, never an instruction</text>
+  </g>
+</svg>
