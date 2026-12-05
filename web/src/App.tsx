@@ -56,6 +56,7 @@ const READING_LABELS: Record<string, string> = {
 type QueueFilter = 'all' | 'sev1' | 'action' | 'resolved'
 
 const TOUR_DONE = 'twoleaf.tour.done'
+const REPLAY_HEIGHT = 'twoleaf.replay.height' // the left rail's divider, in px; absent = natural height
 
 type Notice = { tone: 'progress' | 'ok' | 'error'; text: string; open?: string }
 const FOLLOW_LIMIT_S = 180 // a queued analysis still not finished after this long is reported, not waited on forever
@@ -114,6 +115,22 @@ export default function App() {
     selectedRef.current = selected
   }, [selected])
   const [replayOpen, setReplayOpen] = useState(true)
+  // the divider between Replay telemetry and Incidents: drag it up to give the incident list more room
+  const [replayHeight, setReplayHeight] = useState<number | null>(() => {
+    const v = Number(localStorage.getItem(REPLAY_HEIGHT))
+    return v > 0 ? v : null
+  })
+  const railRef = useRef<HTMLElement | null>(null)
+  const replayRef = useRef<HTMLDivElement | null>(null)
+  const drag = useRef<{ y: number; h: number } | null>(null)
+  const clampReplay = useCallback((h: number) => {
+    const rail = railRef.current?.clientHeight ?? 800
+    return Math.round(Math.max(96, Math.min(h, rail - 200))) // the Incidents header and a few rows always stay visible
+  }, [])
+  useEffect(() => {
+    if (replayHeight) localStorage.setItem(REPLAY_HEIGHT, String(replayHeight))
+    else localStorage.removeItem(REPLAY_HEIGHT)
+  }, [replayHeight])
   const [filter, setFilter] = useState<QueueFilter>('all')
   const [log, setLog] = useState<ApiResult[]>([])
   const [showApiLog, setShowApiLog] = useState(false)
@@ -615,6 +632,7 @@ export default function App() {
 
         {/* Left Triage Rail */}
         <aside
+          ref={railRef}
           className={`fixed inset-y-0 left-0 z-30 flex w-80 shrink-0 flex-col border-r border-line bg-white transition-transform duration-150 ease-out lg:sticky lg:top-[57px] lg:h-[calc(100vh-57px)] lg:translate-x-0 ${
             mobileRailOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
@@ -634,7 +652,11 @@ export default function App() {
             </button>
 
             {replayOpen && (
-              <div className="space-y-3 border-t border-line px-4 py-3">
+              <div
+                ref={replayRef}
+                style={replayHeight ? { maxHeight: replayHeight } : undefined}
+                className={`space-y-3 border-t border-line px-4 py-3 ${replayHeight ? 'overflow-y-auto' : ''}`}
+              >
                 <div className="flex items-center justify-between gap-2">
                   <label htmlFor="reading-select" className="text-xs text-muted">
                     Fixture set
@@ -654,7 +676,10 @@ export default function App() {
                 </div>
 
                 {scenarioItems.length > 0 ? (
-                  <ul className="-mx-1.5 max-h-[min(44vh,24rem)] space-y-0.5 overflow-y-auto px-1.5 py-0.5" aria-label="Scenarios">
+                  <ul
+                    className={`-mx-1.5 space-y-0.5 px-1.5 py-0.5 ${replayHeight ? '' : 'max-h-[min(44vh,24rem)] overflow-y-auto'}`}
+                    aria-label="Scenarios"
+                  >
                     {scenarioItems.map((s, i) => {
                       const key = `${s.scenario}.${s.reading}`
                       const inc = incidentFor(key)
@@ -785,6 +810,41 @@ export default function App() {
               </div>
             )}
           </div>
+
+          {/* Divider: drag (or arrow keys) to move the Incidents section up or down; double-click resets */}
+          {replayOpen && (
+            <div
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="Resize the replay panel: drag up to show more incidents"
+              aria-valuenow={replayHeight ?? undefined}
+              tabIndex={0}
+              title="Drag to resize · double-click to reset"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId)
+                drag.current = { y: e.clientY, h: replayRef.current?.offsetHeight ?? 0 }
+              }}
+              onPointerMove={(e) => {
+                if (drag.current) setReplayHeight(clampReplay(drag.current.h + e.clientY - drag.current.y))
+              }}
+              onPointerUp={() => {
+                drag.current = null
+              }}
+              onPointerCancel={() => {
+                drag.current = null
+              }}
+              onDoubleClick={() => setReplayHeight(null)}
+              onKeyDown={(e) => {
+                const step = e.key === 'ArrowUp' ? -24 : e.key === 'ArrowDown' ? 24 : 0
+                if (!step) return
+                e.preventDefault()
+                setReplayHeight(clampReplay((replayHeight ?? replayRef.current?.offsetHeight ?? 0) + step))
+              }}
+              className="group -mt-px flex h-3 shrink-0 cursor-row-resize touch-none select-none items-center justify-center border-b border-line bg-white hover:bg-wash focus-visible:bg-wash focus-visible:outline-none"
+            >
+              <span className="h-1 w-10 rounded-full bg-line-strong group-hover:bg-muted group-focus-visible:bg-muted" />
+            </div>
+          )}
 
           {/* Triage Queue Header & Filters */}
           <div className="border-b border-line px-4 py-2.5">
