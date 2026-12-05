@@ -3,6 +3,7 @@
 <img src="docs/assets/hero.svg" alt="TWOLEAF: the incident commander that knows when not to act. Measures what users feel, finds the change that broke it, plans the least invasive fix. The model proposes, code decides." width="100%">
 
 <p>
+<a href="https://github.com/SayemTanvir/MU-Hackathon/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/SayemTanvir/MU-Hackathon/actions/workflows/ci.yml/badge.svg"></a>
 <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white">
 <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-hexagonal_core-009688?style=flat-square&logo=fastapi&logoColor=white">
 <img alt="React 19" src="https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white">
