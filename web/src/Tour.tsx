@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from 'react'
 import { GuideIcon, XIcon } from './Icons'
+import { keepTourInView, placeTourCard, type Point, type TourAnchor } from './tour-layout'
 
 type Step = { target: string; title: string; body: string }
 
@@ -71,8 +72,12 @@ export function Tour({ onClose, homeButton, onGardenHealth }: {
   const [vh, setVh] = useState(window.innerHeight)
   const [ch, setCh] = useState(260)
   const [minTop, setMinTop] = useState(6)
+  const [anchor, setAnchor] = useState<TourAnchor | null>(null)
+  const [pinned, setPinned] = useState<Point | null>(null)
+  const [dragging, setDragging] = useState(false)
   const card = useRef<HTMLDivElement>(null)
   const next = useRef<HTMLButtonElement>(null)
+  const drag = useRef<{ id: number; offset: Point } | null>(null)
 
   // the incident page loads after the tour opens (a slow answer takes up to 10 s): wait for it, then keep only the
   // parts it shows
@@ -91,19 +96,19 @@ export function Tour({ onClose, homeButton, onGardenHealth }: {
 
   // on a phone the docked card hides the page bottom: give the last parts room to scroll above it
   useEffect(() => {
-    if (window.innerWidth >= 640) return
+    if (vw >= 640) return
     const body = document.body.style
     const before = body.paddingBottom
     body.paddingBottom = '360px'
     return () => {
       body.paddingBottom = before
     }
-  }, [])
+  }, [vw])
 
   const step = steps?.[i]
 
-  // bring the part into view, then follow it while the page scrolls or re-renders
-  useEffect(() => {
+  // Place the card once for the destination of the scroll. The spotlight follows the real section each frame.
+  useLayoutEffect(() => {
     if (!step) return
     const el = find(step)
     if (!el) return
@@ -114,13 +119,17 @@ export function Tour({ onClose, homeButton, onGardenHealth }: {
     // on a phone the card docks at the bottom: the part goes in the space above it
     const dock = window.innerWidth < 640 ? (card.current?.offsetHeight ?? 300) + 24 : 0
     const room = window.innerHeight - bar - dock
-    window.scrollBy({
-      top: inBar ? -window.scrollY : r.top - bar - (r.height > room * 0.6 ? 16 : (room - r.height) / 2),
-      behavior: 'smooth',
-    })
+    const delta = inBar ? -window.scrollY : r.top - bar - (r.height > room * 0.6 ? 16 : (room - r.height) / 2)
+    const maxScroll = (document.scrollingElement?.scrollHeight ?? window.innerHeight) - window.innerHeight
+    const destination = Math.max(0, Math.min(window.scrollY + delta, maxScroll))
+    const offset = inBar && bar > 0 ? 0 : window.scrollY - destination
+    setAnchor({ left: r.left - 8, top: r.top + offset - 8, bottom: r.bottom + offset + 8 })
+    window.scrollTo({ top: destination, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
     next.current?.focus({ preventScroll: true })
     let gone = 0
-    const follow = () => {
+    let frame = 0
+    const measure = () => {
+      frame = 0
       // the incident page was left (Back, another link): a tour of a page that is not there would trap the screen
       if (!document.querySelector('[data-tour="lifecycle"]')) {
         if (++gone > 3) onClose()
@@ -140,13 +149,28 @@ export function Tour({ onClose, homeButton, onGardenHealth }: {
       setVh(window.innerHeight)
       if (card.current) setCh(card.current.offsetHeight)
     }
-    follow()
+    const follow = () => {
+      if (!frame) frame = requestAnimationFrame(measure)
+    }
+    const onResize = () => {
+      const target = find(step)
+      if (target) {
+        const bounds = target.getBoundingClientRect()
+        setAnchor({ left: bounds.left - 8, top: bounds.top - 8, bottom: bounds.bottom + 8 })
+      }
+      follow()
+    }
+    measure()
+    const resizeCard = new ResizeObserver(follow)
+    if (card.current) resizeCard.observe(card.current)
     window.addEventListener('scroll', follow, { passive: true })
-    window.addEventListener('resize', follow)
+    window.addEventListener('resize', onResize)
     const t = setInterval(follow, 250) // the incident re-renders every 2 s and can move its parts
     return () => {
       window.removeEventListener('scroll', follow)
-      window.removeEventListener('resize', follow)
+      window.removeEventListener('resize', onResize)
+      resizeCard.disconnect()
+      cancelAnimationFrame(frame)
       clearInterval(t)
     }
   }, [step, onClose])
@@ -154,6 +178,7 @@ export function Tour({ onClose, homeButton, onGardenHealth }: {
   useEffect(() => {
     if (!steps) return
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return
       if (e.key === 'Escape') onClose()
       else if (e.key === 'ArrowRight') setI((n) => Math.min(n + 1, steps.length - 1))
       else if (e.key === 'ArrowLeft') setI((n) => Math.max(n - 1, 0))
@@ -175,37 +200,63 @@ export function Tour({ onClose, homeButton, onGardenHealth }: {
   }
 
   // the highlight, clipped to the screen so a tall part still reads as one box
-  const hl = box && {
+  const spotlight = box && {
     top: Math.max(box.top - pad, minTop),
     left: Math.max(box.left - pad, 6),
     bottom: Math.min(box.top + box.height + pad, vh - 6),
     right: Math.min(box.left + box.width + pad, vw - 6),
   }
+  const visible = spotlight && spotlight.bottom > spotlight.top && spotlight.right > spotlight.left
+  const viewport = { width: vw, height: vh }
+  const size = { width: Math.min(380, vw - 24), height: Math.min(ch, vh - 24) }
+  const position = pinned ? keepTourInView(pinned, viewport, size) : placeTourCard(anchor, viewport, size)
 
-  // the card goes below the part, else above it, else docks at the bottom (always on a phone)
-  const cw = Math.min(380, vw - 24)
-  const narrow = vw < 640
-  let pos: CSSProperties = { left: 12, right: 12, bottom: 12 }
-  if (hl && !narrow) {
-    const left = Math.min(Math.max(hl.left, 12), vw - cw - 12)
-    if (hl.bottom + 14 + ch < vh) pos = { top: hl.bottom + 14, left, width: cw }
-    else if (hl.top - 14 - ch > 0) pos = { top: hl.top - 14 - ch, left, width: cw }
-    else pos = { bottom: 16, right: 16, width: cw }
+  const startDrag = (event: PointerEvent<HTMLButtonElement>) => {
+    const bounds = card.current?.getBoundingClientRect()
+    if (!bounds || !event.isPrimary || event.button !== 0) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    drag.current = { id: event.pointerId, offset: { x: event.clientX - bounds.left, y: event.clientY - bounds.top } }
+    setPinned(keepTourInView({ x: bounds.left, y: bounds.top }, viewport, size))
+    setDragging(true)
+  }
+
+  const moveDrag = (event: PointerEvent<HTMLButtonElement>) => {
+    if (drag.current?.id !== event.pointerId) return
+    const { x, y } = drag.current.offset
+    setPinned(keepTourInView({ x: event.clientX - x, y: event.clientY - y }, viewport, size))
+  }
+
+  const stopDrag = (event: PointerEvent<HTMLButtonElement>) => {
+    if (drag.current?.id !== event.pointerId) return
+    drag.current = null
+    setDragging(false)
+  }
+
+  const moveWithKeys = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    const offsets: Record<string, Point> = {
+      ArrowLeft: { x: -24, y: 0 }, ArrowRight: { x: 24, y: 0 },
+      ArrowUp: { x: 0, y: -24 }, ArrowDown: { x: 0, y: 24 },
+    }
+    const offset = offsets[event.key]
+    if (!offset) return
+    event.preventDefault()
+    event.stopPropagation()
+    setPinned(keepTourInView({ x: position.x + offset.x, y: position.y + offset.y }, viewport, size))
   }
 
   return (
     <div className="fixed inset-0 z-[60]" aria-live="polite">
-      <div className="absolute inset-0" onClick={closeFromBackdrop} />
-      {hl && hl.bottom > hl.top && (
+      {/* a click outside the card ends the tour (the logo under it still goes home): it never silently swallows a click */}
+      <div className={`absolute inset-0 ${visible ? '' : 'bg-ink/40'}`} onClick={closeFromBackdrop} />
+      {visible && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute rounded-2xl ring-2 ring-mist-600 transition-all duration-300 ease-out"
+          className="tour-spotlight pointer-events-none absolute rounded-2xl ring-2 ring-mist-600"
           style={{
-            top: hl.top,
-            left: hl.left,
-            width: hl.right - hl.left,
-            height: hl.bottom - hl.top,
-            boxShadow: '0 0 0 9999px rgba(31, 42, 36, 0.4)',
+            top: spotlight.top,
+            left: spotlight.left,
+            width: spotlight.right - spotlight.left,
+            height: spotlight.bottom - spotlight.top,
           }}
         />
       )}
@@ -215,36 +266,51 @@ export function Tour({ onClose, homeButton, onGardenHealth }: {
         aria-modal="true"
         aria-labelledby="tour-title"
         aria-describedby="tour-body"
-        className="animate-state-settle absolute rounded-2xl border border-line bg-white p-5 shadow-pop"
-        style={pos}
+        className="tour-positioner absolute left-0 top-0 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-white p-5 shadow-pop"
+        data-dragging={dragging || undefined}
+        style={{ width: size.width, transform: `translate3d(${position.x}px, ${position.y}px, 0)` }}
       >
         <div className="flex items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-mist-50 px-2.5 py-1 text-xs font-semibold text-mist-700 ring-1 ring-mist-100">
-            <GuideIcon className="h-3.5 w-3.5" />
-            Step {i + 1} of {steps.length}
-          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Move guide"
+              title="Drag to move the guide, or use the arrow keys"
+              onPointerDown={startDrag}
+              onPointerMove={moveDrag}
+              onPointerUp={stopDrag}
+              onPointerCancel={stopDrag}
+              onLostPointerCapture={stopDrag}
+              onKeyDown={moveWithKeys}
+              className="-ml-2 grid h-11 w-11 touch-none select-none place-items-center rounded-lg text-muted hover:bg-wash hover:text-ink focus-visible:ring-2 focus-visible:ring-mist-600"
+              style={{ cursor: dragging ? 'grabbing' : 'grab' }}
+            >
+              <span className="tour-grip" aria-hidden="true" />
+            </button>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-mist-50 px-2.5 py-1 text-xs font-semibold text-mist-700 ring-1 ring-mist-100">
+              <GuideIcon className="h-3.5 w-3.5" />
+              Step {i + 1} of {steps.length}
+            </span>
+          </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close the tour"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-wash hover:text-ink"
+            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-wash hover:text-ink"
           >
             <XIcon className="h-4 w-4" />
           </button>
         </div>
-        <h2 id="tour-title" className="mt-3 text-base font-semibold text-ink">
-          {step.title}
-        </h2>
-        <p id="tour-body" className="mt-1.5 text-sm leading-relaxed text-body">
-          {step.body}
-        </p>
-        <div className="mt-4 flex items-center gap-1.5" aria-hidden="true">
-          {steps.map((s, n) => (
-            <span
-              key={s.target}
-              className={`h-1.5 rounded-full transition-all duration-200 ${n === i ? 'w-6 bg-leaf-600' : n < i ? 'w-1.5 bg-leaf-400' : 'w-1.5 bg-line-strong'}`}
-            />
-          ))}
+        <div key={step.target} className="animate-rise-in">
+          <h2 id="tour-title" className="mt-3 text-base font-semibold text-ink">
+            {step.title}
+          </h2>
+          <p id="tour-body" className="mt-1.5 text-sm leading-relaxed text-body">
+            {step.body}
+          </p>
+        </div>
+        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
+          <div className="tour-progress h-full rounded-full bg-leaf-600" style={{ transform: `scaleX(${(i + 1) / steps.length})` }} />
         </div>
         <div className="mt-4 flex items-center justify-between gap-2">
           <button

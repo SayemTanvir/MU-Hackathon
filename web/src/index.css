@@ -295,6 +295,30 @@ body {
   animation: shimmer 1.4s ease-in-out infinite;
 }
 
+.tour-positioner {
+  max-height: calc(100dvh - 24px);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.tour-positioner[data-dragging] {
+  transition: none;
+}
+
+.tour-spotlight {
+  box-shadow: 0 0 0 9999px color-mix(in oklab, var(--color-ink) 40%, transparent);
+}
+
+.tour-grip {
+  width: 12px;
+  height: 18px;
+  background: radial-gradient(circle, currentColor 1.4px, transparent 1.6px) 0 0 / 6px 6px;
+}
+
+.tour-progress {
+  transform-origin: left center;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
