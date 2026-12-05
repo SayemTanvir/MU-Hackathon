@@ -19,6 +19,7 @@
 <a href="#architecture"><b>Architecture</b></a> ·
 <a href="#the-ai-and-its-guardrails"><b>AI and guardrails</b></a> ·
 <a href="#run-it"><b>Run it</b></a> ·
+<a href="docs/API.md"><b>API reference</b></a> ·
 <a href="#demo-script-8-minutes"><b>Demo script</b></a>
 </p>
 
@@ -318,6 +319,8 @@ scripts/run.sh                # Docker stack + api-1 :8001 + api-2 :8002 + worke
 
 Without Docker: `NO_DOCKER=1 scripts/run.sh` and open http://localhost:8001.
 A single process for a laptop: `TWOLEAF_INLINE_WORKER=1 uv run uvicorn twoleaf.app.api:app --port 8001`.
+
+Every route, its body and its errors: [docs/API.md](docs/API.md) (with a full curl run from replay to closure).
 
 Without the server, print the judgement for any fixture:
 
