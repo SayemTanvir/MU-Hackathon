@@ -79,3 +79,17 @@ def test_untrusted_names_stay_inside_the_repository_folder(tmp_path):
     key, data, _ = first_world(True)
     repo = GitRemediation(lambda _: data, tmp_path).repo_for("../../" + key, data)
     assert repo.resolve().parent == tmp_path.resolve()
+
+
+def test_history_reads_a_commit_whose_body_is_empty(tmp_path: Path):
+    # str.strip() counts the \x1f/\x1e field separators as whitespace, so the last record lost its empty body field
+    g = GitRemediation(lambda key: {}, tmp_path)
+    repo = tmp_path / safe("world")
+    repo.mkdir()
+    g.git(repo, "init", "-q", "-b", "main")
+    (repo / "a.txt").write_text("a\n")
+    g.git(repo, "add", "a.txt")
+    g.git(repo, "commit", "-q", "-m", "only a subject")
+    h = g.history("world")
+    assert [c["subject"] for c in h["commits"]] == ["only a subject"]
+    assert h["commits"][0]["body"] == ""

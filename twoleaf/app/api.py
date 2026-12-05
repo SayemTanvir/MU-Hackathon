@@ -94,10 +94,12 @@ def _summary(inc: dict) -> dict:
 def services():
     out = {}
     for key in store().observation_keys():
-        ctx = (store().observation(key) or {}).get("context", {})
-        edge = set(ctx.get("edge_path", []))
-        for s in ctx.get("services", []):
-            out[s["id"]] = {**s, "on_edge_path": s["id"] in edge}
+        ctx = (store().observation(key) or {}).get("context") or {}
+        # a parallel branch is a nested list: ["gateway-edge", "payments-api", ["ledger-service", "kyc-service"]]
+        edge = {s for p in ctx.get("edge_path") or [] for s in (p if isinstance(p, list) else [p]) if isinstance(s, str)}
+        for s in ctx.get("services") or []:
+            if isinstance(s, dict) and isinstance(s.get("id"), str):
+                out[s["id"]] = {**s, "on_edge_path": s["id"] in edge}
     return {"services": sorted(out.values(), key=lambda s: s["id"])}
 
 

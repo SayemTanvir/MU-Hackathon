@@ -192,7 +192,8 @@ class GitRemediation(SimulatedRemediation):
         commits = []
         for rec in self.git(repo, "log", "--all", "--topo-order", "-n", "40", f"--format={fmt}").split("\x1e"):
             if rec.strip():
-                sha, parents, name, email, at, subject, body = rec.strip("\n").split("\x1f")
+                # git() strips its output, and str.strip() eats \x1f/\x1e too: the last record can lose empty fields
+                sha, parents, name, email, at, subject, body = (rec.strip("\n").split("\x1f") + [""] * 7)[:7]
                 files = self.git(repo, "show", "--name-only", "--format=", sha).split()
                 diff = self.git(repo, "show", "--format=", "--first-parent", sha)[:4000]  # a merge: what it brought in
                 commits.append({"sha": sha, "parents": parents.split(), "author": name, "email": email, "at": at,

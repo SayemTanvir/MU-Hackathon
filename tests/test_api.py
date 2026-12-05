@@ -463,3 +463,17 @@ def test_the_postmortem_is_written_from_the_record_and_committed_next_to_the_fix
     assert log["commits"][0]["author"] == ONCALL["actor"]
     fix = next(c for c in log["commits"] if c["sha"] == inc["actions"]["ACT-1"]["git"]["commit"])
     assert f'+"{cause["field"]}":"{cause["previous_value"]}"' in fix["diff"].replace(" ", "")  # each commit's change
+
+
+def test_services_reads_a_parallel_branch_in_the_edge_path(client):
+    # the statement's files list a parallel branch as a nested list inside context.edge_path
+    import json
+    from pathlib import Path
+
+    doc = json.loads((Path(__file__).resolve().parents[1] / "fixtures/scenario-A.compact.json").read_text())
+    assert any(isinstance(p, list) for p in doc["context"]["edge_path"])
+    assert client.post("/observations", params={"key": "nested.upload"}, json=doc).status_code == 202
+    r = client.get("/services")
+    assert r.status_code == 200
+    on_edge = {s["id"] for s in r.json()["services"] if s["on_edge_path"]}
+    assert {"payments-api", "ledger-service", "kyc-service"} <= on_edge
