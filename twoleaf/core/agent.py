@@ -95,6 +95,96 @@ def check_output(raw, evidence_ids: set[str], allowed_tools: set[str],
     return p, None, None
 
 
+OUTCOMES = ("users_recover", "symptom_persists", "fix_fails")
+
+
+def _known(xs, allowed: set[str]) -> list:
+    return [x for x in xs or [] if not isinstance(x, str) or x not in allowed]
+
+
+PERCENT = re.compile(r"(\d+(?:\.\d+)?)\s?%")
+
+
+def _measured(brief) -> set[float]:
+    """Every fraction the brief holds, as a percentage: what a scene may quote."""
+    if isinstance(brief, dict):
+        return set().union(*(_measured(v) for v in brief.values())) if brief else set()
+    if isinstance(brief, list):
+        return set().union(*(_measured(v) for v in brief)) if brief else set()
+    ok = isinstance(brief, (int, float)) and not isinstance(brief, bool) and 0 <= brief <= 1
+    return {brief * 100} if ok else set()
+
+
+def _unmeasured(text: str, measured: set[float]) -> list[str]:
+    bad = []
+    for m in PERCENT.finditer(text):
+        tol = 0.051 if "." in m.group(1) else 0.5  # "14%" may round 14.2; "14.2%" must match it
+        if not any(abs(float(m.group(1)) - x) <= tol for x in measured):
+            bad.append(m.group(0))
+    return bad
+
+
+def check_briefing(scenes, evidence_ids: set[str], names: set[str],
+                   measured: set[float] | None = None) -> tuple[list[dict], list[str]]:
+    """The scenes the operator is shown. A scene that cites evidence the store does not hold, names a service no
+    trace or path shows, quotes a percentage nothing measured, or states a probability is dropped with its reason:
+    one bad scene never sinks the plan."""
+    if not isinstance(scenes, list):
+        return [], [] if scenes is None else ["briefing: not a list of scenes"]
+    kept, dropped = [], []
+    for i, s in enumerate(scenes[:6], start=1):
+        if not (isinstance(s, dict) and isinstance(s.get("title"), str) and isinstance(s.get("text"), str)):
+            dropped.append(f"briefing scene {i}: not a title and a sentence")
+        elif bad := _known(s.get("evidence"), evidence_ids):
+            dropped.append(f"briefing scene {i}: cites evidence that does not exist {bad}")
+        elif stray := _known(s.get("focus"), names):
+            dropped.append(f"briefing scene {i}: names services no trace or path shows {stray}")
+        elif PROBABILITY.search(s["text"]):
+            dropped.append(f"briefing scene {i}: states a numeric probability")
+        elif measured is not None and (made_up := _unmeasured(s["text"], measured)):
+            dropped.append(f"briefing scene {i}: quotes {', '.join(made_up)}, which no measurement supports")
+        else:
+            kept.append({"title": s["title"][:60], "text": s["text"][:300], "focus": list(s.get("focus") or []),
+                         "evidence": list(s.get("evidence") or [])})
+    return kept, dropped
+
+
+def check_prediction(pred, action: str | None) -> tuple[dict | None, str | None]:
+    """The model's forecast of what verification will measure: categorical, no probability, tied to its action."""
+    if pred is None:
+        return None, None
+    if not isinstance(pred, dict) or pred.get("outcome") not in OUTCOMES:
+        return None, f"prediction: outcome must be one of {', '.join(OUTCOMES)}"
+    if pred.get("confidence") not in CONFIDENCE:
+        return None, f"prediction: confidence is not categorical ({', '.join(CONFIDENCE)})"
+    why, watch = str(pred.get("why") or "")[:300], str(pred.get("watch") or "")[:300]
+    if PROBABILITY.search(f"{why} {watch}"):
+        return None, "prediction: states a numeric probability"
+    return {"outcome": pred["outcome"], "confidence": pred["confidence"], "why": why, "watch": watch,
+            "for_action": action}, None
+
+
+def score_prediction(pred: dict | None, verification: dict | None, ran: set[str]) -> dict | None:
+    """The forecast against what the verifier measured. Scored only when the fix that ran is the one forecast."""
+    if not pred or not verification:
+        return None
+    actual = ("users_recover" if verification.get("symptom_resolved")
+              else "symptom_persists" if verification.get("cause_removed") else "fix_fails")
+    scored = pred.get("for_action") in ran
+    return {"predicted": pred["outcome"], "actual": actual, "confidence": pred.get("confidence"),
+            "matched": pred["outcome"] == actual if scored else None,
+            "note": None if scored else f"a different fix ran ({', '.join(sorted(ran)) or 'none'}); not scored"}
+
+
+def _present(p: dict, brief: dict) -> dict:
+    cite = set(brief.get("evidence_ids", [])) | {s.get("id") for s in brief.get("plan", [])}  # a scene may cite a plan step
+    names = set(brief.get("services_in_traces", [])) | set(brief.get("path", []))
+    briefing, dropped = check_briefing(p.get("briefing"), cite, names, _measured(brief))
+    fix = next((s.get("kind") for s in brief.get("plan", []) if s.get("kind") != "escalate"), p.get("action"))
+    prediction, why = check_prediction(p.get("prediction"), fix)  # forecast for the fix that would run
+    return {**p, "briefing": briefing, "prediction": prediction, "dropped": dropped + ([why] if why else [])}
+
+
 def run(brief: dict, outputs: Iterator, budgets: dict, allowed_tools: set[str],
         stopped: Callable[[], bool] = lambda: False) -> dict:
     """Drives the loop over the model's outputs. Returns {status, accepted, trajectory, stop_reason}."""
@@ -113,6 +203,7 @@ def run(brief: dict, outputs: Iterator, budgets: dict, allowed_tools: set[str],
                  if isinstance(out, dict) else None}
         p, guard, why = check_output(raw, evidence_ids, allowed_tools, set(brief.get("services_in_traces", [])))
         if p is not None:
+            p = _present(p, brief)
             k = _plan_key(p)
             seen[k] = seen.get(k, 0) + 1
             if seen[k] > budgets.get("max_identical_plans", 2):

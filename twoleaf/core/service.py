@@ -315,7 +315,8 @@ class IncidentService:
                                                if g["verdict"] != "pass"), None)}
                           for s in inc.get("plan") or an.get("plan") or []],
                  "evidence_ids": ids, "allowed_actions": c["agent"]["tools"]["write"],
-                 "log_reads": an["correlate"]["log_reads"], **agent_loop.trace_brief(idx["spans"])}
+                 "log_reads": an["correlate"]["log_reads"], "path": (an.get("blast_radius") or {}).get("services") or [],
+                 **agent_loop.trace_brief(idx["spans"])}
         tools = set(c["agent"]["tools"]["write"]) | set(c["agent"]["tools"]["propose"])
         outputs = self.reasoning.analyst_outputs(brief, adapter)
         result = agent_loop.run(brief, iter(outputs), c["agent"]["budgets"], tools,
@@ -329,7 +330,8 @@ class IncidentService:
             inc = self._get(incident_id)
             inc["agent"] = {"status": result["status"], "stop_reason": result["stop_reason"],
                             "accepted": result["accepted"], "steps": len(result["trajectory"]),
-                            "adapter": adapter or "chain"}
+                            "adapter": adapter or "chain", "source": next((t["source"] for t in reversed(
+                                result["trajectory"]) if t["verdict"] == "accepted"), None)}
             if result["status"] in ("escalated", "stopped") and adapter == "fault":
                 why = f"agent stopped: {result['stop_reason']}"
                 if L.ESCALATED in L.TRANSITIONS[inc["state"]] or inc["state"] == L.ESCALATED:
@@ -692,6 +694,11 @@ class IncidentService:
         c = self.cfg()
         with self.store.tx():
             inc["verification"] = m
+            pred = ((inc.get("agent") or {}).get("accepted") or {}).get("prediction")
+            if pred and not inc.get("forecast"):  # the AI's forecast, scored once against the first measurement
+                ran = {s["kind"] for s in inc.get("plan") or [] if (inc["actions"].get(s["id"]) or {}).get("status") == "applied"}
+                inc["forecast"] = agent_loop.score_prediction(pred, m, ran)
+                self.store.append(inc["id"], inc["id"], "forecast_scored", "twoleaf-verifier", inc["forecast"])
             self.store.append(inc["id"], inc["id"], "cause_removed" if m["cause_removed"] else "cause_present",
                               "twoleaf-verifier", {"live": m.get("live_values")})
             self.store.append(inc["id"], inc["id"], "symptom_resolved" if m["symptom_resolved"] else
