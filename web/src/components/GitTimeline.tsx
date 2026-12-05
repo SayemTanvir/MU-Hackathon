@@ -1,7 +1,7 @@
 // The incident's real local Git repository, oldest commit first: the recorded history TWOLEAF rebuilt, the change
 // that broke it, TWOLEAF's revert (on main, or a PR branch with its CI check and merge) and the postmortem.
 import { useEffect, useState, type ReactNode } from 'react'
-import { api, canRole, describeApiError, fmtTime, rolesFor } from '../api'
+import { api, canRole, describeApiError, fmtDateTime, rolesFor } from '../api'
 import { CheckIcon, ChevronIcon, FileIcon, GitIcon } from '../Icons'
 import { stagger } from '../story-helpers'
 import type { GitCommitInfo, GitHistory, IncidentDetail, Operator, Postmortem } from '../types'
@@ -153,7 +153,7 @@ export function GitTimeline({ inc }: { inc: IncidentDetail }) {
                   </span>
                   <span className="mt-1 block text-sm font-medium text-ink">{c.subject}</span>
                   <span className="mt-0.5 block truncate text-xs text-muted">
-                    {c.author} · {c.at.slice(0, 10)} {fmtTime(c.at)}
+                    {c.author} · <time dateTime={c.at}>{fmtDateTime(c.at)} BDT</time>
                     {c.files.length > 0 && ` · ${c.files.join(', ')}`}
                   </span>
                 </button>

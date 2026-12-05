@@ -1,4 +1,4 @@
-import { fmtTime, modelFallbackLabel } from '../api'
+import { fmtDateTime, fmtTime, modelFallbackLabel } from '../api'
 import { AlertIcon, CheckIcon, XIcon } from '../Icons'
 import type { HistoryEvent, IncidentDetail } from '../types'
 import { Button, ConfidenceBadge, CopyButton, Disclosure, Mono, SourceBadge } from '../ui'
@@ -52,10 +52,12 @@ function buildMetricQuery(m: { name?: string; labels?: Record<string, string>; q
 export function DetailsSection({
   inc,
   onRunFault,
+  onGardenHealth,
   busy,
 }: {
   inc: IncidentDetail
   onRunFault: () => void
+  onGardenHealth: () => void
   busy: boolean
 }) {
   const an = inc.analysis
@@ -343,7 +345,7 @@ export function DetailsSection({
       {/* 3. Readable Decision Timeline */}
       <Disclosure
         title="Decision timeline"
-        badge={<span className="font-mono tabular-nums">{timelineEvents.length} events</span>}
+        badge={<span className="font-mono tabular-nums">{timelineEvents.length} events · BDT</span>}
       >
         <ol className="space-y-2">
           {timelineEvents.map((e) => {
@@ -356,7 +358,13 @@ export function DetailsSection({
                 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg bg-white px-3.5 py-2 text-xs ring-1 ring-line"
               >
                 <span className={`h-2 w-2 shrink-0 rounded-full ${dotCls}`} aria-hidden="true" />
-                <span className="w-16 shrink-0 font-mono tabular-nums text-muted">{fmtTime(e.at)}</span>
+                <time
+                  dateTime={e.at}
+                  title={`${fmtDateTime(e.at)} BDT`}
+                  className="w-16 shrink-0 font-mono tabular-nums text-muted"
+                >
+                  {fmtTime(e.at)}
+                </time>
                 <span
                   className={`w-36 shrink-0 font-mono font-medium ${
                     isBad ? 'text-clay-600' : isGood ? 'text-leaf-600' : 'text-ink'
@@ -365,7 +373,17 @@ export function DetailsSection({
                   {formatEventKind(e.kind)}
                 </span>
                 <span className="w-40 shrink-0 truncate font-mono text-soft" title={e.actor}>
-                  {e.actor}
+                  {e.actor === 'twoleaf' ? (
+                    <button
+                      type="button"
+                      onClick={onGardenHealth}
+                      aria-label="twoleaf — go to Garden Health"
+                      title="Go to Garden Health"
+                      className="cursor-pointer rounded-sm text-leaf-700 underline decoration-leaf-500/50 underline-offset-4 hover:decoration-current"
+                    >
+                      {e.actor}
+                    </button>
+                  ) : e.actor}
                 </span>
                 <span className="min-w-0 flex-1 text-soft">{summarizeHistoryEvent(e)}</span>
               </li>

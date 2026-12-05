@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from 'react'
 import { GuideIcon, XIcon } from './Icons'
 
 type Step = { target: string; title: string; body: string }
@@ -59,7 +59,11 @@ const topBarBottom = () => {
   return bar && getComputedStyle(bar).position === 'sticky' ? Math.max(bar.getBoundingClientRect().bottom, 0) : 0
 }
 
-export function Tour({ onClose }: { onClose: () => void }) {
+export function Tour({ onClose, homeButton, onGardenHealth }: {
+  onClose: () => void
+  homeButton: RefObject<HTMLButtonElement | null>
+  onGardenHealth: () => void
+}) {
   const [steps, setSteps] = useState<Step[] | null>(null)
   const [i, setI] = useState(0)
   const [box, setBox] = useState<{ top: number; left: number; width: number; height: number } | null>(null)
@@ -162,6 +166,14 @@ export function Tour({ onClose }: { onClose: () => void }) {
   const last = i === steps.length - 1
   const pad = 8
 
+  const closeFromBackdrop = (event: MouseEvent<HTMLDivElement>) => {
+    // Let the visible logo navigate on the first click while the backdrop still blocks other controls.
+    const button = homeButton.current
+    const underneath = document.elementsFromPoint(event.clientX, event.clientY)
+    if (button && underneath.includes(button)) onGardenHealth()
+    else onClose()
+  }
+
   // the highlight, clipped to the screen so a tall part still reads as one box
   const hl = box && {
     top: Math.max(box.top - pad, minTop),
@@ -183,8 +195,7 @@ export function Tour({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-[60]" aria-live="polite">
-      {/* a click outside the card ends the tour, as with any dialog: it never silently swallows a click */}
-      <div className="absolute inset-0" onClick={onClose} />
+      <div className="absolute inset-0" onClick={closeFromBackdrop} />
       {hl && hl.bottom > hl.top && (
         <div
           aria-hidden="true"

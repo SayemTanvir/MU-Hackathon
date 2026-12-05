@@ -3,6 +3,8 @@ import {
   api,
   canRole,
   describeApiError,
+  fmtDateTime,
+  fmtTime,
   loadOperator,
   num,
   onApi,
@@ -138,6 +140,7 @@ export default function App() {
   const [tour, setTour] = useState(false)
   const [tourDone, setTourDone] = useState(() => !!localStorage.getItem(TOUR_DONE))
   const showTour = tour || (!!selected && !tourDone) // the first incident ever opened shows the tour once
+  const homeButton = useRef<HTMLButtonElement>(null)
   const [served, setServed] = useState<Record<string, number>>({})
   // bumped after a platform switch so the open incident reloads at once instead of on the next poll
   const [settingsTick, setSettingsTick] = useState(0)
@@ -389,6 +392,12 @@ export default function App() {
     setTourDone(true)
     localStorage.setItem(TOUR_DONE, '1')
   }, [])
+  const goToGardenHealth = () => {
+    if (showTour) endTour()
+    go(null)
+    setShowApiLog(false)
+    window.scrollTo({ top: 0 })
+  }
 
   const toggleKillSwitch = async (on: boolean) => {
     setStatus((s) => (s ? { ...s, kill_switch: on } : s))
@@ -433,7 +442,7 @@ export default function App() {
         </div>
       )}
 
-      {showTour && <Tour onClose={endTour} />}
+      {showTour && <Tour onClose={endTour} homeButton={homeButton} onGardenHealth={goToGardenHealth} />}
       {/* notices sit in one place at the bottom: centered on mobile, bottom-right on desktop so page content stays clear */}
       <div id="toast-host" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4 lg:inset-x-auto lg:right-5 lg:items-end lg:px-0">
         {replayNotice && !analysisShown && (
@@ -498,9 +507,12 @@ export default function App() {
             <MenuIcon />
           </button>
           <button
+            ref={homeButton}
             type="button"
-            onClick={() => go(null)}
-            className="flex items-center gap-2.5 text-left focus-visible:rounded-lg"
+            onClick={goToGardenHealth}
+            aria-label="TWOLEAF — go to Garden Health"
+            title="Go to Garden Health"
+            className="flex cursor-pointer items-center gap-2.5 text-left focus-visible:rounded-lg"
           >
             <TwoleafLogo className="h-8 w-8 shrink-0" />
             <div>
@@ -957,6 +969,7 @@ export default function App() {
               tick={settingsTick}
               killSwitch={!!status?.kill_switch}
               platformAutonomy={status?.autonomy ?? 'L2'}
+              onGardenHealth={goToGardenHealth}
             />
           ) : (
             <GardenHealth op={op} status={status} scenarios={scenarios} onOpen={(id) => go(id)} onQuickReplay={replay} onTour={startTour} />
@@ -1006,7 +1019,7 @@ export default function App() {
                         </div>
                       )}
                       <div className="mt-1 font-mono text-xs text-muted">
-                        {r.at} · {r.instance ?? 'no instance'}
+                        <time dateTime={r.at} title={`${fmtDateTime(r.at)} BDT`}>{fmtTime(r.at)} BDT</time> · {r.instance ?? 'no instance'}
                       </div>
                     </div>
                   )

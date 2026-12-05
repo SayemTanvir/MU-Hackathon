@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import type { ApiResult, Operator } from './types'
 
 export type { ApiResult, Operator }
+export { fmtDateTime, fmtShortTime, fmtTime } from './time'
 
 type Listener = (r: ApiResult) => void
 const listeners = new Set<Listener>()
@@ -50,7 +51,7 @@ export async function api<T = any>(
       instance: null,
       method,
       path,
-      at: new Date().toLocaleTimeString(),
+      at: new Date().toISOString(),
     }
     if (!quiet) listeners.forEach((l) => l(r))
     return r
@@ -62,7 +63,7 @@ export async function api<T = any>(
     instance: res.headers.get('x-twoleaf-instance'),
     method,
     path,
-    at: new Date().toLocaleTimeString(),
+    at: new Date().toISOString(),
   }
   if (!quiet || !res.ok) listeners.forEach((l) => l(r as ApiResult))
   return r
@@ -108,18 +109,6 @@ export const num = (x: number | undefined | null, d = 1) =>
 
 export const intFmt = (x: number | undefined | null) =>
   x == null || Number.isNaN(x) ? '–' : Math.round(x).toLocaleString()
-
-export function fmtTime(iso?: string | null): string {
-  if (!iso) return '–'
-  if (iso.length >= 19) return iso.slice(11, 19)
-  return iso
-}
-
-export function fmtShortTime(iso?: string | null): string {
-  if (!iso) return '–'
-  if (iso.length >= 16) return iso.slice(11, 16)
-  return iso
-}
 
 export function relAge(iso?: string | null): string {
   if (!iso) return ''

@@ -19,12 +19,14 @@ export default function Incident({
   tick,
   killSwitch,
   platformAutonomy,
+  onGardenHealth,
 }: {
   id: string
   op: Operator
   tick: number
   killSwitch: boolean
   platformAutonomy: string
+  onGardenHealth: () => void
 }) {
   const [inc, setInc] = useState<IncidentDetail | null>(null)
   const [missing, setMissing] = useState(false)
@@ -164,7 +166,7 @@ export default function Incident({
             <StateBadge state={inc.state} />
             <span className="font-mono text-xs text-muted">
               {inc.id} · {inc.scenario_key}
-              {an.decision_time ? ` · decision ${fmtTime(an.decision_time)}` : ''}
+              {an.decision_time ? ` · decision ${fmtTime(an.decision_time)} BDT` : ''}
             </span>
           </div>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink">{inc.title}</h1>
@@ -243,6 +245,7 @@ export default function Incident({
         <DetailsSection
           inc={inc}
           onRunFault={() => act(`/incidents/${inc.id}/agent?adapter=fault`, 'POST')}
+          onGardenHealth={onGardenHealth}
           busy={busy}
         />
       </div>

@@ -416,7 +416,7 @@ function Alerts({ data, onOpen }: { data: { alerts: Alert[]; history: AlertEvent
               <span className={`mr-1.5 font-mono font-semibold ${e.kind === 'alert_cleared' ? 'text-leaf-600' : e.kind === 'alert_fired' ? 'text-clay-600' : 'text-sun-600'}`}>
                 {e.kind.replace('alert_', '')}
               </span>
-              {e.data.alert} · {e.incident_id ?? ''} · {fmtShortTime(e.at)}
+              {e.data.alert} · {e.incident_id ?? ''} · {fmtShortTime(e.at)} BDT
             </li>
           ))}
         </ol>

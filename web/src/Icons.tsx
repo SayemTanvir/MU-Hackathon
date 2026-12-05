@@ -1,26 +1,14 @@
-import { useId } from 'react'
-
 // Signature tea-leaf motif and consistent 1.5px stroke icons (zero emoji).
 
 export function TwoleafLogo({ className = 'h-7 w-7' }: { className?: string }) {
-  const id = useId()
-  // two leaves and a bud: what a tea plucker picks, and only when it is ready
   return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="var(--color-leaf-500)" />
-          <stop offset="1" stopColor="var(--color-leaf-700)" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="9" fill={`url(#${id})`} />
-      <path d="M16 26V15.5" stroke="#ffffff" strokeOpacity="0.9" strokeWidth="1.7" strokeLinecap="round" />
-      <path d="M15.7 18.6C10.6 19 7.1 15.9 6.7 10.9c4.9-.3 8.6 2.6 9 7.7z" fill="#ffffff" fillOpacity="0.95" />
-      <path d="M15 17.9c-2.3-1.6-4.3-3.6-6-5.9" stroke="var(--color-leaf-600)" strokeOpacity="0.35" strokeWidth="0.8" strokeLinecap="round" />
-      <path d="M16.3 18.6c5.1.4 8.6-2.7 9-7.7-4.9-.3-8.6 2.6-9 7.7z" fill="#ffffff" fillOpacity="0.78" />
-      <path d="M17 17.9c2.3-1.6 4.3-3.6 6-5.9" stroke="var(--color-leaf-600)" strokeOpacity="0.3" strokeWidth="0.8" strokeLinecap="round" />
-      <path d="M16 14.2c-1.8-2.5-1.8-5.3 0-7.8 1.8 2.5 1.8 5.3 0 7.8z" fill="var(--color-leaf-100)" />
-    </svg>
+    <img
+      src="/brand/twoleaf.png"
+      width={160}
+      height={160}
+      alt=""
+      className={`rounded-[24%] object-cover ${className}`}
+    />
   )
 }
 
