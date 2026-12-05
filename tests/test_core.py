@@ -152,29 +152,3 @@ def test_a_numeric_probability_is_rejected():
                                        "summary": "14.2% of user requests fail (burn 142x)"}, set(), {"escalate"})
     assert ok and guard is None  # a measured rate is a fact, not a probability
     assert agent.check_output({"action": "escalate", "evidence": [], "confidence": "0.9"}, set(), {"escalate"})[1]
-
-
-def test_the_briefing_keeps_only_grounded_scenes_and_the_forecast_is_scored_against_the_verifier():
-    raw = {"action": "roll_back", "evidence": ["MET-1"], "confidence": "medium",
-           "briefing": [{"title": "Users", "text": "Payments fail.", "focus": ["gw"], "evidence": ["MET-1"]},
-                        {"title": "Invented", "text": "A span shows it.", "focus": ["gw"], "evidence": ["SPN-Z9"]},
-                        {"title": "Stray", "text": "x", "focus": ["ghost-svc"], "evidence": []},
-                        {"title": "Guess", "text": "90% likely the pool.", "focus": [], "evidence": []},
-                        {"title": "Burn", "text": "Errors spike to 142%.", "focus": [], "evidence": []},
-                        {"title": "Next", "text": "14% fail until ACT-1 runs.", "focus": [], "evidence": ["ACT-1"]}],
-           "prediction": {"outcome": "symptom_persists", "confidence": "medium", "why": "retries keep it hot",
-                          "watch": "error rate after the hold"}}
-    brief = {"evidence_ids": ["MET-1"], "services_in_traces": [], "path": ["gw"], "plan": [{"id": "ACT-1", "kind": "roll_back"}, {"id": "ACT-2", "kind": "escalate"}],
-             "indicator": {"rate": 0.142, "burn_rate": 142.0}}
-    acc = agent.run(brief, iter([{"raw": raw, "source": "model"}]), {}, {"roll_back"})["accepted"]
-    assert [s["title"] for s in acc["briefing"]] == ["Users", "Next"]  # 14% rounds the measured 14.2%
-    assert len(acc["dropped"]) == 4 and "does not exist" in acc["dropped"][0] and "142%" in acc["dropped"][3]
-    pred = acc["prediction"]
-    assert pred["for_action"] == "roll_back"
-    hit = agent.score_prediction(pred, {"cause_removed": True, "symptom_resolved": False}, {"roll_back"})
-    assert hit["actual"] == "symptom_persists" and hit["matched"] is True
-    miss = agent.score_prediction(pred, {"cause_removed": True, "symptom_resolved": True}, {"roll_back"})
-    assert miss["matched"] is False
-    assert agent.score_prediction(pred, {"cause_removed": True, "symptom_resolved": True}, {"refresh"})["matched"] is None
-    assert agent.check_prediction({**raw["prediction"], "why": "80% chance it holds"}, "roll_back")[0] is None
-    assert agent.check_prediction({**raw["prediction"], "outcome": "fine"}, "roll_back")[0] is None

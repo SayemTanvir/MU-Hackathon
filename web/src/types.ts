@@ -384,15 +384,10 @@ export type IncidentDetail = {
       attribution_agrees?: boolean
       evidence?: string[]
       owner?: string
-      briefing?: BriefingScene[]
-      prediction?: Forecast | null
-      dropped?: string[]
     } | null
     steps?: number
     adapter?: string
-    source?: string | null
   } | null
-  forecast?: ForecastCheck | null
   ai?: {
     degraded?: string[]
     injections?: InjectionItem[]
@@ -513,8 +508,3 @@ export type FixPreview = {
 }
 
 export type Postmortem = { incident: string; markdown: string; committed: IncidentDetail['postmortem'] }
-
-export type BriefingScene = { title: string; text: string; focus: string[]; evidence: string[] }
-export type Outcome = 'users_recover' | 'symptom_persists' | 'fix_fails'
-export type Forecast = { outcome: Outcome; confidence: string; why: string; watch: string; for_action?: string | null }
-export type ForecastCheck = { predicted: Outcome; actual: Outcome; confidence?: string; matched: boolean | null; note?: string | null }

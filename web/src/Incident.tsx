@@ -4,7 +4,7 @@ import { api, canRole, describeApiError, fmtTime, rolesFor, usePoll } from './ap
 import { AttributionSection } from './components/AttributionSection'
 import { DetailsSection } from './components/DetailsSection'
 import { GitTimeline, PostmortemCard } from './components/GitTimeline'
-import { AiBriefing } from './components/AiBriefing'
+import { EvidenceGraph } from './components/EvidenceGraph'
 import { LifecycleTrack, NextActionBar } from './components/LifecycleAndCommandBar'
 import { ObserveSection } from './components/ObserveSection'
 import { RecoveryPlanSection, VerificationSection } from './components/PlanAndVerifySection'
@@ -235,9 +235,9 @@ export default function Incident({
         <BlastMap inc={inc} />
       </div>
 
-      {/* the AI tells the incident as a short story over the request path, then forecasts the fix */}
+      {/* the chain of proof: which evidence leads to the cause, the fix and its check; ruled-out changes beside it */}
       <div style={stagger(4)} className="animate-rise-in">
-        <AiBriefing key={inc.id} inc={inc} />
+        <EvidenceGraph inc={inc} />
       </div>
 
       {/* four boxes with what matters; each opens into its proof */}

@@ -36,17 +36,7 @@ ANALYST_SYSTEM = (
     "'traces' who owns the failure: the caller is the service whose CLIENT span fails, the callee is the service "
     "that is constrained or failing (a CLIENT span with no SERVER span under it never reached the callee); list "
     "similar-named services the traces show healthy in 'not_involved'. Name only services in 'services_in_traces' "
-    "and cite spans only by the 'id' field shown in 'traces'. "
-    "Also add two fields. \"briefing\": 3 to 5 scenes that walk the on-call engineer through the incident in order "
-    "(what users feel, where it breaks, what changed, why that change causes this, what happens next), each "
-    "{\"title\": \"at most 6 words\", \"text\": \"one plain sentence\", \"focus\": [\"services from 'path' or "
-    "'services_in_traces' this scene is about\"], \"evidence\": [\"ids from 'evidence_ids'\"]}. \"prediction\": "
-    "your forecast of what the verifier will measure once the first step in 'plan' that is not 'escalate' runs (the "
-    "fix a human would approve, even if you would escalate), {\"outcome\": "
-    "\"users_recover|symptom_persists|fix_fails\", \"why\": \"one sentence\", \"confidence\": "
-    "\"high|medium|low|insufficient\", \"watch\": \"the signal that would prove this forecast wrong\"}; "
-    "symptom_persists means the cause is removed but users keep failing (for example retries keep the overload "
-    "going), fix_fails means the cause is not removed."
+    "and cite spans only by the 'id' field shown in 'traces'."
 )
 
 
@@ -143,7 +133,7 @@ class ReasoningChain:
         if backend == "twoleaf_lm":
             return self._vllm(self.lora, system, user, schema)
         if backend == "base_lm":
-            return self._vllm("base", system, user, schema, 1600)
+            return self._vllm("base", system, user, schema, 900)
         if backend == "ollama":
             return self._ollama(system, user, schema)
         if backend == "claude":
@@ -248,28 +238,7 @@ class ReasoningChain:
                 "attribution_agrees": True, "action": step["kind"], "target": step.get("target"),
                 "field": cause.get("field"), "to_value": cause.get("previous_value"), "evidence": ev,
                 "unknowns": att.get("gaps") or [], "confidence": att.get("confidence") or "insufficient",
-                "owner": ReasoningChain.rules_owner(brief), "briefing": ReasoningChain.rules_briefing(brief, step, ev)}
-
-    @staticmethod
-    def rules_briefing(brief: dict, step: dict, ev: list[str]) -> list[dict]:
-        """The same scenes the model writes, filled from computed fields only; rules never forecast."""
-        ind, cause = brief.get("indicator") or {}, (brief.get("attribution") or {}).get("cause") or {}
-        path, owner = brief.get("path") or [], ReasoningChain.rules_owner(brief) or {}
-        rate = ind.get("rate")
-        scenes = [{"title": "What users feel",
-                   "text": (f"{rate:.2%} of requests fail, burning the error budget {ind.get('burn_rate', 0):.1f}x "
-                            "too fast." if isinstance(rate, (int, float)) else "Users see failures."),
-                   "focus": path[:1], "evidence": [e for e in ev if e.startswith("MET")][:2]}]
-        if owner.get("callee"):
-            scenes.append({"title": "Where it breaks", "focus": [owner["caller"], owner["callee"]],
-                           "text": f"{owner['caller']} fails calling {owner['callee']}.", "evidence": owner["spans"]})
-        if cause.get("object"):
-            scenes.append({"title": "What changed", "focus": [],
-                           "text": f"{cause['object']} {cause.get('field', '')}: {cause.get('previous_value')} → "
-                                   f"{cause.get('current_value')}.", "evidence": [e for e in ev if e == cause.get("change")]})
-        scenes.append({"title": "What happens next", "focus": [], "evidence": [],
-                       "text": f"{step['kind'].replace('_', ' ')} on {step.get('target') or 'the platform'}, after approval."})
-        return scenes
+                "owner": ReasoningChain.rules_owner(brief)}
 
     @staticmethod
     def rules_owner(brief: dict) -> dict | None:
