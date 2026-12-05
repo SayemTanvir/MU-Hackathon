@@ -11,7 +11,8 @@ flowchart LR
   lm["TWOLEAF-LM<br/>(our LoRA served by vLLM)"]
   analyst_api["API"]
   ollama["Ollama on the laptop<br/>(offline fallback)"]
-  mesh["Mesh + GitOps target<br/>(simulated: live copy, revert PRs)"]
+  mesh["Mesh (simulated live copy:<br/>apply + replayed-traffic verify)"]
+  git["Git remediation<br/>(real local repos: rollback commits,<br/>revert PR branch → CI check → merge)"]
   obs["Prometheus / Grafana<br/>(scrape /metrics)"]
 
   oncall -- "UI + REST: approve, execute, verify, close" --> tw
@@ -21,6 +22,7 @@ flowchart LR
   tw -- "incident analysis, next action" --> analyst_api
   tw -. "when the GPU is unreachable" .-> ollama
   tw -- "apply / verify (simulated)" --> mesh
+  tw -- "commit / PR + CI + merge (real Git)" --> git
   obs -- "scrape" --> tw
 ```
 
@@ -56,7 +58,8 @@ twoleaf/core      stdlib only (tests/test_architecture.py fails the build otherw
   service.py        IncidentService: the driving port used by the API and the worker
   ports.py          Clock, Telemetry, Reasoning, Remediation, AuditStore
 twoleaf/adapters  fixtures/loader (Telemetry) · store/sqlite (AuditStore) · reasoning/chain (Reasoning)
-                  · remediation/simulated (Remediation)
+                  · remediation/git (Remediation: real local Git commits and revert PRs,
+                    on top of remediation/simulated, which still applies and verifies on the mesh)
 twoleaf/app       config (composition root) · api (FastAPI) · worker
 ```
 
@@ -68,7 +71,7 @@ twoleaf/app       config (composition root) · api (FastAPI) · worker
 The judges' check is behaviour (lifecycle, guards, idempotency), not service count.
 **Decision.** One Python package with a stdlib-only core and adapters behind ports. Two identical API processes and one
 worker share a SQLite database in WAL mode.
-**Consequences.** One codebase to test (25 tests, including an architecture test). Any instance serves any request
+**Consequences.** One codebase to test (one pytest suite, including an architecture test). Any instance serves any request
 because state, outbox and idempotency keys live in the shared store. Swapping an adapter is configuration
 (`config/agent.yaml`, `TWOLEAF_DISABLE_BACKENDS`). SQLite allows one writer at a time; a bigger deployment would use Postgres
 behind the same AuditStore port.
